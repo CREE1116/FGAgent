@@ -29,8 +29,8 @@ class ListScroller(
         val top = tiles[0].y
     }
 
-    /** @param offset how far the list is scrolled, at the size at which the cards were measured. @param bar upper end of its handle */
-    private class Place(val offset: Double, val bar: Int?)
+    /** @param offset how far the list is scrolled, at the size at which the cards were measured. @param bar its handle */
+    private class Place(val offset: Double, val bar: IntRange?)
 
     /** The longest swipe that shows every row in full at least once, and a little less */
     private val by = min(
@@ -159,7 +159,7 @@ class ListScroller(
     fun forEachPage(onPage: (firstRow: Int, picture: MenuPicture) -> Boolean) {
         var last = toTop()
         val top = last.top
-        val places = mutableListOf(Place(0.0, last.bar?.first))
+        val places = mutableListOf(Place(0.0, last.bar))
         var ignored = 0
         var isDown = true
         var isUnsure = false
@@ -191,7 +191,7 @@ class ListScroller(
                 bottom = null
             }
             last = look
-            places += Place(offset, look.bar?.first)
+            places += Place(offset, look.bar)
             if (isDown && !onPage(((offset - (top - look.top)) / PITCH_Y).roundToInt(), look.picture)) return
             isDown = true
         }
@@ -228,17 +228,35 @@ class ListScroller(
         moves: List<Double>,
     ): Pair<Double, Boolean> {
         val far = places.last()
-        val firstBar = places.first().bar
         var guess = far.offset + by
-        val hasBar = look.bar != null && firstBar != null && far.bar != null && far.bar - firstBar >= MIN_BAR_WAY
-        if (hasBar) {
-            val byBar = far.offset + (look.bar!!.first - far.bar!!) * far.offset / (far.bar - firstBar!!)
-            // A swipe ends early at the bottom
-            if (abs(byBar - guess) > PITCH_Y / 4) guess = byBar
-        }
+        val byBar = perPixel(places, look)?.let { far.offset + (look.bar!!.first - far.bar!!.first) * it }
+        // A swipe ends early at the bottom
+        if (byBar != null && abs(byBar - guess) > PITCH_Y / 4) guess = byBar
         moves.minByOrNull { abs(far.offset + it - guess) }?.let { guess = far.offset + it }
+        val offset = ((guess - phase) / PITCH_Y).round() * PITCH_Y + phase
+        val isClear = byBar != null && (hasMovedBar(places) || abs(offset - byBar) < PITCH_Y / 4)
 
-        return ((guess - phase) / PITCH_Y).round() * PITCH_Y + phase to (hasBar || moves.size == 1)
+        return offset to (isClear || moves.size == 1)
+    }
+
+    private fun hasMovedBar(places: List<Place>) =
+        places.last().bar.let { it != null && it.first - (places.first().bar ?: it).first >= MIN_BAR_WAY }
+
+    /** How far the list goes per pixel of the bar. `null` if nothing tells it yet */
+    private fun perPixel(places: List<Place>, look: Look): Double? {
+        val first = places.first().bar
+        val far = places.last()
+        if (look.bar == null || first == null || far.bar == null) return null
+        if (hasMovedBar(places)) return far.offset / (far.bar.first - first.first)
+        val handle = look.bar.count()
+
+        // A long handle is as much of its groove as the screen is of the list. That tells it before the first move, which is
+        // the only one of a list with few rows
+        return if (handle >= MIN_LONG_HANDLE && abs(handle - first.count()) <= STILL) {
+            layout.view.count() / layout.zoom / handle
+        } else {
+            null
+        }
     }
 
     private companion object {
@@ -272,6 +290,9 @@ class ListScroller(
 
         /** That the handle has gone, to tell from it how far the list goes per pixel */
         const val MIN_BAR_WAY = 40
+
+        /** It never gets shorter than 68, however long the list is */
+        const val MIN_LONG_HANDLE = 120
 
         // To compare two pages: every so many pixels, and how much a point may differ. The right number of rows gives 0.76 or
         // more on real lists. Wrong ones stay below 0.75, except between rows of embers.

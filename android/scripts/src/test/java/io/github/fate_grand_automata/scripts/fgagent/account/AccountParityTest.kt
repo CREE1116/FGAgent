@@ -110,7 +110,7 @@ object AccountSamples {
 
             else -> card.number
         }
-        val look = metal?.name?.lowercase() ?: "party"
+        val look = if (isInParty) "party" else metal?.name?.lowercase() ?: "unknown"
 
         "$row $column $look ${level ?: "?"}/${maxLevel ?: "?"} ${skills?.joinToString(",") ?: "-"} $who"
     }

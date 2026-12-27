@@ -54,8 +54,15 @@ BAND = slice(182, 197), slice(6, 21)
 GAP = slice(-14, -4)
 METALS = {"gold": (44, 178, 219), "silver": (175, 175, 175), "bronze": (99, 127, 142)}
 METAL_OF = {0: "bronze", 1: "bronze", 2: "bronze", 3: "silver", 4: "gold", 5: "gold"}
+# Two strips have a pattern: above level 100, and of a Grand Servant. Colour and how much it varies
+PATTERNS = {"goldred": ((43, 186, 230), 30), "grand": ((237, 116, 12), 20)}
+COLORS = METALS | {name: color for name, (color, _) in PATTERNS.items()}
+# Grails change the metal of one to three stars: from which highest level on (`NiceSvtGrailCost.json` of Atlas Academy)
+SILVER_FROM, GOLD_FROM, GOLDRED_FROM = 70, 80, 101
+LOWEST_TOP = 20  # of a servant. Lists in the order of the Noble Phantasms show the level of that instead
 MASH = 1  # her rarity rises with the story, so her metal says nothing
 METAL_TOLERANCE, BAND_NOISE = 16, 12
+PATTERN_EDGE = 40  # how different the gap is beside a strip with a pattern. The blue light of the background is like one
 MIN_COLUMN_SHARE = 0.75  # of the bands in a row that must be found, except in the last row of the list
 
 # Portraits of Atlas Academy, 128x128, and the part of them that no badge, number or star covers
@@ -82,7 +89,7 @@ class Tile:
     column: int
     x: int
     y: int  # top left corner on a screen of height 1080
-    metal: str
+    metal: str  # "" = none of those that are known
     level: int | None = None
     max_level: int | None = None
     skill_levels: tuple[int, ...] | None = None  # of three skills or five append skills; 0 = not unlocked yet
@@ -127,11 +134,17 @@ def _metal(image: np.ndarray, x: int, y: int) -> str | None:
     return name if off <= METAL_TOLERANCE else None
 
 
-def _starts(image: np.ndarray, x: int, y: int, metal: str) -> bool:
+def _pattern(image: np.ndarray, x: int, y: int) -> str | None:
+    part = image[y + BAND[0].start : y + BAND[0].stop, x + BAND[1].start : x + BAND[1].stop].reshape(-1, 3)
+    return next((name for name, (color, noise) in PATTERNS.items()
+                 if np.abs(part.mean(axis=0) - color).max() <= METAL_TOLERANCE and part.std(axis=0).max() <= noise), None)
+
+
+def _starts(image: np.ndarray, x: int, y: int, metal: str, edge: float = METAL_TOLERANCE) -> bool:
     """A tile starts here, rather than going on from the left as in a list with fewer columns. The moving light of the
     background can have the colour of the metal, so this says something about a row and not about one tile."""
     gap = image[y + BAND[0].start : y + BAND[0].stop, x + GAP.start : x + GAP.stop].reshape(-1, 3).mean(axis=0)
-    return bool(np.abs(gap - METALS[metal]).max() > METAL_TOLERANCE)
+    return bool(np.abs(gap - COLORS[metal]).max() > edge)
 
 
 def find_tiles(image: np.ndarray, layout: Layout = SPIRIT_LIST) -> list[Tile]:
@@ -150,14 +163,26 @@ def find_tiles(image: np.ndarray, layout: Layout = SPIRIT_LIST) -> list[Tile]:
     phases = [p for p, found in found_at.items() if len(found) == count]
     phase = phases[len(phases) // 2]  # the strip is a little higher than the window
     tops, found = tops_of[phase], found_at[phase]
+    # Those with a pattern say too little to find the rows, so they are looked for when the rows are known
+    plain = {(r, c) for r, c, _ in found}
+    found += [(r, c, m) for r, top in enumerate(tops) for c, x in enumerate(xs)
+              if (r, c) not in plain and (m := _pattern(image, x, top)) and _starts(image, x, top, m, PATTERN_EDGE)]
     if layout.party:
         return _with_members(image, layout, xs, tops, found)
-    starting = [c for r, c, m in found if r == 0 and _starts(image, xs[c], tops[0], m)]
+    metals = {(r, c): m for r, c, m in found}
+    starts = {(r, c) for (r, c), m in metals.items() if _starts(image, xs[c], tops[r], m)}
+    starting = sorted(c for r, c in starts if r == 0)
+    # The rows below tell it of columns whose first tile has no metal that is known
+    whole = {c for r, c in starts if r == 0 or (0, c) not in metals}
+    if len(whole) >= layout.columns * MIN_COLUMN_SHARE:
+        starting = sorted(whole)
     first_row = len(starting)
     short = starting == list(range(first_row))  # the whole list may be one short row
     if first_row < layout.columns * MIN_COLUMN_SHARE and (count > first_row or not short):
         return []
-    return [Tile(r, c, xs[c], tops[r], m) for r, c, m in found]
+    # There is a tile in every place before the last one, whatever its metal
+    return [Tile(r, c, xs[c], tops[r], metals.get((r, c), ""))
+            for r in range(len(tops)) for c in range(layout.columns) if (r, c) <= max(metals)]
 
 
 def _with_members(image: np.ndarray, layout: Layout, xs: list[int], tops: list[int], found: list[tuple[int, int, str]]
@@ -328,6 +353,18 @@ def read_skills(gray: np.ndarray, tile: Tile, count: int = 3) -> tuple[int, ...]
 
 
 # -- all together ------------------------------------------------------------------------------
+def has_right_metal(rarity: int, tile: Tile) -> bool:
+    """Whether a servant of this rarity may have the metal of the tile. One that is not known says nothing."""
+    usual, top = METAL_OF[rarity], tile.max_level
+    if tile.metal in ("", "grand"):
+        return True
+    if rarity == 0:
+        return tile.metal == usual
+    if top is None or top < LOWEST_TOP or top >= GOLDRED_FROM:
+        return tile.metal in (usual, "gold", "goldred") or rarity < 3 and tile.metal == "silver"
+    return tile.metal == ("gold" if top >= GOLD_FROM else "silver" if top >= SILVER_FROM and rarity < 3 else usual)
+
+
 def read_page(image: np.ndarray, matcher: FaceMatcher | None = None, materials: FaceMatcher | None = None,
               layout: Layout = SPIRIT_LIST) -> list[Tile]:
     """What the screen shows. A servant that is not certain has no `face`, but its score and `runner_up` say why."""
@@ -342,7 +379,7 @@ def read_page(image: np.ndarray, matcher: FaceMatcher | None = None, materials: 
                       in_party=tile.in_party)
         face, score, second, name = (matcher or default_matcher()).match(image, tile, layout.covered)
         sure = (score >= MIN_SCORE and score - second >= MIN_LEAD
-                and (METAL_OF[face.rarity] == tile.metal or face.collection_no == MASH or tile.in_party))
+                and (has_right_metal(face.rarity, Tile(**values)) or face.collection_no == MASH or tile.in_party))
         if level and level[1] == 1:
             values["material"] = "np_up" if sure else ""
             card, card_score, *_ = (materials or material_matcher()).match(image, tile)

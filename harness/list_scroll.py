@@ -37,6 +37,7 @@ NEAR_END = 40  # the handle is this close to where it should end: worth a look w
 PUSH_UP = 150  # must be less than a swipe down, to come back to the end
 HANDLE = 70  # height of the scroll bar's handle
 MIN_BAR_WAY = 40  # that the handle has gone, to tell from it how far the list goes per pixel
+MIN_LONG_HANDLE = 120  # it never gets shorter than 68, however long the list is
 
 # To compare two pages: every so many pixels, and how much a point may differ. The right number of rows gives 0.76 or more
 # on real lists. Wrong ones stay below 0.75, except between rows of embers.
@@ -192,7 +193,7 @@ class ListScroller:
         """The whole list from the top."""
         last = self.to_top()
         top = last.top
-        places: list[tuple[float, int | None]] = [(0.0, last.bar and last.bar[0])]
+        places: list[tuple[float, tuple[int, int] | None]] = [(0.0, last.bar)]
         ignored, down, unsure = 0, True, False
         bottom = None  # where the list did not go on, while it is pushed up to see whether it takes swipes at all
         yield Page(0, last.image, last.tiles)
@@ -221,7 +222,7 @@ class ListScroller:
                     break
                 bottom = None
             last = look
-            places.append((place, look.bar and look.bar[0]))
+            places.append((place, look.bar))
             if down:
                 yield Page(round((place - (top - look.top)) / PITCH_Y), look.image, look.tiles)
             down = True
@@ -237,19 +238,27 @@ class ListScroller:
         # No bar: a short list, or this phone shows it elsewhere. A row that is not full is always the last one.
         return not has_moved and (ignored >= 3 or len(look.tiles) % self.layout.columns != 0)
 
-    def _place(self, places: list[tuple[float, int | None]], look: _Look, phase: float, by: float,
+    def _place(self, places: list[tuple[float, tuple[int, int] | None]], look: _Look, phase: float, by: float,
                moves: list[float]) -> tuple[float, bool]:
         """How far the list is scrolled, at the size of `tile_view`, and whether that is certain.
 
         `phase` is exact, but only within one row. `by` is what the swipe should have done, and `moves` what the pages allow.
         """
         (far, far_bar), first_bar = places[-1], places[0][1]
-        guess, has_bar = far + by, False
-        if look.bar and None not in (first_bar, far_bar) and far_bar - first_bar >= MIN_BAR_WAY:
-            has_bar = True
-            by_bar = far + (look.bar[0] - far_bar) * far / (far_bar - first_bar)
-            if abs(by_bar - guess) > PITCH_Y / 4:
-                guess = by_bar  # a swipe ends early at the bottom
+        guess, by_bar, has_moved = far + by, None, False
+        if look.bar and first_bar and far_bar:
+            way, handle = far_bar[0] - first_bar[0], look.bar[1] - look.bar[0]
+            if has_moved := way >= MIN_BAR_WAY:
+                by_bar = far + (look.bar[0] - far_bar[0]) * far / way
+            elif handle >= MIN_LONG_HANDLE and abs(handle - (first_bar[1] - first_bar[0])) <= STILL:
+                # A long handle is as much of its groove as the screen is of the list. That tells it before the first move,
+                # which is the only one of a list with few rows
+                view = (self.layout.view[1] - self.layout.view[0]) / self.layout.zoom
+                by_bar = far + (look.bar[0] - far_bar[0]) * view / handle
+        if by_bar is not None and abs(by_bar - guess) > PITCH_Y / 4:
+            guess = by_bar  # a swipe ends early at the bottom
         if moves:
             guess = far + min(moves, key=lambda move: abs(far + move - guess))
-        return round((guess - phase) / PITCH_Y) * PITCH_Y + phase, has_bar or len(moves) == 1
+        place = round((guess - phase) / PITCH_Y) * PITCH_Y + phase
+        by_bar_too = by_bar is not None and (has_moved or abs(place - by_bar) < PITCH_Y / 4)
+        return place, by_bar_too or len(moves) == 1

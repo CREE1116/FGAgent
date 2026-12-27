@@ -85,17 +85,63 @@ enum class ListLayout(
     }
 }
 
-enum class Metal(vararg val color: Int) {
+/**
+ * The strip under a portrait.
+ *
+ * @param color blue, green and red
+ * @param noise how much it may vary. More than that of a flat colour is a pattern
+ */
+enum class Metal(vararg val color: Int, val noise: Int = Metal.FLAT) {
     Gold(44, 178, 219),
     Silver(175, 175, 175),
     Bronze(99, 127, 142),
+
+    /** Above level 100 */
+    GoldRed(43, 186, 230, noise = 30),
+
+    /** A Grand Servant */
+    Grand(237, 116, 12, noise = 20),
     ;
+
+    val isFlat get() = noise == FLAT
 
     companion object {
         fun of(rarity: Int) = when (rarity) {
             4, 5 -> Gold
             3 -> Silver
             else -> Bronze
+        }
+
+        private const val FLAT = 12
+
+        // Grails change the metal of one to three stars: from which highest level on (`NiceSvtGrailCost.json` of Atlas
+        // Academy)
+        private const val SILVER_FROM = 70
+        private const val GOLD_FROM = 80
+        private const val GOLD_RED_FROM = 101
+
+        /** The lowest one of a servant. Lists in the order of the Noble Phantasms show the level of that instead. */
+        private const val LOWEST_TOP = 20
+
+        /** Whether a servant of this [rarity] may have the metal of the [tile]. One that isn't known says nothing. */
+        fun isRight(rarity: Int, tile: Tile): Boolean {
+            val usual = of(rarity)
+            val top = tile.maxLevel
+
+            return when {
+                tile.metal == null || tile.metal == Grand -> true
+
+                rarity == 0 -> tile.metal == usual
+
+                top == null || top < LOWEST_TOP || top >= GOLD_RED_FROM ->
+                    tile.metal in setOf(usual, Gold, GoldRed) || (rarity < 3 && tile.metal == Silver)
+
+                top >= GOLD_FROM -> tile.metal == Gold
+
+                top >= SILVER_FROM && rarity < 3 -> tile.metal == Silver
+
+                else -> tile.metal == usual
+            }
         }
     }
 }
@@ -104,13 +150,15 @@ enum class Metal(vararg val color: Int) {
  * A card in a list.
  *
  * @param x and [y] its upper left corner at the size at which the cards were measured
- * @param metal `null` for members of the party in a list that is there to change it, and for other cards of the same servants
+ * @param metal `null` if it is none of those that are known
  * @param level and [maxLevel] `null` if they could not be read
  * @param skills of three skills or five append skills, 0 = not unlocked yet. `null` if they could not be read
  * @param card `null` if it isn't certain which one it is
  * @param guess for the log, if [card] is not certain
  * @param isNpUp a card that only raises the Noble Phantasm of the servant
  * @param className of an ember or Fou, "ALL" = for every class. `null` if it isn't certain
+ * @param isInParty a member of the party in a list that is there to change it, or another card of the same servant. Can't be
+ * chosen
  */
 data class Tile(
     val row: Int,
@@ -126,12 +174,10 @@ data class Tile(
     val score: Double = 0.0,
     val isNpUp: Boolean = false,
     val className: String? = null,
+    val isInParty: Boolean = false,
 ) {
     /** Embers, Fous and cards for a Noble Phantasm: nothing that fights */
     val isMaterial get() = isNpUp || (card != null && card.kind != CardInfo.Kind.Card)
-
-    /** Can't be chosen */
-    val isInParty get() = metal == null
 }
 
 /**
@@ -191,6 +237,7 @@ class OriginListReader(
             .let { xs -> xs to known.getOrPut(xs) { xs.map { Bands(view, it, start - ABOVE, end) } } }
 
         /** Those of the height that shows the most */
+        fun tops(phase: Int) = (0..3).map { (start + phase + PITCH_Y * it).round() }.filter { it + TILE_HEIGHT <= end }
         fun find(
             off: Double,
             step: Int = 1,
@@ -198,13 +245,12 @@ class OriginListReader(
         ): List<Tile> {
             val (xs, bands) = bandsAt(off)
             val found = (-ABOVE until PITCH_Y.round() - ABOVE step step).map { phase ->
-                (0..3).map { (start + phase + PITCH_Y * it).round() }.filter { it + TILE_HEIGHT <= end }
-                    .flatMapIndexed { row, top ->
-                        xs.indices.mapNotNull { column ->
-                            bands[column].metal(top)?.takeIf { isRight(bands[column], top, it) }
-                                ?.let { Tile(row, column, xs[column], top, it) }
-                        }
+                tops(phase).flatMapIndexed { row, top ->
+                    xs.indices.mapNotNull { column ->
+                        bands[column].metal(top)?.takeIf { isRight(bands[column], top, it) }
+                            ?.let { Tile(row, column, xs[column], top, it) }
                     }
+                }
             }
             val count = found.maxOf { it.size }
 
@@ -214,26 +260,50 @@ class OriginListReader(
 
         val off = columnOffset(view, layout) { find(it, step = 2, Bands::startsAt) }
         val (xs, bands) = bandsAt(off)
-        val tiles = find(off).ifEmpty { return emptyList() }
-        if (layout.isParty) {
-            return withMembers(
-                tiles.filter {
-                    bands[it.column].startsAt(it.y, it.metal!!)
-                },
-                tiles[0],
-                xs,
-                layout,
-            )
-        }
+        val flat = find(off).ifEmpty { return emptyList() }
+        val tops = tops(flat[0].let { it.y - (start + PITCH_Y * it.row).round() })
 
-        val firstRow = tiles.filter { it.row == 0 && bands[it.column].startsAt(it.y, it.metal!!) }.map { it.column }
+        // Those with a pattern say too little to find the rows, so they are looked for when the rows are known
+        val places = flat.map { it.row to it.column }.toSet()
+        val tiles = flat + tops.flatMapIndexed { row, top ->
+            xs.indices.filter { (row to it) !in places }.mapNotNull { column ->
+                bands[column].pattern(top)?.takeIf { bands[column].startsAt(top, it, PATTERN_EDGE) }
+                    ?.let { Tile(row, column, xs[column], top, it) }
+            }
+        }
+        fun isStart(tile: Tile) = bands[tile.column].startsAt(tile.y, tile.metal!!)
+        if (layout.isParty) return withMembers(tiles.filter(::isStart), xs, tops, layout)
+
+        val starts = tiles.filter(::isStart)
+        var firstRow = starts.filter { it.row == 0 }.map { it.column }.sorted()
+        // The rows below tell it of columns whose first card has no metal that is known
+        val inFirst = tiles.filter { it.row == 0 }.map { it.column }
+        val whole = starts.filter { it.row == 0 || it.column !in inFirst }.map { it.column }.distinct().sorted()
+        if (whole.size >= layout.columns * MIN_COLUMN_SHARE) firstRow = whole
         val isShort = firstRow == firstRow.indices.toList()
 
         // The whole list may be one short row
         return if (firstRow.size < layout.columns * MIN_COLUMN_SHARE && (tiles.size > firstRow.size || !isShort)) {
             emptyList()
         } else {
-            tiles
+            everyPlace(tiles, xs, tops, layout, isInParty = false)
+        }
+    }
+
+    /** There is a card in every place before the last one, whatever its metal. */
+    private fun everyPlace(
+        tiles: List<Tile>,
+        xs: List<Int>,
+        tops: List<Int>,
+        layout: ListLayout,
+        isInParty: Boolean,
+    ): List<Tile> {
+        val byPlace = tiles.associateBy { it.row to it.column }
+
+        return (0..tiles.maxOf { it.row * layout.columns + it.column }).map { place ->
+            val (row, column) = place / layout.columns to place % layout.columns
+
+            byPlace[row to column] ?: Tile(row, column, xs[column], tops[row], metal = null, isInParty = isInParty)
         }
     }
 
@@ -286,23 +356,14 @@ class OriginListReader(
     /**
      * Every place without metal before the last card is a member of the party, or another card of the same servant. How many
      * are in a row can't be told from so few strips. The button below the list shows that.
-     *
-     * @param some any card, to know where the rows are
      */
-    private fun withMembers(others: List<Tile>, some: Tile, xs: List<Int>, layout: ListLayout): List<Tile> {
+    private fun withMembers(others: List<Tile>, xs: List<Int>, tops: List<Int>, layout: ListLayout): List<Tile> {
         val isList =
             others.map { it.column }.distinct().size >= layout.columns / 2.0 ||
                 others.map { it.row }.distinct().size == 1
         if (others.isEmpty() || !isList) return emptyList()
-        val byPlace = others.associateBy { it.row to it.column }
-        val last = others.maxOf { it.row * layout.columns + it.column }
 
-        return (0..last).map { place ->
-            val (row, column) = place / layout.columns to place % layout.columns
-            val y = others.firstOrNull { it.row == row }?.y ?: (some.y + PITCH_Y * (row - some.row)).round()
-
-            byPlace[row to column] ?: Tile(row, column, xs[column], y, metal = null)
-        }
+        return everyPlace(others, xs, tops, layout, isInParty = true)
     }
 
     /** The left ends of all strips under the portraits of a column. Each has one flat colour. */
@@ -315,7 +376,23 @@ class OriginListReader(
         )
 
         fun metal(y: Int): Metal? {
+            val (means, noise) = strip(y)
+
+            return Metal.entries.filter { it.isFlat }.minBy { off(it, means) }
+                .takeIf { off(it, means) <= METAL_TOLERANCE && noise <= it.noise }
+        }
+
+        /** The same for the strips with a pattern */
+        fun pattern(y: Int): Metal? {
+            val (means, noise) = strip(y)
+
+            return Metal.entries.firstOrNull { !it.isFlat && off(it, means) <= METAL_TOLERANCE && noise <= it.noise }
+        }
+
+        /** Its colour, and how much that varies */
+        private fun strip(y: Int): Pair<DoubleArray, Double> {
             val means = DoubleArray(3)
+            var noise = 0.0
             for (c in 0..2) {
                 var sum = 0.0
                 var squares = 0.0
@@ -327,22 +404,22 @@ class OriginListReader(
                     }
                 }
                 means[c] = sum / BAND_SIZE
-                if (squares / BAND_SIZE - means[c] * means[c] > BAND_NOISE * BAND_NOISE) return null
+                noise = max(noise, sqrt(max(squares / BAND_SIZE - means[c] * means[c], 0.0)))
             }
 
-            return Metal.entries.minBy { off(it, means) }.takeIf { off(it, means) <= METAL_TOLERANCE }
+            return means to noise
         }
 
         /**
          * Whether a card starts here, rather than going on from the left as in a list with fewer columns. The moving light of
          * the background can have the colour of the metal, so this says something about a row and not about one card.
          */
-        fun startsAt(y: Int, metal: Metal): Boolean {
+        fun startsAt(y: Int, metal: Metal, edge: Double = METAL_TOLERANCE): Boolean {
             val means = DoubleArray(3) { c ->
                 BAND_ROWS.sumOf { row -> GAP.sumOf { at(c, it, y, row) } } / (BAND_ROWS.count() * GAP.count())
             }
 
-            return off(metal, means) > METAL_TOLERANCE
+            return off(metal, means) > edge
         }
 
         private fun at(color: Int, x: Int, y: Int, row: Int) =
@@ -470,7 +547,7 @@ class OriginListReader(
             val who = match(view, tile, cards, layout.covered)
             val isSure = who.isSure() && who.lead >= MIN_LEAD &&
                 (
-                    tile.isInParty || Metal.of(who.card!!.rarity) == tile.metal ||
+                    tile.isInParty || hasRightMetal(who.card!!, tile, isServant = cards === servants) ||
                         (who.card.number == MASH && who.card.className.isNotEmpty())
                     )
 
@@ -494,6 +571,9 @@ class OriginListReader(
             )
         }
     }
+
+    private fun hasRightMetal(card: CardInfo, tile: Tile, isServant: Boolean) =
+        if (isServant) Metal.isRight(card.rarity, tile) else Metal.of(card.rarity) == tile.metal
 
     /** With all cores, because a phone needs seconds for a page otherwise */
     private fun <T, R> List<T>.mapAtOnce(transform: (T) -> R): List<R> =
@@ -529,7 +609,9 @@ class OriginListReader(
         val OFFSETS = listOf(0, 12, 24, 36)
         val BAND_SIZE = (BAND_ROWS.count() * BAND_COLUMNS.count()).toDouble()
         const val METAL_TOLERANCE = 16.0
-        const val BAND_NOISE = 12.0
+
+        /** How different the gap is beside a strip with a pattern. The blue light of the background is like one. */
+        const val PATTERN_EDGE = 40.0
 
         /** Of the strips in a row that must be found, except in the last row of the list */
         const val MIN_COLUMN_SHARE = 0.75

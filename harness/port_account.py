@@ -151,7 +151,7 @@ def tiles_text(tiles: list[sl.Tile], materials: list[Face], ces: bool) -> str:
         who = "?" if t.face is None else _material(t.face, materials) if t.material in ("ember", "fou") else str(t.face.collection_no)
         if t.material and not ces:
             who += f" {t.material}{f' {t.class_name}' if t.class_name else ''}"
-        out.append(f"{t.row} {t.column} {'party' if t.in_party else t.metal} {t.level or '?'}/{t.max_level or '?'} "
+        out.append(f"{t.row} {t.column} {'party' if t.in_party else t.metal or 'unknown'} {t.level or '?'}/{t.max_level or '?'} "
                    f"{'-' if t.skill_levels is None else ','.join(map(str, t.skill_levels))} {who}")
     return " | ".join(out)
 

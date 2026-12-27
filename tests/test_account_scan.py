@@ -21,12 +21,13 @@ from samples import sample_picture
 class ListPhone:
     """A phone that shows a list of tiles and scrolls like the game.
 
-    `short`: how many pixels the scroll bar stays away from its end. `same`: rows that look like the one before.
+    `short`: how many pixels the scroll bar stays away from its end. `handle`: length of its handle. `same`: rows that look
+    like the one before.
     """
 
-    def __init__(self, layout, rows, scrolled=0.0, slide=list_scroll.SLIDE, ignored=(), *, short=0, has_bar=True, same=()):
+    def __init__(self, layout, rows, scrolled=0.0, slide=list_scroll.SLIDE, ignored=(), *, short=0, has_bar=True, same=(), handle=75):
         self.layout, self.rows, self.offset, self.slide, self.ignored = layout, rows, scrolled, slide, ignored
-        self.short, self.has_bar = short, has_bar
+        self.short, self.has_bar, self.handle = short, has_bar, handle
         random = np.random.default_rng(1)
         self.portraits = []
         for r in range(rows):
@@ -60,9 +61,9 @@ class ListPhone:
         image[start:end, 960 + bar.start - 6 : 960 + bar.stop + 6] = 30
         first, last = self.layout.bar_y
         last -= self.short if self.longest else 0
-        self.bar_top = top = round(first + (last - first - 75) * min(1, offset / self.longest if self.longest else 0))
+        self.bar_top = top = round(first + (last - first - self.handle) * min(1, offset / self.longest if self.longest else 0))
         if self.has_bar:
-            image[top : top + 75 if self.longest else last, 960 + bar.start - 3 : 960 + bar.stop + 3] = 230
+            image[top : top + self.handle if self.longest else last, 960 + bar.start - 3 : 960 + bar.stop + 3] = 230
         return image
 
     def swipe(self, x1, y1, x2, y2, ms):
@@ -128,6 +129,13 @@ def test_rows_that_look_the_same_are_counted_by_the_scroll_bar():
     # Without it nobody can tell
     with pytest.raises(ScreenLost, match="not clear"):
         rows_seen(ListPhone(SPIRIT_LIST, 11, same=embers, has_bar=False), SPIRIT_LIST)
+
+
+def test_the_length_of_the_handle_tells_the_rows_of_a_short_list():
+    """A new account has a few servants and then nothing but embers, and the first swipe already ends at the bottom."""
+    assert rows_seen(ListPhone(SPIRIT_LIST, 5, same=range(2, 5), handle=566), SPIRIT_LIST) == set(range(5))
+    with pytest.raises(ScreenLost, match="not clear"):  # the shortest one says nothing
+        rows_seen(ListPhone(SPIRIT_LIST, 5, same=range(2, 5)), SPIRIT_LIST)
 
 
 @pytest.mark.parametrize("scrolled, ignored", [(0, {4, 5, 6}), (700, {0, 1, 5}), (0, {1, 2})])

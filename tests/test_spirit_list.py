@@ -48,7 +48,12 @@ def draw(tiles, *, top=286.0, pitch=sl.PITCH_X, width=1920, layout=sl.SPIRIT_LIS
             face = cv2.resize(portrait(number), None, fx=sl.FACE_SCALE, fy=sl.FACE_SCALE, interpolation=cv2.INTER_CUBIC)
             fx, fy = round(x + sl.FACE_AT[0]), round(y + sl.FACE_AT[1])
             image[fy : fy + 176, fx : fx + 176] = face[:176, :176]
-            image[y + 181 : y + 198, x + 4 : x + 180] = sl.METALS[metal]
+            image[y + 181 : y + 198, x + 4 : x + 180] = sl.COLORS.get(metal, (140, 40, 120))
+            if metal in sl.PATTERNS:
+                color, noise = sl.PATTERNS[metal]  # not one flat colour
+                for start, sign in (0, 1), (1, -1):
+                    image[y + 181 + start : y + 198 : 2, x + 4 : x + 180] = np.clip(
+                        np.array(color) * (1 + sign * 0.6 * noise / max(color)), 0, 255)
             write(image, x, y, text, sl.LEVEL_PLACE)
             if skills:
                 image[y + layout.covered[0] : y + layout.covered[1], x + 40 : x + 150] = (0, 200, 250)  # "can be enhanced"
@@ -135,6 +140,44 @@ def test_unknown_or_contradicting_portraits_are_not_guessed(matcher):
 def test_mash_may_have_any_metal(matcher):
     row = [(1, "70/80", "gold"), *((n, "80/80", "gold") for n in range(2, 9))]
     assert sl.read_page(draw([row]), matcher)[0].face.collection_no == 1
+
+
+def test_grails_change_the_metal():
+    """A real list had a servant of three stars at 100/100, and the scan stopped there."""
+    def sure(rarity, level, metal):
+        return sl.has_right_metal(rarity, sl.Tile(0, 0, 0, 0, metal, level, level))
+    assert [m for m in sl.COLORS if sure(3, 70, m)] == ["silver", "grand"]
+    assert [m for m in sl.COLORS if sure(3, 75, m)] == ["silver", "grand"]
+    for rarity in range(1, 6):
+        assert [m for m in sl.COLORS if sure(rarity, 100, m)] == ["gold", "grand"]
+        assert sure(rarity, 120, "goldred") and not sure(rarity, 100, "goldred")
+        assert sure(rarity, None, "gold") and sure(rarity, 90, "")
+    assert sure(2, 65, "bronze") and not sure(2, 65, "gold") and sure(2, 75, "silver") and not sure(2, 70, "bronze")
+    # In the order of the Noble Phantasms the cards show their level instead
+    assert sure(3, 5, "gold") and sure(2, 1, "gold") and sure(3, 5, "silver") and not sure(5, 5, "silver")
+    assert not sure(4, 80, "silver") and not sure(5, None, "silver") and not sure(0, 100, "gold")
+
+
+def test_cards_with_any_frame_are_read(matcher):
+    """Above level 100 and of a Grand Servant the strip is not flat. The list once began with such cards, and they were left out."""
+    rows = [[(2, "120/120", "goldred"), (3, "100/100", "grand"), (4, "90/90", "?"), *((n, "90/90", "gold") for n in range(5, 10))],
+            [(n, "90/90", "gold") for n in range(2, 8)] + [(8, "90/90", "?"), (9, "90/90", "grand")]]
+    tiles = sl.read_page(draw(rows), matcher)
+    assert [t.face.collection_no for t in tiles] == [*range(2, 10)] * 2
+    assert [t.metal for t in tiles[:4]] == ["goldred", "grand", "", "gold"] and tiles[-1].metal == "grand"
+    assert not any(t.in_party for t in tiles)
+
+
+@pytest.mark.parametrize("known", [1, 2])
+def test_a_first_row_of_other_frames(matcher, known):
+    rows = [[(n, "100/100", "grand" if n % 2 else "?") for n in range(2, 10)]] + [[(n, "90/90", "gold") for n in range(2, 10)]] * known
+    assert len(sl.read_page(draw(rows), matcher)) == 8 * (known + 1)
+
+
+def test_one_strip_somewhere_is_not_a_list(matcher):
+    """The screen of a servant had one, and was taken for the list."""
+    image = draw([[(2, "90/90", "gold")]], top=286 + sl.PITCH_Y)
+    assert sl.read_page(image, matcher) == []
 
 
 def test_a_hidden_digit_is_not_read_as_another_number(matcher):

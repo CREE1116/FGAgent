@@ -124,10 +124,12 @@ abstract class ListPhone(width: Int = Drawing.WIDTH) : MenuScreen {
  *
  * @param slide how much further than the finger the list goes
  * @param short how many pixels the scroll bar stays away from its end
+ * @param handle length of the handle of the scroll bar
  * @param same rows that look like the one before
  * @param ignored which swipes do nothing
  * @param cards how many there are. The last row doesn't have to be full
  * @param isTaken whether a card is in the party, and has no metal
+ * @param metal of a card, by its number. `null` = one that nobody knows
  * @param width of the screen
  * @param off how far the cards are to the right of the middle on a longer screen. Each list of the game has its own way
  * @param extra what else is there. It gets the upper left corner of a card for its number, from the left end of the screen
@@ -139,10 +141,12 @@ class CardListPhone(
     private val slide: Int = 0,
     private val short: Int = 0,
     private val hasBar: Boolean = true,
+    private val handle: Int = 75,
     private val same: IntRange = IntRange.EMPTY,
     private val ignored: (Int) -> Boolean = { false },
     private val cards: Int = rows * layout.columns,
     private val isTaken: (Int) -> Boolean = { false },
+    private val metal: (Int) -> Metal? = { METALS[it % layout.columns % METALS.size] },
     width: Int = Drawing.WIDTH,
     off: Int = 0,
     private val extra: Drawing.((Int) -> Point) -> Unit = {},
@@ -193,10 +197,12 @@ class CardListPhone(
                     val (left, upper) = 4 + 35 * (i % PARTS) to 30 + 28 * (i / PARTS)
                     area(left..left + 35, upper..upper + 28, color)
                 }
-                if (isTaken(row * layout.columns + column)) continue
-                val metal = Metal.entries[column % Metal.entries.size]
-                area(0..180, 181..198, *(FRAMES[metal] ?: metal.color))
-                area(4..176, 181..198, *metal.color)
+                val card = row * layout.columns + column
+                if (isTaken(card)) continue
+                val metal = metal(card)
+                val color = metal?.color ?: PURPLE
+                area(0..180, 181..198, *(FRAMES[metal] ?: color))
+                area(4..176, 181..198, *color)
             }
         }
         drawing.fill(0 until stage.width, 0 until layout.view.first, *BLUE)
@@ -205,11 +211,11 @@ class CardListPhone(
         val bar = (layout.barX.first + stage.shift(barSide)).let { it..it + layout.barX.count() - 1 }
         drawing.fill(bar.first - 6..bar.last + 6, layout.view, 30)
         if (!hasBar) return drawing.toPicture()
-        val way = layout.barY.last - short - layout.barY.first - BAR
+        val way = layout.barY.last - short - layout.barY.first - handle
         val top = layout.barY.first + if (longest > 0) (way * (place / longest).coerceAtMost(1.0)).roundToInt() else 0
         drawing.fill(
             bar.first - 3..bar.last + 3,
-            top..if (longest > 0) top + BAR else layout.barY.last,
+            top..if (longest > 0) top + handle else layout.barY.last,
             230,
         )
 
@@ -232,12 +238,17 @@ class CardListPhone(
     companion object {
         const val PITCH = 223.6
         private const val PITCH_X = 209.6
-        private const val BAR = 75
         private const val PARTS = 5
         private val BLUE = intArrayOf(120, 90, 40)
 
+        private val PURPLE = intArrayOf(140, 40, 120)
+        private val METALS = Metal.entries.filter { it.isFlat }
+
         /** What is around the strip. That of a golden card is like the strip. */
-        private val FRAMES = mapOf(Metal.Silver to intArrayOf(146, 146, 146), Metal.Bronze to intArrayOf(49, 79, 95))
+        private val FRAMES = mapOf<Metal?, IntArray>(
+            Metal.Silver to intArrayOf(146, 146, 146),
+            Metal.Bronze to intArrayOf(49, 79, 95),
+        )
     }
 }
 

@@ -89,6 +89,16 @@ class ListScrollTest {
         }
     }
 
+    /** A new account has a few servants and then nothing but embers, and the first swipe already ends at the bottom. */
+    @Test
+    fun `the length of the handle tells the rows of a short list`() {
+        fun phone(handle: Int) = CardListPhone(ListLayout.Origins, 5, cards = 35, handle = handle, same = 2..4)
+
+        assertEquals((0 until 5).toSet(), rowsSeen(phone(566), ListLayout.Origins))
+        // The shortest one says nothing
+        assertFailsWith<ScreenLostException> { rowsSeen(phone(75), ListLayout.Origins) }
+    }
+
     @Test
     fun `ignored swipes are not the end of the list`() {
         for (ignored in listOf(setOf(4, 5, 6), setOf(1, 2))) {
