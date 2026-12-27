@@ -72,9 +72,9 @@ class ObsBuilder338(private val tables: ServantTables) {
         out.share(3, ally.np / 100)
         out[4] = ally.np >= 100
         out.share(5, tables.classAdvantage(ally.servant.className, targetClass) / 2)
-        out.share(6, state.total(ally, BuffKind.ATK_UP, BuffKind.NP_DMG_UP) / 1.5)
-        out.share(7, state.total(ally, BuffKind.DEF_UP))
-        out.share(8, state.total(ally, BuffKind.BUSTER_UP, BuffKind.ARTS_UP, BuffKind.QUICK_UP) / 1.5)
+        out.share(6, state.totalOfAll(ally, BuffKind.ATK_UP, BuffKind.NP_DMG_UP) / 1.5)
+        out.share(7, state.totalOfAll(ally, BuffKind.DEF_UP))
+        out.share(8, state.totalOfAll(ally, BuffKind.BUSTER_UP, BuffKind.ARTS_UP, BuffKind.QUICK_UP) / 1.5)
         out[9] = state.has(ally, BuffKind.EVADE, BuffKind.INVULN, BuffKind.SPECIAL_INVULN)
         out[10] = state.has(ally, BuffKind.TAUNT, BuffKind.GUTS)
         out[11] = state.isStunned(ally) || state.has(ally, BuffKind.SKILL_SEAL, BuffKind.NP_SEAL)
@@ -121,7 +121,7 @@ class ObsBuilder338(private val tables: ServantTables) {
         out[4] = enemy.charge >= enemy.maxCharge
         out[5] = isTarget
         out[6] = state.isStunned(enemy)
-        out.share(7, state.total(enemy, BuffKind.DEF_DOWN))
+        out.share(7, state.totalOfAll(enemy, BuffKind.DEF_DOWN))
         out.share(8, tables.classAdvantage(firstClass, enemy.className) / 2)
     }
 

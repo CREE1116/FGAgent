@@ -13,7 +13,7 @@ import gzip
 import json
 import sys
 from collections.abc import Sequence
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from functools import lru_cache
 from itertools import count
 from pathlib import Path
@@ -163,8 +163,8 @@ def _enemy(enemy) -> dict[str, Any]:
         out["skill_count"] = len(enemy.skills)
     usual = {f.name: f.default for f in fields(enemy)}
     out |= {key: value for key in ("np_mult", "max_actions", "crit_rate") if (value := getattr(enemy, key)) != usual[key]}
-    # The app has no buffs that only count against some foes, cards or attacks
-    lasting = [b for b in enemy.buffs if not (b.versus or b.card or b.on)]
+    # Not in the files: buffs that only count against some foes, cards or attacks, and what goes off later
+    lasting = [replace(b, sub_effects=()) for b in enemy.buffs if not (b.versus or b.card or b.on)]
     asked = marks_asked_for(lasting)
     if buffs := [entry for buff in lasting if (entry := buff_entry(buff, asked))]:
         out["buffs"] = buffs

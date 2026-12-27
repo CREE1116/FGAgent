@@ -61,10 +61,31 @@ data class AiBattleState(
 
     fun has(unit: BattleUnit, vararg kinds: BuffKind) = unit.buffs.any { it.kind in kinds && isActive(unit, it) }
 
-    /** Sum of the buffs that count right now */
-    fun total(unit: BattleUnit, vararg kinds: BuffKind) = unit.buffs
+    /** Sum of the buffs that are active, no matter which card, foe or attack they are for */
+    fun totalOfAll(unit: BattleUnit, vararg kinds: BuffKind) = unit.buffs
         .filter { it.kind in kinds && isActive(unit, it) }
         .sumOf { worth(unit, it) }
+
+    /**
+     * Sum of the buffs that count right now. Those for some cards, foes or attacks only count if such a [card], [foe] or
+     * [attack] is given.
+     *
+     * @param attack Atlas traits of it, e.g. "faceCard"
+     */
+    fun total(
+        unit: BattleUnit,
+        vararg kinds: BuffKind,
+        card: CardTypeEnum? = null,
+        foe: BattleUnit? = null,
+        attack: Set<String> = emptySet(),
+    ) = unit.buffs
+        .filter { it.kind in kinds && it.fits(card, foe, attack) && isActive(unit, it) }
+        .sumOf { worth(unit, it) }
+
+    private fun Buff.fits(card: CardTypeEnum?, foe: BattleUnit?, attack: Set<String>) =
+        (this.card == null || this.card == card?.atlasCode) &&
+            (versus.isEmpty() || foe?.isKnownAs(versus, versusAll) == true) &&
+            (on.isEmpty() || on.any { it in attack })
 
     fun isStunned(unit: BattleUnit) = has(unit, BuffKind.STUN, BuffKind.CHARM)
 
@@ -99,11 +120,35 @@ interface BattleUnit {
 
     val buffs: List<Buff>
 
+    /** Class and attribute as Atlas traits, e.g. "classSaber" and "attributeSky". The app doesn't know the others. */
+    val traits: Set<String>
+
+    /** Whether the unit has one of these Atlas traits, or all of them. What isn't known counts as not there. */
+    fun isKnownAs(wanted: List<String>, all: Boolean = false): Boolean {
+        fun has(trait: String) = trait in traits || countMarks(listOf(trait)) > 0
+
+        return if (all) wanted.all(::has) else wanted.any(::has)
+    }
+
     /** How many buffs the unit carries that have one of these [Buff.marks] */
     fun countMarks(marks: List<String>) = buffs.count { buff -> buff.marks.any { it in marks } }
 }
 
 fun BattleUnit?.isStanding() = this != null && hp > 0
+
+private fun traitsOf(className: String, attribute: String?) = setOfNotNull(
+    "class" + className.replaceFirstChar { it.uppercase() },
+    attribute?.let { "attribute" + it.replaceFirstChar { first -> first.uppercase() } },
+)
+
+/** As in [Buff.card] */
+private val CardTypeEnum.atlasCode
+    get() = when (this) {
+        CardTypeEnum.Buster -> "B"
+        CardTypeEnum.Arts -> "A"
+        CardTypeEnum.Quick -> "Q"
+        CardTypeEnum.Unknown -> null
+    }
 
 data class AllyState(
     val servant: ServantInfo,
@@ -130,6 +175,8 @@ data class AllyState(
     }
 
     val noblePhantasm get() = servant.nps[npInUse]
+
+    override val traits get() = traitsOf(servant.className, servant.attribute)
 }
 
 @Serializable
@@ -152,6 +199,8 @@ data class EnemyState(
     @SerialName("crit_rate") val critRate: Double = 0.0,
     @SerialName("skill_count") val skillCount: Int = 0,
 ) : BattleUnit {
+    override val traits get() = traitsOf(className, attribute)
+
     val breakBarsRemaining get() = max(0, breakBars.size - barsBroken)
 }
 
@@ -232,9 +281,17 @@ data class Buff(
     @SerialName("hp_scale") val hpScale: List<Double> = emptyList(),
     /** [value] counts once for every buff that the unit carries with one of these [marks] */
     @SerialName("per_state") val perState: List<String> = emptyList(),
+    /** Atlas traits. Only counts against a foe with one of them, e.g. "dragon" */
+    val versus: List<String> = emptyList(),
+    /** The foe needs all of [versus] */
+    @SerialName("versus_all") val versusAll: Boolean = false,
+    /** Only for cards of this type: "B", "A", "Q" or "EX" */
+    val card: String? = null,
+    /** Only for attacks with one of these traits, e.g. "faceCard" */
+    val on: List<String> = emptyList(),
     /**
-     * Atlas traits of this buff, e.g. "buffNegativeEffect" for every debuff. Only those that [whileHas] or [perState]
-     * of some buff ask for, and [NOT_SACRIFICED], are of any use.
+     * Atlas traits of this buff, e.g. "buffNegativeEffect" for every debuff. Only those that [whileHas], [perState]
+     * or [versus] of some buff ask for, and [NOT_SACRIFICED], are of any use.
      */
     val marks: List<String> = emptyList(),
 ) {

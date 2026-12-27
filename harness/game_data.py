@@ -32,7 +32,7 @@ ASSETS = ROOT / "android" / "app" / "src" / "main" / "assets"
 OUT = ROOT / "dist" / "game-data"  # not in git
 CACHE = ROOT / "harness_cache" / "atlas"
 
-SCHEMA = 1
+SCHEMA = 2
 STAMP = "game_data.json"  # which version the files are. Also in the app, for the files that come with it
 VERSION = "version.json"
 REPOSITORY, TAG = "YeeDochi/Laplace", "game-data"
@@ -105,6 +105,7 @@ def steps(assets: Path) -> list[tuple[str, list[str]]]:
         ("Battle tables for the app", ["scripts/export_android_tables.py", "--tables", f"{out}/ai/fgo_android_tables.json"]),
         # What Python makes of the new files. The tests of the app have to get the same
         ("Moves to compare the app with", [f"{compared}/ai/export_policy_parity.py", f"{out}/ai/fgo_sim_ppo_v9_best.onnx"]),
+        ("Moves with all 1,611 inputs", [f"{compared}/ai/export_rich_parity.py", f"{out}/ai/fgo_sim_token_v1_best.onnx"]),
         ("Parties to compare the app with", ["-m", "harness.port_decks", "samples", f"{compared}/decks"]),
     ]
 

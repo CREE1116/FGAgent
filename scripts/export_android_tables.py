@@ -66,7 +66,7 @@ BUFFS = frozenset({
     E.EVADE, E.INVULN, E.SPECIAL_INVULN, E.TAUNT, E.GUTS,
     E.STUN, E.CHARM, E.SKILL_SEAL, E.NP_SEAL, E.MAX_HP_UP, E.NP_NEEDS_ALLY,
 })
-BUFF_CONDITIONS = ("while_field", "while_has", "while_hp", "hp_scale", "per_state")
+BUFF_CONDITIONS = ("while_field", "while_has", "while_hp", "hp_scale", "per_state", "versus", "on")
 NOT_SACRIFICED = "cantBeSacrificed"
 
 
@@ -178,7 +178,7 @@ class _NpProbe:
 
 def marks_asked_for(buffs: Iterable[Buff | Effect]) -> set[str]:
     """Traits of other buffs that these buffs depend on. A sacrifice always asks for one of its own."""
-    return {NOT_SACRIFICED}.union(*((*b.while_has, *b.per_state) for b in buffs if b.effect_type in BUFFS))
+    return {NOT_SACRIFICED}.union(*((*b.while_has, *b.per_state, *b.versus) for b in buffs if b.effect_type in BUFFS))
 
 
 def all_effects(s: Servant) -> Iterator[Effect]:
@@ -198,8 +198,14 @@ def buff_entry(b: Buff, asked: set[str]) -> dict[str, Any] | None:
     if b.effect_type in BUFFS and not b.idle:
         entry = {"kind": b.effect_type.value} | ({"value": b.value} if b.value else {}) | {
             key: list(getattr(b, key)) for key in BUFF_CONDITIONS if getattr(b, key)}
+        if b.versus and b.versus_all:
+            entry["versus_all"] = True
+        if b.card:
+            entry["card"] = b.card.value
         if b.times is not None:
             entry["times"] = b.times
+    if b.sub_effects:
+        entry["has_sub_effects"] = True
     if marks := sorted(b.marks & asked):
         entry["marks"] = marks
     return entry if entry != {"kind": "OTHER"} else None
@@ -290,6 +296,10 @@ class _SkillBuffs:
             entry["times"] = e.times
         if e.card:
             entry["card"] = e.card.value
+        if e.versus and e.versus_all:
+            entry["versusAll"] = True
+        if e.sub_effects:
+            entry["hasSubEffects"] = True
         share = 1 / FRONT_SIZE if e.pick else 1
         if (chance := by_level([number(x.probability * share) if x else 0.0 for x in levels])) != [1.0]:
             entry["chance"] = chance
@@ -300,8 +310,8 @@ class _SkillBuffs:
         if e.min_stars:
             entry["minStars"] = e.min_stars
         for key, listed in {
-            "versus": e.versus, "whileField": e.needs_field, "roll": e.roll, "needsHp": e.needs_hp, "whileHas": e.while_has,
-            "whileHp": e.while_hp, "perState": e.per_state, "marks": sorted(_buff(e, -1).marks & self.asked),
+            "versus": e.versus, "on": e.on, "whileField": e.needs_field, "roll": e.roll, "needsHp": e.needs_hp,
+            "whileHas": e.while_has, "whileHp": e.while_hp, "perState": e.per_state, "marks": sorted(_buff(e, -1).marks & self.asked),
         }.items():
             if listed:
                 entry[key] = list(listed)

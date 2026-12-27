@@ -14,6 +14,9 @@ import kotlin.test.assertTrue
 
 /**
  * Verifies 1,611-dim [ObsBuilder1611] and [OnnxBattlePolicy] (`token_v1` Attention model) parity with Python FGAgent.
+ *
+ * The battles and what Python makes of them come from `export_rich_parity.py` next to them. It has to run again after a
+ * change of the model.
  */
 class Obs1611ParityTest {
     private val json = Json { ignoreUnknownKeys = true }
@@ -27,7 +30,7 @@ class Obs1611ParityTest {
     fun tokenV1OnnxMatchesPythonExactly() {
         val modelBytes = File(assets, OnnxBattlePolicy.BUNDLED_MODEL).readBytes()
         val hash = MessageDigest.getInstance("SHA-256").digest(modelBytes).joinToString("") { "%02x".format(it) }
-        assertEquals(suite.modelSha256, hash, "Bundled token_v1 ONNX hash mismatch")
+        assertEquals(suite.modelSha256, hash, "The answers are those of another model: run export_rich_parity.py again")
 
         OnnxBattlePolicy(modelBytes).use { policy ->
             assertEquals(ObsBuilder1611.SIZE, policy.obsSize)
@@ -55,7 +58,7 @@ class Obs1611ParityTest {
 
         OnnxBattlePolicy(modelBytes).use { policy ->
             val decider = AiBattleDecider(tables, policy)
-            var sameActions = 0
+            val otherActions = mutableListOf<String>()
             var totalActions = 0
             var totalDims = 0
             var closeDims = 0
@@ -81,18 +84,19 @@ class Obs1611ParityTest {
                 val picked = decider.next(state)
                 assertTrue(case.mask[picked], "${case.name}: illegal action $picked")
                 totalActions++
-                if (picked == expectedAction) sameActions++
+                if (picked != expectedAction) otherActions += "${case.name}: $picked instead of $expectedAction"
             }
 
             val dimPct = 100.0 * closeDims / totalDims
-            val actPct = 100.0 * sameActions / totalActions
+            val sameActions = totalActions - otherActions.size
             println(
                 "ObsBuilder1611 parity: $closeDims/$totalDims rich dims within 1e-3 (%.2f%%), "
                     .format(dimPct) +
-                    "end-to-end token_v1 action agreement: $sameActions/$totalActions (%.1f%%)".format(actPct),
+                    "end-to-end token_v1 action agreement: $sameActions/$totalActions",
             )
-            assertTrue(dimPct >= 99.5, "Expected >=99.5%% rich dim parity, got %.2f%%".format(dimPct))
-            assertEquals(totalActions, sameActions, "Expected 100% end-to-end token_v1 action agreement")
+            // Not all: the tables have skills and NPs as they are against a foe without traits
+            assertTrue(dimPct >= 99.9, "Expected >=99.9%% rich dim parity, got %.2f%%".format(dimPct))
+            assertEquals(emptyList(), otherActions)
         }
     }
 

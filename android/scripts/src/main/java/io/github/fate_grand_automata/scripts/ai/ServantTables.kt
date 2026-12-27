@@ -209,8 +209,7 @@ class SkillInfo(
 /**
  * A buff or debuff that a skill leaves on somebody.
  *
- * For a [type] that isn't a [BuffKind], this doesn't tell everything: what a trigger does when it goes off is missing,
- * and so are some limits on the attacks that a buff is for.
+ * For a [type] that isn't a [BuffKind], this doesn't tell everything: what a trigger does when it goes off is missing.
  */
 @Serializable
 class SkillBuffEffect(
@@ -229,6 +228,12 @@ class SkillBuffEffect(
     val card: String? = null,
     /** Atlas traits. Only counts against somebody with one of them. */
     val versus: List<String> = emptyList(),
+    /** Only counts against somebody with all of [versus] */
+    val versusAll: Boolean = false,
+    /** Only for attacks with one of these Atlas traits, e.g. "faceCard" */
+    val on: List<String> = emptyList(),
+    /** Does something each time it goes off. What that is isn't in here. */
+    val hasSubEffects: Boolean = false,
     /** Atlas traits. The battlefield needs one of them when the skill is used. */
     val whileField: List<String> = emptyList(),
     /** By level, 1 = 100%. More than that beats resistance. */
@@ -303,17 +308,22 @@ class SkillBuffEffect(
     /** What the one who is reached carries afterwards, as far as the model or another buff looks at it */
     fun toBuff(skillLevel: Int = SkillInfo.MAX_LEVEL): Buff {
         val turns = turns?.toDouble() ?: -1.0
-        if (kind == BuffKind.OTHER) return Buff(kind, turns = turns, marks = marks)
+        if (kind == BuffKind.OTHER) return Buff(kind, turns = turns, hasSubEffects = hasSubEffects, marks = marks)
 
         return Buff(
             kind = kind,
             value = value(skillLevel),
             turns = turns,
             times = times,
+            hasSubEffects = hasSubEffects,
             whileHas = whileHas,
             whileHp = whileHp,
             hpScale = if (hpScale.isEmpty()) emptyList() else hpScale.atLevel(skillLevel),
             perState = perState,
+            versus = versus,
+            versusAll = versusAll,
+            card = card,
+            on = on,
             marks = marks,
         )
     }

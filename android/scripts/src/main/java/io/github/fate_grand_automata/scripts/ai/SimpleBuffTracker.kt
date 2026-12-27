@@ -118,7 +118,7 @@ class SimpleBuffTracker {
 
             val buff = effect.toBuff(skillLevel)
             // Nothing ever looks at those
-            if (buff.kind == BuffKind.OTHER && buff.marks.isEmpty()) continue
+            if (buff.kind == BuffKind.OTHER && buff.marks.isEmpty() && !buff.hasSubEffects) continue
 
             // Looks at the buffs as they are now, because effects can depend on earlier ones of the same skill
             fun reaches(unit: BattleUnit) =

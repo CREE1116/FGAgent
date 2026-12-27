@@ -18,7 +18,7 @@ class GameDataStoreTest {
     lateinit var phone: File
 
     private var app = mapOf(
-        "game_data.json" to """{"schema": 1, "version": 2026122701, "content": "x"}""",
+        "game_data.json" to """{"schema": ${GameDataStore.SCHEMA}, "version": 2026122701, "content": "x"}""",
         "decks/decks.json" to "decks of the app",
         "story/war_100.json" to "100 of the app",
         "story/war_101.json" to "101 of the app",
@@ -32,7 +32,11 @@ class GameDataStoreTest {
 
     private fun GameFiles.text(path: String) = read(path).decodeToString()
 
-    private fun zip(version: Int, vararg files: Pair<String, String>, schema: Int = 1): Pair<File, GameDataOffer> {
+    private fun zip(
+        version: Int,
+        vararg files: Pair<String, String>,
+        schema: Int = GameDataStore.SCHEMA,
+    ): Pair<File, GameDataOffer> {
         val bytes = ByteArrayOutputStream()
         ZipOutputStream(bytes).use { zip ->
             val stamp = "game_data.json" to """{"schema": $schema, "version": $version}"""
@@ -85,7 +89,7 @@ class GameDataStoreTest {
     @Test
     fun aNewerAppThrowsTheDownloadAway() {
         store().install(zip(2026122801, "decks/decks.json" to "new"))
-        app = app + ("game_data.json" to """{"schema": 1, "version": 2026122901}""")
+        app = app + ("game_data.json" to """{"schema": ${GameDataStore.SCHEMA}, "version": 2026122901}""")
 
         assertThat(store().text("decks/decks.json")).isEqualTo("decks of the app")
         assertThat(phone.list().orEmpty().toList()).containsExactly("download.zip")
@@ -114,7 +118,7 @@ class GameDataStoreTest {
             assertFailsWith<GameDataException>(path) { store.install(zip(2026122802, path to "bad")) }
         }
         assertFailsWith<GameDataException> {
-            store.install(zip(2026122802, "decks/decks.json" to "bad", schema = 2))
+            store.install(zip(2026122802, "decks/decks.json" to "bad", schema = GameDataStore.SCHEMA + 1))
         }
 
         assertThat(store.text("decks/decks.json")).isEqualTo("good")

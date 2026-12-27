@@ -242,42 +242,59 @@ class ObsBuilder1611(private val tables: ServantTables) {
         foe: EnemyState,
         ignoreDef: Boolean = false,
     ): Double {
-        val atkMod = state.total(user, BuffKind.ATK_UP) - state.total(user, BuffKind.ATK_DOWN)
-        val defUp = if (ignoreDef || state.has(user, BuffKind.IGNORE_DEF)) 0.0 else state.total(foe, BuffKind.DEF_UP)
-        val defMod = defUp - state.total(foe, BuffKind.DEF_DOWN)
+        val atkMod = state.total(user, BuffKind.ATK_UP, foe = foe) - state.total(user, BuffKind.ATK_DOWN, foe = foe)
+        val ignoresDef = ignoreDef || state.has(user, BuffKind.IGNORE_DEF)
+        val defUp = if (ignoresDef) 0.0 else state.total(foe, BuffKind.DEF_UP, foe = user)
+        val defMod = defUp - state.total(foe, BuffKind.DEF_DOWN, foe = user)
         val classAtk = CLASS_ATK_MOD[user.servant.className] ?: 1.0
         val classAdv = tables.classAdvantage(user.servant.className, foe.className)
         val attrAdv = attributeAdvantage(user.servant.attribute, foe.attribute)
         return user.atk * ATTACK_RATE * classAtk * classAdv * attrAdv * max(1.0 + atkMod - defMod, 0.0)
     }
 
-    private fun flatDamage(state: AiBattleState, user: AllyState, foe: EnemyState): Double {
-        val cut = if (state.has(user, BuffKind.IGNORE_DAMAGE_CUT)) 0.0 else state.total(foe, BuffKind.DAMAGE_CUT)
+    private fun flatDamage(
+        state: AiBattleState,
+        user: AllyState,
+        foe: EnemyState,
+        card: CardTypeEnum,
+        attack: Set<String>,
+    ): Double {
+        val ignoresCut = state.has(user, BuffKind.IGNORE_DAMAGE_CUT)
+        val cut = if (ignoresCut) 0.0 else state.total(foe, BuffKind.DAMAGE_CUT, card = card, attack = attack)
         return state.total(user, BuffKind.DAMAGE_PLUS) - cut + state.total(foe, BuffKind.DAMAGE_TAKEN_PLUS)
     }
 
-    private fun cardMod(state: AiBattleState, user: AllyState, foe: EnemyState, card: CardTypeEnum): Double {
+    private fun cardMod(
+        state: AiBattleState,
+        user: AllyState,
+        foe: EnemyState,
+        card: CardTypeEnum,
+        attack: Set<String>,
+    ): Double {
         val own = when (card) {
             CardTypeEnum.Buster -> state.total(user, BuffKind.BUSTER_UP)
             CardTypeEnum.Arts -> state.total(user, BuffKind.ARTS_UP)
             CardTypeEnum.Quick -> state.total(user, BuffKind.QUICK_UP)
             CardTypeEnum.Unknown -> 0.0
         }
-        return own - state.total(foe, BuffKind.CARD_RES_UP) + state.total(foe, BuffKind.CARD_RES_DOWN)
+        return own - state.total(foe, BuffKind.CARD_RES_UP, card = card, attack = attack) +
+            state.total(foe, BuffKind.CARD_RES_DOWN, card = card, attack = attack)
     }
 
     private fun npDamage(state: AiBattleState, user: AllyState, foe: EnemyState, npsBefore: Int): Double {
         val np = user.noblePhantasm
         val mult = np.damageMult(user.npLevel)
         if (mult == 0.0) return 0.0
+        val attack = attackTraits(np.card, isNp = true)
         val base = commonDamage(state, user, foe, ignoreDef = np.ignoreDef)
-        val cMod = cardMod(state, user, foe, np.card)
-        val powerMod = state.total(user, BuffKind.POWER_UP)
+        val cMod = cardMod(state, user, foe, np.card, attack)
+        val powerMod = state.total(user, BuffKind.POWER_UP, card = np.card, foe = foe, attack = attack)
         val boost = 1.0 + state.total(user, BuffKind.NP_DMG_BOOST)
-        val npDmgMod = state.total(user, BuffKind.NP_DMG_UP) * boost - state.total(user, BuffKind.NP_DMG_DOWN)
+        val npDmgMod = state.total(user, BuffKind.NP_DMG_UP, foe = foe) * boost -
+            state.total(user, BuffKind.NP_DMG_DOWN, foe = foe)
         val cardFirst = cardDamageMult(np.card, 1)
         val dmg = base * mult * cardFirst * max(1.0 + cMod, 0.0) * max(1.0 + powerMod + npDmgMod, 0.001)
-        return max(dmg + flatDamage(state, user, foe), 0.0)
+        return max(dmg + flatDamage(state, user, foe, np.card, attack), 0.0)
     }
 
     private fun cardDamage(
@@ -288,16 +305,18 @@ class ObsBuilder1611(private val tables: ServantTables) {
         position: Int,
         first: CardTypeEnum,
     ): Double {
+        val attack = attackTraits(card.card, isNp = false)
         val base = commonDamage(state, user, foe)
-        val cMod = cardMod(state, user, foe, card.card)
+        val cMod = cardMod(state, user, foe, card.card, attack)
         val cardValue = cardDamageMult(card.card, position) * max(1.0 + cMod, 0.0) +
             if (first == CardTypeEnum.Buster) FIRST_BUSTER_DAMAGE else 0.0
-        val powerMod = state.total(user, BuffKind.POWER_UP)
-        val flat = flatDamage(state, user, foe)
+        val powerMod = state.total(user, BuffKind.POWER_UP, card = card.card, foe = foe, attack = attack)
+        val flat = flatDamage(state, user, foe, card.card, attack)
         val normal = max(base * cardValue * max(1.0 + powerMod, 0.001) + flat, 0.0)
         val chance = min(card.stars, 10) / 10.0
         if (chance == 0.0) return normal
-        val critMod = state.total(user, BuffKind.CRIT_DMG_UP) - state.total(user, BuffKind.CRIT_DMG_DOWN)
+        val critMod = state.total(user, BuffKind.CRIT_DMG_UP, card = card.card, foe = foe) -
+            state.total(user, BuffKind.CRIT_DMG_DOWN, card = card.card, foe = foe)
         val crit = max(base * cardValue * max(1.0 + powerMod + critMod, 0.001) * CRIT_MULT + flat, 0.0)
         return (1.0 - chance) * normal + chance * crit
     }
@@ -365,6 +384,10 @@ class ObsBuilder1611(private val tables: ServantTables) {
             if (atkAttr == null || defAttr == null) return 1.0
             return ATTRIBUTE_AFFINITY[atkAttr]?.get(defAttr) ?: 1.0
         }
+
+        /** Without that of a critical hit: the expected damage is worked out as for one that isn't, as in Python */
+        private fun attackTraits(card: CardTypeEnum, isNp: Boolean) =
+            setOf("card${card.name}", if (isNp) "cardNP" else "faceCard")
 
         private fun cardDamageMult(card: CardTypeEnum, position: Int): Double = when (card) {
             CardTypeEnum.Buster -> when (position) {
