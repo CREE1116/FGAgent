@@ -127,8 +127,8 @@ flowchart LR
 Windows PowerShell 기준이며 Python 3.13에서 확인했습니다.
 
 ```powershell
-git clone https://github.com/YeeDochi/FGAgent.git
-cd FGAgent
+git clone https://github.com/YeeDochi/Laplace.git
+cd Laplace
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m pytest -q

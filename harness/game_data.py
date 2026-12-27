@@ -35,7 +35,7 @@ CACHE = ROOT / "harness_cache" / "atlas"
 SCHEMA = 1
 STAMP = "game_data.json"  # which version the files are. Also in the app, for the files that come with it
 VERSION = "version.json"
-REPOSITORY, TAG = "YeeDochi/FGAgent", "game-data"
+REPOSITORY, TAG = "YeeDochi/Laplace", "game-data"
 
 API = "https://api.atlasacademy.io"
 AGENT = "atlas-quest-downloader/1.0"

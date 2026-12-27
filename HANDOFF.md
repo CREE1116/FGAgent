@@ -2,7 +2,7 @@
 
 새 세션이나 새 협업자가 작업을 이어받을 때 가장 먼저 읽는 요약 문서입니다. (기준일: **2026-12-27**)
 
-- 저장소: https://github.com/YeeDochi/FGAgent (`main`)
+- 저장소: https://github.com/YeeDochi/Laplace (`main`)
 - 프로젝트 개요: [`README.md`](README.md)
 - 우선순위 작업 목록: [`TODO.md`](TODO.md)
 - 전체 로드맵: [`ROADMAP.md`](ROADMAP.md)
