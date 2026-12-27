@@ -1,0 +1,216 @@
+package io.github.fate_grand_automata.scripts.fgagent.account
+
+import io.github.fate_grand_automata.scripts.enums.RefillResourceEnum
+import io.github.fate_grand_automata.scripts.fgagent.FarmQuest
+import io.github.fate_grand_automata.scripts.fgagent.QuestAtlas
+import io.github.fate_grand_automata.scripts.fgagent.QuestLetters
+import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthCosts
+import io.github.fate_grand_automata.scripts.hud.BattleSamples
+import io.github.fate_grand_automata.scripts.hud.GrayImage
+import io.github.fate_grand_automata.scripts.hud.findFast
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+/**
+ * Walks of the app in the real game, see [LivePhone]. Each of them does what its name says, and that can't be taken back. Start
+ * one alone, on any screen with the MENU button:
+ *
+ *     LIVE_ADB=adb LIVE_SERIAL=127.0.0.1:16384 LIVE_WHO="12 50 2 1" gradlew :scripts:test --tests "*LiveGameTest*skill*" -i
+ */
+class LiveGameTest {
+    private val phone = LivePhone()
+
+    /** The numbers that a test asks for in the environment variable `LIVE_WHO` */
+    private val who by lazy { assertNotNull(System.getenv("LIVE_WHO")).split(' ').map { it.toInt() } }
+
+    private val costs = GrowthCosts.parse(File("../app/src/main/assets/account/costs.json").readText())
+    private val menu = BattleSamples.asset("En/menu.png").let(GrayImage::of)
+
+    private fun raiseWalk() = RaiseWalk(
+        phone,
+        AccountSamples.readers,
+        RaiseButtons(
+            listOf("ok-kr", "ok").map {
+                BattleSamples.asset("Kr/$it.png")
+            },
+            BattleSamples.asset("Kr/close.png"),
+        ),
+    )
+
+    private fun hasMenu(): Boolean {
+        val picture = phone.look().screen
+        val gray = GrayImage.of(picture)
+
+        return (menu.findFast(gray)?.score ?: 0.0) > 0.8
+    }
+
+    private fun summonWalk(): SummonWalk {
+        val reader = SummonReader(
+            AccountSamples.readers.items,
+            AccountSamples.pictures("card_digits"),
+            BattleSamples.asset("En/friend_summon.png"),
+        )
+
+        return SummonWalk(phone, AccountSamples.readers.menus, reader, ::hasMenu)
+    }
+
+    /** `LIVE_WHO`: collection number, level of the servant, which skill from 1 and its level */
+    @Test
+    fun `one level of a skill`() {
+        val (servant, level, skill, from) = who
+        val cost = assertNotNull(costs.skill(servant, from))
+        println("It takes $cost")
+
+        assertTrue(raiseWalk().raiseSkill(servant, level, skill, cost))
+    }
+
+    /** `LIVE_WHO`: collection number, level of the servant, and how often it has ascended */
+    @Test
+    fun `an ascension`() {
+        val (servant, level, done) = who
+        val cost = assertNotNull(costs.ascension(servant, done))
+        println("It takes $cost")
+
+        assertTrue(raiseWalk().ascend(servant, level, cost))
+    }
+
+    /** `LIVE_WHO`: collection number and level of the servant */
+    @Test
+    fun `embers for a servant`() {
+        val (servant, level) = who
+
+        assertTrue(raiseWalk().raise(servant, level))
+    }
+
+    /** `LIVE_WHO`: how many times ten */
+    @Test
+    fun `summons with Friend Points`() = with(summonWalk()) {
+        open()
+        println("${tens()} times ten are possible, and there is ${quartz()} quartz")
+        summonTens(who.single())
+        leave()
+    }
+
+    @Test
+    fun `mission rewards`() {
+        val walk = MissionWalk(phone, AccountSamples.readers.menus, MissionReader(AccountSamples.readers.items))
+        println("They gave ${walk.visit()}")
+    }
+
+    /** `LIVE_WHO`: how much Saint Quartz there should be. What is missing comes from fragments */
+    @Test
+    fun `quartz from fragments`() {
+        val walk = MissionWalk(phone, AccountSamples.readers.menus, MissionReader(AccountSamples.readers.items))
+        println(walk.visit(takes = false, quartz = who.single()))
+    }
+
+    /** Only looks */
+    @Test
+    fun `who is picked up`() = with(summonWalk()) {
+        open()
+        println(pickups())
+        leave()
+    }
+
+    /** `LIVE_WHO`: who is picked up on the banner */
+    @Test
+    fun `eleven summons with quartz`() = with(summonWalk()) {
+        open()
+        println("${summonEleven(who)} quartz are left")
+        leave()
+    }
+
+    /** `LIVE_WHO`: which [DailyQuest.Kind], from 0, and its level. Opens it and stops there, which costs nothing */
+    @Test
+    fun `a daily quest`() {
+        val (kind, level) = who
+        val walk = DailyWalk(phone, AccountSamples.readers.menus, DailyQuestReader(AccountSamples.pictures("daily"))) {
+            AccountSamples.readers.menus.find(phone.look(), MenuMark.TitleDaily) == null
+        }
+
+        println(walk.open(DailyQuest.Kind.entries[kind], level))
+    }
+
+    /** Opens the next one that was not cleared yet, and stops there, which costs nothing */
+    @Test
+    fun `a free quest`() {
+        val walk =
+            FreeQuestWalk(
+                phone,
+                AccountSamples.readers.menus,
+                FreeQuestReader(AccountSamples.pictures("free_quests")),
+                ::println,
+            ) {
+                AccountSamples.readers.menus.find(phone.look(), MenuMark.CloseList) == null
+            }
+
+        println(walk.open())
+    }
+
+    private val assets = File("../app/src/main/assets")
+    private val atlas by lazy { QuestAtlas(File(assets, "quests/free_quests.json").readText()) }
+
+    private fun farmWalk() = FarmWalk(
+        phone,
+        AccountSamples.readers.menus,
+        ChapterReader(AccountSamples.pictures("banners")),
+        PlaceReader(QuestLetters(File(assets, "quests/letters.bin").readBytes())),
+        FreeQuestReader(AccountSamples.pictures("free_quests")),
+        atlas,
+    ) {
+        AccountSamples.readers.menus.find(phone.look(), MenuMark.CloseList) == null
+    }
+
+    /** Only reads them */
+    @Test
+    fun `the weekly missions`() {
+        val reader = WeeklyReader(
+            QuestLetters(File(assets, "quests/mission_letters.bin").readBytes()),
+            MissionBook(File(assets, "quests/missions.json").readText()),
+            AccountSamples.pictures("missions"),
+            AccountSamples.pictures("mission_digits"),
+        )
+        val walk = MissionWalk(phone, AccountSamples.readers.menus, MissionReader(AccountSamples.readers.items))
+
+        println(walk.weekly(reader))
+    }
+
+    /** Only looks for them */
+    @Test
+    fun `the chapters`() = println(farmWalk().chapters())
+
+    /** `LIVE_WHO`: the number of the quest at Atlas Academy. Opens it and stops there, which costs nothing */
+    @Test
+    fun `a quest for the missions`() {
+        val all = atlas.quests(atlas.wars.map { it.war }.toSet()).filterIsInstance<FarmQuest.Free>()
+
+        println(farmWalk().open(all.single { it.quest.id == who.single() }))
+    }
+
+    /** Eats one in the window for AP, which has to be open. `LIVE_WHO`: which [RefillResourceEnum], from 0 */
+    @Test
+    fun `an apple`() {
+        val title = BattleSamples.asset("En/stamina.png").let(GrayImage::of)
+        val walk = AppleWalk(
+            phone,
+            AccountSamples.pictures("apples"),
+            listOf("ok-kr", "ok").map { BattleSamples.asset("Kr/$it.png") },
+        ) { (title.findFast(GrayImage.of(phone.look().screen))?.score ?: 0.0) > 0.8 }
+
+        println(walk.eat(listOf(RefillResourceEnum.entries[who.single()])))
+    }
+
+    /** Only looks at the screen that is there */
+    @Test
+    fun `what the app sees`() {
+        val picture = phone.look()
+
+        println(
+            MenuMark.entries.mapNotNull { mark ->
+                AccountSamples.readers.menus.find(picture, mark)?.let { mark to it }
+            },
+        )
+    }
+}

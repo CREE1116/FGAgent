@@ -1,202 +1,395 @@
 package io.github.fate_grand_automata.ui.launcher
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.data.GameDataUpdates
+import io.github.fate_grand_automata.scripts.enums.RefillResourceEnum
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
+import io.github.fate_grand_automata.scripts.fgagent.BattlePlan
+import io.github.fate_grand_automata.scripts.fgagent.BattleSetupException
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountScan
+import io.github.fate_grand_automata.scripts.fgagent.account.AppleWalk
+import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
+import io.github.fate_grand_automata.scripts.models.SkillUpgradeState
+import io.github.fate_grand_automata.scripts.prefs.IAppleAllowance
+import io.github.fate_grand_automata.scripts.prefs.IDailyPreferences
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
+import io.github.fate_grand_automata.scripts.safety.SafetyRules
+import io.github.fate_grand_automata.ui.FGATheme
+import io.github.fate_grand_automata.ui.laplace.LaplaceLook
 import io.github.fate_grand_automata.ui.laplace.MockBattle
 import io.github.fate_grand_automata.util.AndroidAccountFiles
 
-/** What Laplace can be asked to do. The names and texts are those of `harness/overlay.py`. */
-private enum class LaplaceRun(@StringRes val title: Int, @StringRes val about: Int) {
-    Story(R.string.laplace_story, R.string.laplace_story_about),
-    Battle(R.string.laplace_battle, R.string.laplace_battle_about),
-    Farm(R.string.laplace_farm, R.string.laplace_farm_about),
-    Party(R.string.laplace_party, R.string.laplace_party_about),
-    Account(R.string.laplace_account, R.string.laplace_account_about),
-}
-
-/** Whether Laplace has something to offer on this screen. FGA has scripts of its own for the others. */
-val ScriptModeEnum.isForLaplace
-    get() = when (this) {
-        // `Battle` stands for every screen that wasn't recognised, and `SupportImageMaker` for the support list
-        ScriptModeEnum.Battle,
-        ScriptModeEnum.AiBattle,
-        ScriptModeEnum.AiStory,
-        ScriptModeEnum.AiAccount,
-        ScriptModeEnum.AiParty,
-        ScriptModeEnum.SupportImageMaker,
-        -> true
-
-        else -> false
-    }
-
-/** The sheet over the game. */
+/**
+ * The [LaplaceSheet] with what can be started from this screen
+ *
+ * @param skills what stands on the screen to raise skills
+ * @param scriptMode `Battle` stands for every screen that wasn't recognised, and `SupportImageMaker` for the support list
+ */
 @Composable
-fun laplaceLauncher(
+fun LaplaceLauncher(
     scriptMode: ScriptModeEnum,
+    onResponse: (ScriptLauncherResponse) -> Unit,
     prefs: IPreferences,
     aiFiles: AiFiles,
     accountFiles: AndroidAccountFiles,
     mock: MockBattle,
-    modifier: Modifier = Modifier,
-): ScriptLauncherResponseBuilder {
-    val isBattle = scriptMode != ScriptModeEnum.Battle
+    skills: SkillUpgradeState,
+    updates: GameDataUpdates,
+) {
+    val isBattle = scriptMode == ScriptModeEnum.AiBattle || scriptMode == ScriptModeEnum.SupportImageMaker
+    val tool = remember { ScreenTool.of(scriptMode, prefs, skills) }
+    val runs = remember { listOfNotNull(tool?.run) + LaplaceRun.entries.filter { !it.isTool } }
     var run by remember {
         mutableStateOf(
             when {
                 isBattle -> LaplaceRun.Battle
                 mock.isAsked -> LaplaceRun.Party
                 accountFiles.isAsked -> LaplaceRun.Account
-                else -> LaplaceRun.Story
+                else -> runs.first()
             },
         )
     }
-    var response = NOTHING_TO_START
-
-    Column(modifier) {
-        // Not all fit side by side on a 16:9 screen, and one that is out of sight is not looked for
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-        ) {
-            LaplaceRun.entries.forEach {
-                FilterChip(
-                    selected = run == it,
-                    onClick = { run = it },
-                    label = { Text(stringResource(it.title)) },
-                )
-            }
-        }
-
-        Text(
-            stringResource(run.about),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-        )
-
-        when {
-            run == LaplaceRun.Farm -> response = battleLauncher(prefs, Modifier.weight(1f))
-
-            // The way to the lists starts at a menu
-            run == LaplaceRun.Account && !isBattle -> response = accountLauncher(accountFiles, Modifier.weight(1f))
-
-            run == LaplaceRun.Party && !isBattle -> response = partyLauncher(mock, Modifier.weight(1f))
-
-            run == LaplaceRun.Account || run == LaplaceRun.Party -> Note(R.string.laplace_no_menu)
-
-            run == LaplaceRun.Story ->
-                response =
-                    aiLauncher(aiFiles, ScriptLauncherResponse.AiStory, Modifier.weight(1f))
-
-            !isBattle -> Note(R.string.laplace_no_battle)
-
-            else -> response = aiLauncher(aiFiles, ScriptLauncherResponse.AiBattle, Modifier.weight(1f))
-        }
-    }
-
-    return response
-}
-
-/** Which part of the account to read */
-@Composable
-private fun accountLauncher(files: AndroidAccountFiles, modifier: Modifier): ScriptLauncherResponseBuilder {
-    val isKnown = remember { files.account().isComplete }
-    var picked by remember {
+    val isAccountKnown = remember { accountFiles.account().isComplete }
+    var scan by remember {
         mutableStateOf(
-            files.scan.takeIf {
-                files.isAsked
-            } ?: if (isKnown) AccountScan.Changes else AccountScan.Everything,
+            accountFiles.scan.takeIf { accountFiles.isAsked }
+                ?: if (isAccountKnown) AccountScan.Changes else AccountScan.Everything,
         )
     }
+    val names = remember { mock.names }
+    val problem = remember { aiFiles.problem() }
+    // Only the farming decides by itself when it can start
+    var canFarm by remember { mutableStateOf(false) }
 
-    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        AccountScan.entries.filter { it != AccountScan.Changes || isKnown }.forEach { scan ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectable(selected = picked == scan, role = Role.RadioButton, onClick = { picked = scan })
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-            ) {
-                RadioButton(selected = picked == scan, onClick = null)
-                Text(
-                    stringResource(
-                        when (scan) {
-                            AccountScan.Everything -> R.string.laplace_account_everything
-                            AccountScan.Changes -> R.string.laplace_account_changes
-                            AccountScan.CraftEssences -> R.string.laplace_account_ces
-                            AccountScan.Items -> R.string.laplace_account_items
-                        },
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 12.dp),
-                )
+    val response = when (run) {
+        LaplaceRun.Story -> ScriptLauncherResponse.AiStory.takeIf { problem == null }
+
+        // The way to the maps starts at a menu
+        LaplaceRun.Quartz -> ScriptLauncherResponse.AiFreeQuests.takeIf { !isBattle && problem == null }
+
+        LaplaceRun.Interludes -> ScriptLauncherResponse.AiInterludes.takeIf { !isBattle && problem == null }
+
+        LaplaceRun.Daily -> ScriptLauncherResponse.AiDaily.takeIf { !isBattle && problem == null }
+
+        LaplaceRun.Battle -> ScriptLauncherResponse.AiBattle.takeIf { isBattle && problem == null }
+
+        LaplaceRun.Farm -> ScriptLauncherResponse.Battle.takeIf { canFarm }
+
+        // The way to the lists starts at a menu
+        LaplaceRun.Party -> ScriptLauncherResponse.AiParty.takeIf { !isBattle && names.isNotEmpty() }
+
+        LaplaceRun.Account -> ScriptLauncherResponse.AiAccount(scan).takeIf { !isBattle }
+
+        else -> tool?.response
+    }
+
+    LaplaceSheet(
+        runs = runs,
+        selected = run,
+        onSelect = { run = it },
+        onCancel = { onResponse(ScriptLauncherResponse.Cancel) },
+        onStart = response?.let { { onResponse(it) } },
+        news = { News(updates) },
+    ) {
+        if (run == LaplaceRun.Farm) {
+            About(stringResource(run.about))
+            FarmPlate {
+                val launcher = battleLauncher(prefs, Modifier.weight(1f))
+                SideEffect { canFarm = launcher.canBuild() }
+            }
+            return@LaplaceSheet
+        }
+
+        ScrollingPlate(run) {
+            About(stringResource(run.about))
+            when {
+                run.isTool -> tool?.Settings()
+
+                run == LaplaceRun.Story -> if (problem ==
+                    null
+                ) {
+                    StoryFacts(prefs, aiFiles.modelName)
+                } else {
+                    Problem(problem)
+                }
+
+                run in LaplaceRun.quests && problem != null -> Problem(problem)
+
+                run in listOf(LaplaceRun.Quartz, LaplaceRun.Interludes) && !isBattle -> {
+                    MissionRewards(prefs)
+                    Apples(prefs.freeQuestApples)
+                }
+
+                run == LaplaceRun.Daily && !isBattle -> {
+                    DailyQuests(prefs.daily)
+                    MissionRewards(prefs)
+                    Apples(prefs.freeQuestApples)
+                }
+
+                run == LaplaceRun.Battle && !isBattle -> Note(stringResource(R.string.laplace_no_battle))
+
+                run == LaplaceRun.Battle -> {
+                    if (problem == null) {
+                        Note(stringResource(R.string.ai_battle_sees_party))
+                        Fact(stringResource(R.string.laplace_model), aiFiles.modelName)
+                    } else {
+                        Problem(problem)
+                    }
+                    if (scriptMode == ScriptModeEnum.SupportImageMaker) {
+                        TextButton(onClick = { onResponse(ScriptLauncherResponse.SupportImageMaker) }) {
+                            Text(
+                                stringResource(R.string.p_script_mode_support_image_maker),
+                                color = LaplaceLook.blue,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+                }
+
+                isBattle -> Note(stringResource(R.string.laplace_no_menu))
+
+                run == LaplaceRun.Party && names.isEmpty() -> Note(stringResource(R.string.laplace_party_none))
+
+                run == LaplaceRun.Party -> PartyFacts(mock.number, names)
+
+                else -> AccountScan.entries.filter { it != AccountScan.Changes || isAccountKnown }.forEach {
+                    Choice(stringResource(it.text), isPicked = scan == it, onPick = { scan = it })
+                }
             }
         }
     }
-
-    return ScriptLauncherResponseBuilder(canBuild = { true }, build = { ScriptLauncherResponse.AiAccount(picked) })
 }
 
-/** Who goes into which party of the game */
+/** That there is newer game data, with the button for it */
 @Composable
-private fun partyLauncher(mock: MockBattle, modifier: Modifier): ScriptLauncherResponseBuilder {
-    val names = remember { mock.names }
-    if (names.isEmpty()) {
-        Note(R.string.laplace_party_none)
-        return NOTHING_TO_START
+private fun News(updates: GameDataUpdates) {
+    LaunchedEffect(updates) { updates.look() }
+    when (val now = updates.state) {
+        GameDataUpdates.State.Current -> Unit
+
+        GameDataUpdates.State.NeedsApp -> Notice(stringResource(R.string.laplace_data_needs_app))
+
+        is GameDataUpdates.State.Offered -> Notice(
+            when (now.problem) {
+                null -> stringResource(R.string.laplace_data_new, now.offer.size / 1e6)
+                GameDataUpdates.Problem.Internet -> stringResource(R.string.laplace_data_no_internet)
+                GameDataUpdates.Problem.Files -> stringResource(R.string.laplace_data_bad)
+            },
+            stringResource(R.string.laplace_data_get),
+            updates::download,
+        )
+
+        is GameDataUpdates.State.Loading -> Notice(stringResource(R.string.laplace_data_loading, now.percent))
+
+        is GameDataUpdates.State.Waiting -> Notice(stringResource(R.string.laplace_data_waiting))
+
+        is GameDataUpdates.State.Done -> Notice(stringResource(R.string.laplace_data_done))
     }
+}
+
+/** For the runs of the model. What is wrong with the files, or `null` */
+private fun AiFiles.problem() = try {
+    setup()?.let { BattlePlan(it, tables) }
+    null
+} catch (e: BattleSetupException) {
+    e.message.orEmpty()
+}
+
+/** Everything below the title can be longer than the plate, on a small phone or with large letters. */
+@Composable
+private fun ColumnScope.ScrollingPlate(run: LaplaceRun, content: @Composable ColumnScope.() -> Unit) {
+    val scroll = remember(run) { ScrollState(0) }
 
     Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        Text(stringResource(R.string.laplace_party_number, mock.number), style = MaterialTheme.typography.titleMedium)
-        Text(names.joinToString(", "), style = MaterialTheme.typography.bodyMedium)
-    }
-
-    return ScriptLauncherResponseBuilder(canBuild = { true }, build = { ScriptLauncherResponse.AiParty })
-}
-
-@Composable
-private fun Note(@StringRes text: Int) {
-    Text(
-        stringResource(text),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        content = content,
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                if (scroll.canScrollForward) {
+                    // It goes on below
+                    val from = 1 - 26.dp.toPx() / size.height
+                    drawRect(
+                        Brush.verticalGradient(from to Color.Black, 1f to Color.Transparent),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+            }
+            .verticalScroll(scroll),
     )
 }
 
-private val NOTHING_TO_START = ScriptLauncherResponseBuilder(
-    canBuild = { false },
-    build = { ScriptLauncherResponse.Cancel },
-)
+/** What the settings of the app say about a run through the story */
+@Composable
+private fun StoryFacts(prefs: IPreferences, model: String) {
+    val defeats = remember { prefs.storyMaxDefeats }
+
+    Fact(
+        stringResource(R.string.laplace_fact_party),
+        if (remember { prefs.storyParties }) {
+            stringResource(R.string.laplace_fact_party_ai, prefs.recommendedParty)
+        } else {
+            stringResource(R.string.laplace_fact_party_own)
+        },
+    )
+    Fact(
+        stringResource(R.string.laplace_fact_retry),
+        if (defeats > 0) {
+            stringResource(R.string.laplace_fact_retry_times, defeats)
+        } else {
+            stringResource(R.string.laplace_fact_retry_never)
+        },
+    )
+    Fact(
+        stringResource(R.string.laplace_fact_quartz),
+        // It is only used for coming back from a defeat
+        stringResource(
+            if (defeats > 0 && remember { prefs.storyQuartzSummons }) {
+                R.string.laplace_fact_quartz_used
+            } else {
+                R.string.laplace_fact_quartz_kept
+            },
+        ),
+    )
+    Fact(stringResource(R.string.laplace_model), model)
+}
+
+/** How often to clear each kind, and how hard they may be. Kept at once, so that the run finds it. */
+@Composable
+private fun DailyQuests(daily: IDailyPreferences) {
+    DailyQuest.Kind.entries.forEach { kind ->
+        var times by remember { mutableIntStateOf(daily[kind]) }
+
+        Counter(stringResource(kind.title), times, 0..MAX_TIMES) {
+            times = it
+            daily[kind] = it
+        }
+    }
+    val levels = DailyQuest.LEVELS
+    var level by remember { mutableIntStateOf(levels.indexOf(daily.level).coerceAtLeast(0)) }
+    Counter(stringResource(R.string.laplace_daily_level), level, levels.indices, { "Lv.${levels[it]}" }) {
+        level = it
+        daily.level = levels[it]
+    }
+    Note(stringResource(R.string.laplace_daily_note))
+    var isWeekly by remember { mutableStateOf(daily.fillsWeekly) }
+    Toggle(stringResource(R.string.laplace_weekly), isWeekly) {
+        isWeekly = it
+        daily.fillsWeekly = it
+    }
+    Note(stringResource(R.string.laplace_weekly_note))
+}
+
+@Composable
+private fun MissionRewards(prefs: IPreferences) {
+    var isOn by remember { mutableStateOf(prefs.receivesMissionRewards) }
+
+    Toggle(stringResource(R.string.laplace_rewards), isOn) {
+        isOn = it
+        prefs.receivesMissionRewards = it
+    }
+    Note(stringResource(R.string.laplace_rewards_note))
+}
+
+/** What there is to get */
+val DailyQuest.Kind.title
+    @StringRes get() = when (this) {
+        DailyQuest.Kind.Embers -> R.string.laplace_daily_embers
+        DailyQuest.Kind.Qp -> R.string.laplace_daily_qp
+        DailyQuest.Kind.Training -> R.string.laplace_daily_training
+    }
+
+/** How many of each kind may be eaten. Kept at once, so that the run finds it. */
+@Composable
+private fun Apples(allowance: IAppleAllowance) {
+    Text(
+        stringResource(R.string.laplace_apples),
+        color = LaplaceLook.ink,
+        style = SMALL,
+        modifier = Modifier.padding(bottom = 2.dp),
+    )
+    AppleWalk.KINDS.asReversed().forEach { kind ->
+        var count by remember { mutableIntStateOf(allowance[kind]) }
+
+        Counter(stringResource(kind.apple), count, 0..MAX_APPLES) {
+            count = it
+            allowance[kind] = it
+        }
+    }
+    Note(stringResource(R.string.laplace_quartz_party))
+}
+
+/** Its name, and how much AP it gives */
+private val RefillResourceEnum.apple
+    @StringRes get() = when (this) {
+        RefillResourceEnum.Copper -> R.string.laplace_apple_copper
+        RefillResourceEnum.Bronze -> R.string.laplace_apple_bronze
+        RefillResourceEnum.Silver -> R.string.laplace_apple_silver
+        RefillResourceEnum.Gold -> R.string.laplace_apple_gold
+        RefillResourceEnum.SQ -> SafetyRules.forbidden("refilling AP with Saint Quartz")
+    }
+
+/** Who goes into which party of the game */
+@Composable
+private fun PartyFacts(number: Int, names: List<String>) {
+    Text(
+        stringResource(R.string.laplace_party_number, number),
+        color = LaplaceLook.ink,
+        fontFamily = LaplaceLook.serif(),
+        style = BODY,
+    )
+    Note(names.joinToString(", "))
+}
+
+private val AccountScan.text
+    @StringRes get() = when (this) {
+        AccountScan.Everything -> R.string.laplace_account_everything
+        AccountScan.Changes -> R.string.laplace_account_changes
+        AccountScan.CraftEssences -> R.string.laplace_account_ces
+        AccountScan.Items -> R.string.laplace_account_items
+    }
+
+/** The settings of FGA, on the white of the sheet */
+@Composable
+private fun ColumnScope.FarmPlate(content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.weight(1f)) {
+        FGATheme(darkTheme = false, background = Color.Transparent) { Column(content = content) }
+    }
+}
+
+private const val MAX_APPLES = 999
+private const val MAX_TIMES = 99

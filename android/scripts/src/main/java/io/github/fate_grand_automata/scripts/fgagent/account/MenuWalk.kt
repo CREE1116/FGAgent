@@ -210,6 +210,36 @@ abstract class MenuWalk(protected val screen: MenuScreen, protected val menus: M
         throw ScreenLostException("The menu has no $entry")
     }
 
+    // -- enhancing --------------------------------------------------------------------------------
+
+    /** Whether the last question before something is used up comes up. Otherwise something is missing. */
+    protected fun isSoonAsked(buttons: RaiseButtons) = (0 until LOOKS).any {
+        buttons.isAsking(shot()).also { isThere -> if (!isThere) screen.wait(LOOK_WAIT) }
+    }
+
+    /**
+     * Through the animation and the result, which waits for a tap, back to the screen with [title]. Without embers there is none of that,
+     * and the screen just stays.
+     */
+    protected fun leaveResult(title: MenuMark, buttons: RaiseButtons) {
+        var gone = 0
+        var back = 0
+        repeat(RESULT_LOOKS) {
+            val picture = shot()
+            if (picture.shows(title)) {
+                back++
+            } else {
+                gone++
+                back = 0
+                screen.tap(if (buttons.isNews(picture)) RaiseButtons.CLOSE_NEWS else NOTHING)
+            }
+            if (back >= (if (gone >= STEADY_LOOKS) STEADY_LOOKS else START_LOOKS)) return
+            screen.wait(RESULT_WAIT)
+        }
+
+        throw ScreenLostException("The result of the enhancement did not end")
+    }
+
     protected companion object {
         const val LOOKS = 16
 
@@ -250,5 +280,14 @@ abstract class MenuWalk(protected val screen: MenuScreen, protected val menus: M
 
         /** The middle of the entries of a menu */
         val IN_MENU = Point(1500, 575, Side.Right)
+
+        /** Neither the result of an enhancement nor the screen behind it has a button there. Notices come down at the top. */
+        private val NOTHING = Point(960, 1050)
+        private val RESULT_WAIT = 500.milliseconds
+
+        /** The game may have to wait for its server before the animation starts. */
+        private const val START_LOOKS = 14
+        private const val STEADY_LOOKS = 3
+        private const val RESULT_LOOKS = 80
     }
 }

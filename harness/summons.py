@@ -44,12 +44,14 @@ class Currency(NamedTuple):
     counter: tuple[float, float]  # at the top of every summon screen
     price: tuple[float, float]  # under the button. Of Friend Points only the 0 of the free summon is found here
     cost: int
+    dialog_scale: float  # to the size of the digits in the list of items. The dialog for quartz has more to say, in smaller letters
 
 
-FRIEND_POINTS = Currency("Friend Points", (457, 67), (130, 868), 2000)  # for ten
-QUARTZ = Currency("Saint Quartz", (-214, 67), (457, 914), 30)  # for eleven
+FRIEND_POINTS = Currency("Friend Points", (457, 67), (130, 868), 2000, 0.78)  # for ten
+QUARTZ = Currency("Saint Quartz", (-214, 67), (457, 914), 30, 0.99)  # for eleven
 QUARTZ_CARDS = 11
-COUNTER_SCALE, PRICE_SCALE, DIALOG_SCALE = 1.33, 0.98, 0.78  # to the size of the digits in the list of items
+WIDE_PRICE_UP = 6  # so much higher the price is on a screen longer than 18:9. Measured at 2340x1080
+COUNTER_SCALE, PRICE_SCALE = 1.33, 0.98  # to the size of the digits in the list of items
 QUARTZ_ICON = Region(-480, 40, 50, 55)  # bright only on banners that take quartz: 0.65 of it, otherwise 0.02
 MIN_LIT = 0.4
 
@@ -91,7 +93,9 @@ def read_counter(image: np.ndarray, currency: Currency) -> int | None:
 
 
 def read_price(image: np.ndarray, currency: Currency) -> int | None:
-    return _number(_gray(image), currency.price, PRICE_SCALE)
+    """What the button takes, as the text under it says. None if it is not certain."""
+    (x, y), geo = currency.price, Geometry(image.shape[1], image.shape[0])
+    return _number(_gray(image), (x, y - WIDE_PRICE_UP * geo.is_wide), PRICE_SCALE)
 
 
 def _part(image: np.ndarray, r: Region) -> np.ndarray:
@@ -108,9 +112,9 @@ def quartz_screen(image: np.ndarray) -> str | None:
     return "banner" if read_price(image, QUARTZ) == QUARTZ.cost else "result"
 
 
-def says(image: np.ndarray, *numbers: int) -> bool:
-    """Whether lines of the dialog end with these numbers, one after the other from the top."""
-    text = _part(_gray(image), DIALOG_TEXT)
+def says(image: np.ndarray, currency: Currency, *numbers: int) -> bool:
+    """Whether lines of the dialog for `currency` end with these numbers, one after the other from the top."""
+    text, scale = _part(_gray(image), DIALOG_TEXT), currency.dialog_scale
     ink = text > MIN_INK
     edges = np.flatnonzero(np.diff(np.concatenate(([0], ink.any(axis=1).astype(np.int8), [0]))))
     wanted = list(numbers)
@@ -119,8 +123,8 @@ def says(image: np.ndarray, *numbers: int) -> bool:
             continue
         end = int(np.flatnonzero(ink[top:bottom].any(axis=0))[-1])
         line = cv2.copyMakeBorder(text, 40, 40, 0, 40, cv2.BORDER_REPLICATE)[top : bottom + 80]
-        line = cv2.resize(line, None, fx=DIALOG_SCALE, fy=DIALOG_SCALE, interpolation=cv2.INTER_AREA)
-        if any(read_count(line, round((end - back) * DIALOG_SCALE), line.shape[0] // 2 + up) == wanted[0]
+        line = cv2.resize(line, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+        if any(read_count(line, round((end - back) * scale), line.shape[0] // 2 + up) == wanted[0]
                for back in range(0, MAX_UNIT, 3) for up in (-2, 0, 2)):
             wanted.pop(0)
     return not wanted
@@ -213,7 +217,7 @@ class _Summoner:
         self.act(button)
         self.expect(lambda image: self.fp(image) == "dialog", "The summon was not offered: a full inventory?")  # the same for all
         try:
-            self.expect(lambda image: says(image, had, had - cost) if cost else not says(image, had),
+            self.expect(lambda image: says(image, currency, had, had - cost) if cost else not says(image, currency, had),
                         f"The dialog does not say that this costs {cost} of the {had} {currency.name}. It was closed.")
         except ScreenLost:
             self.act("summon_cancel")
@@ -296,7 +300,8 @@ def open_fp_summon(device: Device | None, loc: Locations, *, dry_run: bool = Fal
     Only arrows are tapped, and ScreenLost is raised if none of the banners is it. A dry run lists one tap on the arrow.
     """
     way = _Summoner(device, loc, delay_s, sleep, dry_run)
-    way.menu("summon")
+    if dry_run or "banner" not in (way.fp(image := way.look()), quartz_screen(image)):  # from a banner, the menu does not lead there
+        way.menu("summon")
     way.act("summon_prev_banner") if dry_run else way.find_fp()
     return way.done
 

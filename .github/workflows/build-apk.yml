@@ -8,7 +8,7 @@ on:
       - "android/**"
       - "models/deck_net.onnx"
       - "models/fgo_sim_token_v1_best.onnx"
-      - "models/trismegistus_mlp_v1.onnx"
+      - "models/trismegistus_mlp_v2.onnx"
       - ".github/workflows/build-apk.yml"
 
 jobs:

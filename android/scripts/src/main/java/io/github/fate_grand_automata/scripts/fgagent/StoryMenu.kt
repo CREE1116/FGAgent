@@ -67,13 +67,18 @@ class StoryMenu @Inject constructor(
                 locations.menuBackClick.click()
             }
 
-            else -> {
-                val list = locations.menuSelectQuestClick
-                swipe(list.copy(y = SWIPE_FROM), list.copy(y = SWIPE_TO))
-            }
+            // The Terminal opens at the chapter that was left last. The next quest can also be further up.
+            unmarked <= LOOKS + SWIPES_UP -> swipeList(UP_FROM, UP_TO)
+
+            else -> swipeList(DOWN_FROM, DOWN_TO)
         }
 
         return true
+    }
+
+    private fun swipeList(from: Int, to: Int) {
+        val list = locations.menuSelectQuestClick
+        swipe(list.copy(y = from), list.copy(y = to))
     }
 
     /** Goes back from a quest list or a map. On other screens it does nothing. */
@@ -86,18 +91,21 @@ class StoryMenu @Inject constructor(
         const val LOWEST = 1130
 
         /**
-         * How many screens without the mark to look at again, and after how many to give up. After a quest is cleared, the map
-         * takes some seconds to open the way to the next place.
+         * How many screens without the mark to look at again, how often to go up in a list then, and after how many screens to
+         * give up. After a quest is cleared, the map takes some seconds to open the way to the next place.
          */
         const val LOOKS = 6
-        const val MAX_UNMARKED = 14
+        const val SWIPES_UP = 5
+        const val MAX_UNMARKED = 25
 
         /** How many looks a name gets before the quest is opened without knowing which it is */
         const val NAME_LOOKS = 4
         val BETWEEN_LOOKS = 700.milliseconds
 
-        /** In the list of the Terminal */
-        const val SWIPE_FROM = 1050
-        const val SWIPE_TO = 650
+        // In the list of the Terminal
+        const val UP_FROM = 450
+        const val UP_TO = 1050
+        const val DOWN_FROM = 1050
+        const val DOWN_TO = 650
     }
 }

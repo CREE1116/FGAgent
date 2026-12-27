@@ -5,6 +5,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.IStorageProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.SupportImageKind
+import io.github.fate_grand_automata.data.GameData
 import io.github.fate_grand_automata.imaging.DroidCvPattern
 import io.github.fate_grand_automata.scripts.IImageLoader
 import io.github.fate_grand_automata.scripts.Images
@@ -23,6 +24,7 @@ class ImageLoader @Inject constructor(
     val prefs: IPreferences,
     @param:ApplicationContext val context: Context,
     private val colorManager: ColorManager,
+    private val data: GameData,
 ) : IImageLoader {
     private fun createPattern(gameServer: GameServer, FileName: String): Pattern {
         val gameServerPath = gameServer.simple
@@ -136,8 +138,8 @@ class ImageLoader @Inject constructor(
     }
 
     override fun loadPictures(folder: String, isColor: Boolean): Map<String, Pattern> =
-        context.assets.list("Kr/$folder").orEmpty().associate { file ->
-            val pattern = context.assets.open("Kr/$folder/$file").use {
+        data.names("Kr/$folder").associate { file ->
+            val pattern = data.open("Kr/$folder/$file").use {
                 DroidCvPattern(it, isColor, tag = "$folder:$file")
             }
             file.substringBeforeLast('.') to pattern

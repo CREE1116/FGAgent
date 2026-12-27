@@ -21,6 +21,12 @@ interface MenuScreen {
     fun wait(duration: Duration)
 }
 
+/** With something that can be moved in all directions */
+interface MapScreen : MenuScreen {
+    /** The finger stops at the end, as in [swipe]. */
+    fun drag(fromX: Int, fromY: Int, toX: Int, toY: Int)
+}
+
 internal fun MenuScreen.tap(point: Point) = tap(stage.x(point), point.y)
 
 @ScriptScope
@@ -29,14 +35,15 @@ class LiveMenuScreen @Inject constructor(
     private val hud: BattleHudReader,
     private val swiper: Swiper,
 ) : IFgoAutomataApi by api,
-    MenuScreen {
+    MapScreen {
     override val stage by lazy {
         MenuStage((locations.scriptArea.width * MenuStage.HEIGHT / locations.scriptArea.height.toDouble()).roundToInt())
     }
 
     override fun look() = MenuPicture(hud.screenshot())
     override fun tap(x: Int, y: Int) = place(x, y).click()
-    override fun swipe(x: Int, fromY: Int, toY: Int) = swiper(place(x, fromY), place(x, toY))
+    override fun swipe(x: Int, fromY: Int, toY: Int) = drag(x, fromY, x, toY)
+    override fun drag(fromX: Int, fromY: Int, toX: Int, toY: Int) = swiper(place(fromX, fromY), place(toX, toY))
     override fun wait(duration: Duration) = duration.wait()
 
     private fun place(x: Int, y: Int) = Location((x * TO_SCRIPT).roundToInt(), (y * TO_SCRIPT).roundToInt())

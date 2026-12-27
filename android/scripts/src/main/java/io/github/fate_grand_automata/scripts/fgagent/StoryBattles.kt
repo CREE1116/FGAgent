@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.scripts.fgagent
 
 import io.github.fate_grand_automata.scripts.hud.BattleHud
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 
 /**
@@ -20,7 +21,18 @@ data class StoryBattle(
     val phases: Int = 1,
     /** Whether the game has rules for the party, so that not every one is allowed */
     val limited: Boolean = false,
+    /** Where in the story it is */
+    @Transient
+    val place: Place? = null,
 ) {
+    /**
+     * @param chapter its name
+     * @param share how much of the chapter is over before this battle, from 0 to 1. Quests without a battle don't count.
+     */
+    data class Place(val chapter: String, val share: Double)
+
+    internal val quest get() = key.substringBefore('/').toInt()
+
     /** Which battle of the quest this is, from 1 */
     val phase get() = key.substringAfter('/', "1").toInt()
 
@@ -55,13 +67,53 @@ data class StoryBattle(
     override fun toString() = "$name ($key)"
 
     @Serializable
-    private class War(val battles: List<StoryBattle>)
+    private class War(val battles: List<StoryBattle>, val name: String = "") {
+        /** Their numbers are in the order of the story. */
+        fun placed(): List<StoryBattle> {
+            if (name.isEmpty()) return battles
+            val quests = battles.associate { it.quest to it.phases }.toSortedMap()
+            val before = quests.keys.zip(quests.values.runningFold(0, Int::plus)).toMap()
+            val all = quests.values.sum().toDouble()
+
+            return battles.map { it.copy(place = Place(name, (before.getValue(it.quest) + it.phase - 1) / all)) }
+        }
+    }
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
         /** @param war one of the files */
-        fun parse(war: String): List<StoryBattle> = json.decodeFromString<War>(war).battles
+        fun parse(war: String): List<StoryBattle> = json.decodeFromString<War>(war).placed()
+    }
+}
+
+/** How far the story is from one battle to the next. Until the next quest is read, nothing else tells. */
+class StoryProgress(battles: List<StoryBattle>) {
+    private val battles = battles.filter { it.place != null }.sortedWith(compareBy({ it.quest }, { it.phase }))
+
+    private fun next(place: StoryBattle.Place) = battles.indexOfFirst { it.place == place }.takeIf { it >= 0 }
+        ?.let { battles.getOrNull(it + 1) }?.place
+
+    /** After the battle at this [place] was won. The last one of a chapter leaves all of that behind. */
+    fun after(place: StoryBattle.Place) = next(place)?.takeIf { it.chapter == place.chapter } ?: place.copy(share = 1.0)
+
+    /**
+     * Where the story goes on. A chapter that is over leads to the next one, but not from one part of the story to another: the
+     * player can go on in several places there.
+     */
+    fun goOn(place: StoryBattle.Place): StoryBattle.Place {
+        if (place.share < 1) return place
+        val last = battles.lastOrNull { it.place?.chapter == place.chapter } ?: return place
+
+        val next = battles.firstOrNull { it.quest > last.quest && it.quest / PART == last.quest / PART }
+
+        // The first battle can come after some scenes, which count as a part of its quest
+        return next?.place?.copy(share = 0.0) ?: place
+    }
+
+    private companion object {
+        /** The numbers of quests begin with that of the part */
+        const val PART = 1_000_000
     }
 }
 

@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
+import io.github.fate_grand_automata.scripts.hud.BattleHudLayout
 import io.github.fate_grand_automata.scripts.hud.GrayImage
 import io.github.fate_grand_automata.scripts.hud.findFast
 import io.github.fate_grand_automata.scripts.hud.median
@@ -30,7 +31,7 @@ class SmallCardReader(supportRibbon: Pixels) {
      * The colors of the cards from the left. `null` if any of them is unclear, for example while they are being dealt.
      *
      * @param screen the game area at 720p, in color
-     * @param attack the middle of the Attack button in script coordinates
+     * @param attack the [BattleHudLayout.attackButton] in script coordinates
      */
     fun colors(screen: Pixels, attack: Location): List<CardTypeEnum>? {
         if (!areDealt(screen, attack)) {

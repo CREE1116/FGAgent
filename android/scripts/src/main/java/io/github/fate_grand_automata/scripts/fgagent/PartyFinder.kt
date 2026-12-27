@@ -4,7 +4,6 @@ import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.models.FieldSlot
-import io.github.fate_grand_automata.scripts.models.skill1
 import io.github.fate_grand_automata.scripts.modules.BattleHudReader
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Pixels
@@ -81,8 +80,8 @@ class PartyFinder @Inject constructor(
         .exists(images[Images.ServantExist], similarity = PRESENT_SIMILARITY)
 
     private fun whoIsIn(screen: Pixels, slot: FieldSlot): String? {
-        val skill = locations.battle.locate(slot.skill1())
-        val figure = figures.find(screen, skill.x * SCRIPT_TO_IMAGE, skill.y * SCRIPT_TO_IMAGE)
+        val (x, y) = hud.layout.firstSkill(slot.index)
+        val figure = figures.find(screen, x * SCRIPT_TO_IMAGE, y * SCRIPT_TO_IMAGE)
 
         return figure.name.takeIf { figure.isSure }
     }

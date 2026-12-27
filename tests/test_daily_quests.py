@@ -21,7 +21,7 @@ class DailyPhone(MenuPhone):
 
     ENTRIES = {**MenuPhone.ENTRIES, "terminal": {"entry_gate": 560}, "gate": {"entry_daily": 353}}
 
-    def __init__(self, screen="daily", quests=TODAY, scrolled=0, half=0.0, **kw):
+    def __init__(self, screen="daily", quests=TODAY, scrolled=0, half=(0.0, 0.0), **kw):
         super().__init__(screen, **kw)
         self.quests, self.at, self.half, self.opened, self.swipes = quests, scrolled, half, None, 0
 
@@ -50,8 +50,9 @@ class DailyPhone(MenuPhone):
                 s = dq._sample(sample)
                 image[y + dy : y + dy + s.shape[0], dx : dx + s.shape[1]] = s[:, :, None]
         image[:130] = title
-        if self.half:
-            image[130:] = cv2.warpAffine(image[130:], np.float32([[1, 0, 0], [0, 1, self.half]]), (1920, 950))
+        if any(self.half):
+            dx, dy = self.half
+            image[130:] = cv2.warpAffine(image[130:], np.float32([[1, 0, dx], [0, 1, dy]]), (1920, 950))
         return image
 
     def swipe(self, x1, y1, x2, y2, ms):
@@ -82,7 +83,7 @@ def walk_of(phone):
     return DailyWalk(phone, say=lambda text: None, sleep=lambda s: None)
 
 
-@pytest.mark.parametrize("half", [0.0, 0.5])
+@pytest.mark.parametrize("half", [(0.0, 0.0), (0.0, 0.5), (0.5, 0.0), (0.5, 0.5)])
 def test_every_quest_in_view_is_read(half):
     phone, seen = DailyPhone(half=half), []
     for phone.at in range(0, PITCH * len(TODAY), PITCH):
@@ -132,6 +133,15 @@ def test_a_long_list_is_not_scrolled_through(ask, found):
     with pytest.raises(ValueError, match="no such daily quest"):
         phone = DailyPhone(quests=ALL_CLASSES)
         walk_of(phone).open(ask[0], None, 80)
+    assert phone.swipes <= 6
+
+
+@pytest.mark.parametrize("ask,found", [(("training", None, 40), 40), (("training", "saber"), 80), (("qp", None, 40), 40)])
+def test_fifty_quests_for_embers_are_not_scrolled_through(ask, found):
+    embers = [q for q in TODAY if q[0] == "embers"]
+    quests = embers * 10 + [("training", "saber", n) for n in (10, 25, 40, 60, 80)] + [q for q in TODAY if q[0] == "qp"]
+    phone = DailyPhone(quests=quests)
+    assert walk_of(phone).open(*ask).level == found == phone.opened[2] and phone.opened[0] == ask[0]
     assert phone.swipes <= 6
 
 

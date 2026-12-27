@@ -190,6 +190,16 @@ class ComebackWalkTest {
     }
 
     @Test
+    fun `fifty quests for embers are not scrolled through`() {
+        val embers = List(8) { today.filter { it.first == Kind.Embers } }.flatten()
+        val phone = DailyPhone(embers + today.filter { it.first != Kind.Embers }, at = "daily")
+
+        assertEquals(40, phone.open(Kind.Training, 40)?.level)
+        assertEquals(Kind.Training to 40, phone.opened)
+        assertTrue(phone.swipes <= 6)
+    }
+
+    @Test
     fun `the training ground of a class`() {
         val levels = listOf(10, 25, 40, 60, 80)
         val quests = today.filter { it.first == Kind.Embers } + (levels + levels).map { Kind.Training to it } +
@@ -517,11 +527,10 @@ class ComebackWalkTest {
     fun `real screens of skills and ascensions as FGAgent reads them`() = AccountSamples.each("raises") { columns ->
         val picture = AccountSamples.picture(columns[0])
         val readers = AccountSamples.readers
-        val isAsked = BUTTONS.ok.any { it.isIn(picture, 1201..1328, 844..918) }
 
         assertEquals(columns[1].toIntOrNull(), readers.items.neededQp(picture))
         assertEquals(columns[2].toIntOrNull(), readers.items.qp(picture))
-        assertEquals(columns[4] == "ok", isAsked)
+        assertEquals(columns[4] == "ok", BUTTONS.isAsking(picture))
     }
 
     private val skillCost = GrowthCost(200_000, mapOf("skill_blue_saber" to 5))

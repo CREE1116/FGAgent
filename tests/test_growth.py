@@ -8,7 +8,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from trismegistus import trismegistus as tm
+from trismegistus import trismegistus_v2 as tm
 from harness import growth, tools
 from harness.materials import ITEM_KEYS, LORE, ascension_cost, skill_cost
 from test_harness import needs_faces
@@ -49,8 +49,8 @@ def test_the_state_of_an_account(account):
     assert 0 <= state.current_win_rate < 0.5 and not state.has_ember_shortage and not state.has_qp_shortage
     # The party first, then the others
     assert [c.in_current_party for c in state.candidates] == [True] * 6 + [False]
-    obs, mask = tm.encode_growth_state(state)
-    assert obs.shape == (212,) and 0 <= obs.min() and obs.max() <= 1 and mask.sum() > 1
+    obs, mask = tm.encode_growth_state_v2(state)
+    assert obs.shape == (242,) and 0 <= obs.min() and obs.max() <= 1 and mask.sum() > 1
 
 
 def test_how_far_a_servant_can_go(account):
@@ -118,7 +118,7 @@ def test_a_grailed_servant_has_no_levels_left(account):
 
 def test_the_smallest_account(account):
     state = seen(account([servant("mash", 1, 40)]), EASY)
-    assert len(state.candidates) == 1 and np.isfinite(tm.encode_growth_state(state)[0]).all()
+    assert len(state.candidates) == 1 and np.isfinite(tm.encode_growth_state_v2(state)[0]).all()
     with pytest.raises(ValueError, match="at least one servant"):
         seen(account([]), EASY)
     with pytest.raises(ValueError, match="does not know"):
@@ -167,7 +167,7 @@ def test_every_action_has_its_tools(account):
 
 def test_every_call_is_a_tool_with_these_arguments(account):
     schemas = {t["name"]: t["inputSchema"] for t in tools.TOOL_SCHEMAS}
-    for action in range(tm.NUM_ACTIONS):
+    for action in range(tm.ACTION_RANKUP_BASE):
         if 0 < action < tm.ACTION_FARM_EMBER and (action - 1) % 12 >= len(BEGINNER):
             continue
         for name, arguments in step_for(account, action, () if action == tm.ACTION_FARM_MAT else EVERYTHING).calls:

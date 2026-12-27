@@ -7,7 +7,6 @@ import io.github.fate_grand_automata.scripts.hud.BattleSamples
 import io.github.fate_grand_automata.scripts.hud.BattleSamples.Sample
 import io.github.fate_grand_automata.scripts.hud.EnemyGaugeReader
 import io.github.fate_grand_automata.scripts.modules.BattleHudReader
-import io.github.lib_automata.Location
 import io.github.lib_automata.Pixels
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
@@ -15,16 +14,18 @@ import java.io.File
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /** The same pictures have to mean the same here as in FGAgent, where the [BattleSamples] come from. */
-class ScreenParityTest {
+open class ScreenParityTest {
     private val icons = SkillIconReader(
         listOf("skill_frame", "skill_frame_lit").map { BattleSamples.asset("En/$it.png") },
     )
     private val smallCards = SmallCardReader(BattleSamples.asset("En/support_small.png"))
 
-    private fun skills(sample: Sample) = sample.layout.firstSkills.map { first ->
-        List(3) { icons.read(sample.picture, first + Location(176 * it, 0)) }
+    private fun skills(sample: Sample) = List(3) { slot ->
+        List(3) { icons.read(sample.picture, sample.layout.skillIcon(slot, it)) }
     }
 
     @TestFactory
@@ -37,7 +38,7 @@ class ScreenParityTest {
     @TestFactory
     fun smallCardColors() = BattleSamples.all.map { sample ->
         DynamicTest.dynamicTest(sample.file) {
-            val colors = smallCards.colors(sample.picture, sample.layout.attack)
+            val colors = smallCards.colors(sample.picture, sample.layout.attackButton)
 
             assertEquals(sample.cards, colors?.joinToString(" ") { it.name.take(1) } ?: "null")
         }
@@ -46,9 +47,22 @@ class ScreenParityTest {
     @TestFactory
     fun smallCardOwners() = BattleSamples.all.map { sample ->
         DynamicTest.dynamicTest(sample.file) {
-            val owners = smallCards.owners(sample.picture, sample.layout.attack, faces, support = SUPPORT)
+            val owners = smallCards.owners(sample.picture, sample.layout.attackButton, faces, support = SUPPORT)
 
             assertEquals(sample.owners, owners.joinToString(" "))
+        }
+    }
+
+    /** Two readers that both see nothing read the same too. That hid for long that they looked beside the cards here. */
+    @Test
+    fun `everything is clear on long screens`() {
+        val long = BattleSamples.all.filter { it.picture.width > 2 * it.picture.height }
+        assertTrue(long.isNotEmpty())
+
+        for (sample in long) {
+            assertNotNull(smallCards.colors(sample.picture, sample.layout.attackButton), sample.file)
+            // Everybody has at least one skill
+            for (icons in skills(sample)) assertTrue(icons.any { it.look != null }, sample.file)
         }
     }
 

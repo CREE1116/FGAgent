@@ -36,10 +36,18 @@ class QuestStart @Inject constructor(
 
     fun isParty() = startButtons.map { images[it] } in locations.startQuestRegion
 
+    /** What this quest wants of the party. That comes a moment later than the party. */
+    private fun hasWindow() = isKorean && useSameSnapIn {
+        images[Images.NoticeClose] in locations.rulesCloseRegion ||
+            images[Images.AutoParty] in locations.autoPartyRegion
+    }
+
+    private val isKorean get() = prefs.gameServer is GameServer.Kr
+
     /** After a scene that comes before the party is chosen, the button only starts the battle. There is only a Korean sample. */
     private val startButtons
         get() = listOf(Images.StartQuest, Images.StartQuestSmall) +
-            listOfNotNull(Images.StartBattle.takeIf { prefs.gameServer is GameServer.Kr })
+            listOfNotNull(Images.StartBattle.takeIf { isKorean })
 
     /** @return `false` if there is nobody to pick */
     fun pickSupport(): Boolean {
@@ -65,10 +73,19 @@ class QuestStart @Inject constructor(
         return false
     }
 
-    /** @return [setup] with the party that the party screen shows */
-    fun start(setup: BattleSetup): BattleSetup {
+    /** @return [setup] with the party that the party screen shows. `null` if a window came up over it */
+    fun start(setup: BattleSetup): BattleSetup? {
+        repeat(WINDOW_LOOKS) {
+            if (hasWindow()) return null
+            500.milliseconds.wait()
+        }
         parties.put()
+        val picked = support
         val seen = readParty(setup)
+        if (hasWindow()) {
+            support = picked
+            return null
+        }
         log(
             "Party: ${seen.party.joinToString {
                 files.tables.find(it)?.name ?: it
@@ -141,6 +158,7 @@ class QuestStart @Inject constructor(
     private companion object {
         /** How often to ask for other supports if there are none */
         const val REFRESHES = 3
+        const val WINDOW_LOOKS = 3
         const val LOOKS = 5
         const val CARD_LOOKS = 2
         val BETWEEN_LOOKS = 1100.milliseconds

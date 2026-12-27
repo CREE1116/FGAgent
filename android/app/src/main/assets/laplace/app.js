@@ -38,7 +38,7 @@ async function api(path, body) {
 
 /** h("p", { class: "x", onclick: f }, "text", child, null). Text is never read as HTML. */
 function h(tag, props = {}, ...children) {
-  const svg = tag === "svg" || tag === "path";
+  const svg = ["svg", "path"].includes(tag);
   const el = svg ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
   for (const [name, value] of Object.entries(props)) {
     if (value == null || value === false) continue;
@@ -58,6 +58,27 @@ function say(text) {
   toastTimer = setTimeout(() => toast.classList.remove("show"), 3200);
 }
 
+/** Asks only once, unless it goes wrong or somebody forgets the answer. */
+function once(path) {
+  let answer = null;
+  return { get: () => (answer ??= api(path).catch((error) => { answer = null; throw error; })), forget: () => { answer = null; } };
+}
+
+/** Puts the `items` on the `list` bit by bit, before they are scrolled to: a phone needs long for hundreds of portraits. */
+function fillSlowly(list, items, make) {
+  let shown = 0;
+  const end = h("li", { "aria-hidden": "true" });
+  const more = () => {
+    end.before(...items.slice(shown, shown += 32).map(make));
+    watch.unobserve(end);
+    if (shown < items.length) watch.observe(end); // tells again if that was not enough
+    else end.remove();
+  };
+  const watch = new IntersectionObserver((seen) => { if (end.parentNode && seen.some((e) => e.isIntersecting)) more(); }, { rootMargin: "1200px" });
+  list.replaceChildren(end);
+  more();
+}
+
 /** Runs what a tap asks for, and says why if it did not work. */
 const attempt = (action) => async (...args) => {
   try { return await action(...args); } catch (error) { say(error.message); }
@@ -65,7 +86,7 @@ const attempt = (action) => async (...args) => {
 
 const top_ = (title, text) => h("header", { class: "top" }, h("h1", {}, title), text && h("p", {}, text));
 const fill = (view, ...parts) => view.replaceChildren(...parts.filter(Boolean));
-const group = (title, ...rows) => h("section", { class: "group" }, title && h("h2", {}, title), ...rows);
+const group = (title, ...rows) => h("section", { class: "plate" }, title && h("h2", { class: "ribbon" }, title), ...rows);
 const what = (label, summary) => h("span", { class: "what" }, label, summary && h("small", {}, summary));
 
 function stepper({ value, min = 0, max = 999, step = 1, label, onchange }) {
@@ -89,16 +110,17 @@ function stepper({ value, min = 0, max = 999, step = 1, label, onchange }) {
 
 const APPLE = { bronze: "#b5723f", silver: "#aebac2", gold: "#e3b024", cobalt: "#3f7fd0" };
 const appleIcon = (kind) => APPLE[kind] && h("svg", { viewBox: "0 0 24 24", class: "apple", "aria-hidden": "true" },
-  h("path", { fill: APPLE[kind], d: "M12 8c-3-2.4-8-1.4-8 4.6C4 17.6 7.4 22 9.8 22c1 0 1.4-.6 2.2-.6s1.200.6 2.200.6C16.600 22 20 17.600 20 12.600 20 6.600 15 5.600 12 8z" }),
-  h("path", { fill: "none", stroke: APPLE[kind], "stroke-width": 2, "stroke-linecap": "round", d: "M12 7c0-2.200.8-4 3-5" }));
+  h("path", { fill: APPLE[kind], d: "M12 8c-3-2.4-8-1.4-8 4.6C4 17.6 7.4 22 9.8 22c1 0 1.4-.6 2.2-.6s1.2.6 2.2.6C16.6 22 20 17.6 20 12.6 20 6.6 15 5.6 12 8z" }),
+  h("path", { fill: "none", stroke: APPLE[kind], "stroke-width": 2, "stroke-linecap": "round", d: "M12 7c0-2.2.8-4 3-5" }));
 
-/** One of several, or some of them. `picked` is a value or a list. */
-function chips({ options, picked, many, label, scroll, onpick }) {
+/** One of several, or some of them. `picked` is a value or a list. `look`: "kinds" for tabs, "gems" for icons only */
+function chips({ options, picked, many, label, look = "chips", onpick }) {
   let now = picked;
   const isOn = (v) => (many ? now.includes(v) : now === v);
   const attr = many ? "aria-pressed" : "aria-checked";
   const buttons = options.map((o) => h("button", {
-    type: "button", class: "chip", role: many ? null : "radio", [attr]: String(isOn(o.value)),
+    type: "button", class: look === "gems" ? "gem" : "chip", role: many ? null : "radio", [attr]: String(isOn(o.value)),
+    ...(look === "gems" ? { "aria-label": o.label, title: o.label } : {}),
     onclick: async () => {
       const before = now;
       if (many) now = isOn(o.value) ? now.filter((v) => v !== o.value) : [...now, o.value];
@@ -107,9 +129,9 @@ function chips({ options, picked, many, label, scroll, onpick }) {
       show();
       if ((await onpick(now)) === false) { now = before; show(); }
     },
-  }, o.icon, o.label));
+  }, o.icon, look === "gems" ? null : o.label, o.count == null ? null : h("span", { class: "roman" }, o.count)));
   const show = () => buttons.forEach((b, i) => b.setAttribute(attr, String(isOn(options[i].value))));
-  return h("div", { class: `chips${scroll ? " scroll" : ""}`, role: many ? "group" : "radiogroup", "aria-label": label }, buttons);
+  return h("div", { class: look, role: many ? "group" : "radiogroup", "aria-label": label }, buttons);
 }
 
 const CLASSES = {
@@ -118,17 +140,29 @@ const CLASSES = {
   pretender: "프리텐더", beast: "비스트",
 };
 const MAIN = ["saber", "archer", "lancer", "rider", "caster", "assassin", "berserker"];
-const className = (c) => CLASSES[c.toLowerCase().replace(/[^a-z]/g, "")] ?? c;
+/** Some Beasts have a class of their own */
+const classKey = (c) => (c ?? "").toLowerCase().replace(/[^a-z]/g, "").replace(/^beast.*/, "beast");
+const className = (c) => CLASSES[classKey(c)] ?? c;
+/** The icons of the game, those of the rarer classes from Atlas Academy. `all` and `extra` are for choosing. */
+const classIcon = (c) => h("img", { class: "class-icon", src: `class-${c === "all" || c in CLASSES ? c : "extra"}.png`, alt: "", decoding: "async" });
 const faceUrl = (file) => `api/face/${file}${key ? `?key=${encodeURIComponent(key)}` : ""}`;
 const itemUrl = (name) => `api/item/${name}.png${key ? `?key=${encodeURIComponent(key)}` : ""}`;
-const art = (item, band) => h("span", { class: `art m${item.rarity ?? 0}` },
-  item.face || item.key ? h("img", { src: item.face ? faceUrl(item.face) : itemUrl(item.key), alt: "", loading: "lazy", decoding: "async" }) : null, h("b", {}, band));
+const picture = (item) => h("img", { src: item.face ? faceUrl(item.face) : itemUrl(item.key), alt: "", loading: "lazy", decoding: "async" });
+/** A card of the game: the metal tells the stars, a servant has the class at the corner, and `grown` (0 to 1) is a line at the foot */
+const art = (item, band, { cls, grown } = {}) => h("span", { class: `art m${item.rarity ?? 0}` },
+  item.face || item.key ? picture(item) : h("span", { class: "bare" }, item.name ?? item.label), h("span", { class: "trim" }),
+  item.rarity && !item.key ? h("span", { class: "stars", style: `--stars: ${item.rarity}` }) : null, h("b", {}, band),
+  grown == null ? null : h("span", { class: "grown", style: `--grown: ${percent(grown)}` }), cls && classIcon(classKey(cls)));
+const servantArt = (s) => art(s, `Lv.${s.level ?? "?"}`, { cls: s.class ?? s.class_name, grown: s.level && s.max_level ? s.level / s.max_level : null });
+/** Only the face, in a diamond */
+const face = (item) => h("span", { class: `face m${item.rarity ?? 0}` }, item.face ? picture(item) : null);
+const stars = (n) => n && h("span", { class: "stars-row", role: "img", "aria-label": `${n}성`, style: `width: ${n * 15}px` });
 const itemCard = (i) => h("div", { class: "card" }, art({ key: i.key, rarity: 3 }, number(i.count)), h("span", { class: "name" }, i.name || "이름 모름"));
 const number = (n) => n.toLocaleString("ko-KR");
 const percent = (x) => `${Math.round(x * 100)}%`;
 
 function openSheet(title, ...content) {
-  sheet.replaceChildren(...content, h("button", { type: "button", class: "close", onclick: () => sheet.close() }, "닫기"));
+  sheet.replaceChildren(h("div", {}, ...content, h("button", { type: "button", class: "close", onclick: () => sheet.close() }, "닫기")));
   title.id = "sheet-title";
   sheet.showModal();
 }
@@ -137,10 +171,19 @@ sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); 
 const facts = (pairs) => h("dl", { class: "facts" }, pairs.filter(([, v]) => v || v === 0)
   .map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]));
 
+// -- motion ------------------------------------------------------------------------------------
+// The user can turn it off in the settings here, or in those of the system
+function letMove(isOn) {
+  document.documentElement.classList.toggle("still", !isOn || matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+letMove(true);
+const isStill = () => document.documentElement.classList.contains("still");
+
 // -- settings that several screens change -------------------------------------------------------
 async function saveSetting(name, value) {
   try {
     await api("settings", { changes: { [name]: value } });
+    if (name === "animations") letMove(value);
     return true;
   } catch (error) {
     say(error.message);
@@ -223,7 +266,11 @@ function settingRow(item) {
     return h("div", { class: "row" }, h("span", { class: "what" }, item.label, item.summary && h("small", {}, item.summary), usual), box);
   }
   if (item.kind === "action") {
-    const act = async () => { if ((await api("action", { key: item.key })).done) await open(); };
+    const act = async () => {
+      const answer = await api("action", { key: item.key });
+      if (answer.done) await open();
+      if (answer.say) say(answer.say);
+    };
     return h("div", { class: "row" }, what(item.label, item.summary), h("button", { type: "button", class: "small quiet",
       onclick: attempt(async () => (item.confirm ? confirmSheet(item, act) : act())) }, item.button));
   }
@@ -264,7 +311,7 @@ async function scanRow(summary, reload, updatable) {
   }
   show();
   return {
-    row: h("div", { class: updatable ? "row stack" : "row" }, h("span", { class: "what" }, "게임에서 계정 읽기", text), h("div", { class: "pair" }, go, all)),
+    row: h("div", { class: "row stack" }, h("span", { class: "what" }, "게임에서 계정 읽기", text), h("div", { class: "pair" }, go, all)),
     every: () => (state.running ? 1500 : 5000),
     refresh: async () => {
       const before = scanning();
@@ -275,25 +322,37 @@ async function scanRow(summary, reload, updatable) {
   };
 }
 
+/** Newer servants and quests. The page only tells that there are some: nothing is downloaded until the button is tapped. */
+function dataRow({ data }, onget) {
+  const size = `${Math.round(data.size / 1e6)}MB`, get = h("button", { type: "button", class: "small", onclick: attempt(onget) }, "받기");
+  const text = {
+    offered: ["새 게임 데이터가 있습니다", { Internet: "받지 못했습니다. 인터넷 연결을 확인하고 다시 누르세요", Files: "받은 파일을 쓸 수 없어 지금 데이터를 그대로 씁니다" }[data.problem] ?? `${data.summary}. ${size}`],
+    loading: ["게임 데이터 받는 중", `${data.percent}%, ${size}`],
+    waiting: ["게임 데이터를 받았습니다", "게임에서 지금 하는 일이 끝나면 넣습니다"],
+    needsApp: ["새 게임 데이터가 나왔습니다", "새 버전의 앱을 설치해야 쓸 수 있습니다"],
+  }[data.state];
+  return text && h("div", { class: "row news", role: "status" }, what(...text), data.state === "offered" && get,
+    data.state === "loading" && h("progress", { max: 100, value: data.percent, "aria-label": text[0] }));
+}
+
 /** Instead of `scanRow` on the phone: what the app still needs, its main button, and reading the account. That starts with
  *  the button over the game too, so what is chosen here only waits there. */
-async function phoneRows(reload, updatable) {
-  let state = await api("state");
-  const act = (label, action, look = "small") => h("button", { type: "button", class: look, onclick: attempt(action) }, label);
-  const steps = h("div"), dock = h("div", { class: "dock" });
+function phoneRows(state, reload, updatable) {
+  const act = (label, action, look = "small") => h("button", { type: "button", class: look, onclick: attempt(action) }, look.startsWith("go") && h("i"), label);
+  const news = h("div"), steps = h("div"), dock = h("div", { class: "dock" });
   let show = () => {
     const { service, steps: list } = state.phone, left = list.filter((s) => !s.done);
-    steps.replaceChildren(group(left.length ? "시작하기 전에" : null, ...(left.length ? list.map((s) => h("div", { class: "row" },
+    steps.replaceChildren(...(left.length ? [h("h2", { class: "ribbon" }, "시작하기 전에"), ...list.map((s) => h("div", { class: "row" },
       what(s.label, s.summary), s.done ? h("span", { class: "done" }, "켜짐")
         : act(s.action, async () => {
           state = await api("step", { key: s.key });
           show();
-        })))
-      : [h("div", { class: "row" }, h("span", { class: "what", role: "status" }, service ? "게임 위에 ▶ 버튼을 띄웠습니다" : "시작할 준비가 끝났습니다",
-        h("small", {}, service ? "게임에서 누르고 ‘스토리’나 ‘지금 전투’를 고르면 라플라스가 이어서 합니다"
-          : "시작하면 화면 공유를 묻습니다. ‘앱 하나 공유’에서 Fate/Grand Order를 고르세요")))])));
+        })))]
+      : [h("p", { role: "status" }, h("strong", { class: "title" }, service ? "게임 위에 ▶ 버튼을 띄웠습니다" : "시작할 준비가 끝났습니다"),
+        h("small", { class: "hint" }, service ? "게임에서 누르고 ‘스토리’나 ‘지금 전투’를 고르면 라플라스가 이어서 합니다"
+          : "시작하면 화면 공유를 묻습니다. ‘앱 하나 공유’에서 Fate/Grand Order를 고르세요"))]));
     dock.replaceChildren(act(service ? "라플라스 중지" : "라플라스 시작",
-      async () => { state = await api(service ? "stop" : "start", {}); show(); }, service ? "go stop" : "go"));
+      async () => { state = await api(service ? "stop" : "start", {}); show(); }, service ? "go first stop" : "go first"));
   };
   const text = h("small"), help = updatable ? "새로 생겼거나 레벨, 스킬, 보구가 오른 서번트만 읽습니다. 1분 이상 걸립니다"
     : "서번트, 예장, 아이템을 게임의 목록에서 읽어 옵니다. 4분 이상 걸립니다";
@@ -308,17 +367,19 @@ async function phoneRows(reload, updatable) {
       : asked ? `${start}게임에서 터미널을 열고 ▶를 누르세요. ‘계정 읽기’가 골라져 있습니다` : help;
   }
   const showSteps = show;
-  show = () => { showSteps(); showScan(); };
+  const showNews = () => news.replaceChildren(dataRow(state.phone, async () => { state = await api("data", {}); show(); }) ?? "");
+  show = () => { showSteps(); showScan(); showNews(); };
   show();
   return {
-    steps, dock, every: () => (state.phone.reading != null ? 1500 : 5000),
+    steps, dock, news, every: () => (state.phone.data.state === "loading" ? 700 : state.phone.reading != null ? 1500 : 5000),
     row: h("div", { class: "row stack" }, h("span", { class: "what", role: "status" }, "게임에서 계정 읽기", text), h("div", { class: "pair" },
       ...(updatable ? [read("Changes", "바뀐 서번트 읽기"), read("Everything", "전부 다시 읽기", "small quiet")] : [read("Everything", "계정 읽기")]))),
     refresh: async () => {
-      const before = state.phone.read;
+      const { read: before, data } = state.phone;
       state = await api("state");
-      if (state.phone.read !== before) return reload();
-      show();
+      if (state.phone.data.version !== data.version) say("새 게임 데이터를 넣었습니다");
+      else if (state.phone.read === before) return show();
+      return reload();
     },
   };
 }
@@ -329,39 +390,52 @@ const SCAN_HELP = "서번트, 예장, 아이템을 목록에서 읽어 옵니다
 const seen = { kind: "servants", cls: "all", stars: "all", sort: "level" };
 const SKILL = (levels, locked = []) => levels?.map((n, i) => (locked.includes(i + 1) || !n ? "잠김" : n)).join(" / ");
 
+/** Those of the account that the mock battle can't use. On a phone it takes a while until that is known. */
+const unusable = once("mock/unknown"), battles = once("mock/battles");
+
 function servantSheet(s) {
   const title = h("h2", {}, s.name);
-  openSheet(title,
-    h("div", { class: "who" }, art(s, `Lv.${s.level ?? "?"}`),
-      h("div", {}, title, h("p", {}, className(s.class)), s.rarity ? h("p", { class: "stars", "aria-label": `${s.rarity}성` }, "★".repeat(s.rarity)) : null)),
-    facts([
+  const about = facts([
       ["레벨", s.level && (s.max_level ? `${s.level} / ${s.max_level}` : s.level)],
       ["보구", s.np_level && `${s.np_level}단계`],
       ["스킬", SKILL(s.skill_levels, s.locked_skills)],
       ["어펜드 스킬", SKILL(s.append_skills)],
       ["보유 수", s.cards > 1 && `${s.cards}기`],
-      ["모의전", s.simulated ? null : "아직 쓸 수 없습니다"],
-    ]));
+    ]);
+  openSheet(title, h("div", { class: "who" }, servantArt(s), h("div", {}, title, h("p", {}, className(s.class)), stars(s.rarity))), about);
+  unusable.get().then(({ servants }) => {
+    if (servants.includes(s.collection_no)) about.append(h("dt", {}, "모의전"), h("dd", {}, "아직 쓸 수 없습니다"));
+  }, () => {});
 }
 
 function ceSheet(c) {
   const title = h("h2", {}, c.name);
   openSheet(title,
     h("div", { class: "who" }, art(c, `Lv.${c.level}`),
-      h("div", {}, title, h("p", { class: "stars", "aria-label": `${c.rarity}성` }, "★".repeat(c.rarity)))),
+      h("div", {}, title, stars(c.rarity))),
     facts([["레벨", c.level], ["한계돌파", c.limit_breaks === 4 ? "최대 (4회)" : `${c.limit_breaks}회`], ["보유 수", `${c.copies}장`],
       ["최대 돌파한 것", c.copies > 1 && c.mlb_copies ? `${c.mlb_copies}장` : null]]));
 }
 
-const EMBERS = { embers: "종화", fous: "포우 카드", np_up: "보구 강화용 카드", ce_exp: "개념예장 EXP 카드" };
+const EMBERS = { embers: "종화", fous: "포우 카드", np_up: "보구 강화", ce_exp: "예장 EXP" };
 const count = (value) => (typeof value === "number" ? value : Object.values(value ?? {}).reduce((a, b) => a + count(b), 0));
 
+/** What was read last. On the phone `state` says whether it is still the same, so coming back takes no time. */
+let owned = null;
+
 async function accountScreen(view) {
-  const account = await api("account");
-  const scan = phone ? await phoneRows(open, account.updatable) : await scanRow(account.updatable ? UPDATE_HELP : SCAN_HELP, open, account.updatable);
+  const state = phone && await api("state"), read = state && `${state.phone.read}/${state.phone.data.version}`;
+  if (!phone || owned?.read !== read) {
+    owned = { read, account: await api("account") };
+    unusable.forget();
+  }
+  const { account } = owned;
+  // The mock battle is probably next
+  setTimeout(() => { unusable.get().then(battles.get).catch(() => {}); }, 800);
+  const scan = phone ? phoneRows(state, open, account.updatable) : await scanRow(account.updatable ? UPDATE_HELP : SCAN_HELP, open, account.updatable);
   if (!account.exists) {
-    fill(view, top_("내 계정"), scan.steps, group(null, h("div", { class: "empty" }, h("strong", {}, "아직 읽어 온 계정이 없습니다"),
-      h("p", {}, "모의전과 덱 추천에 쓸 서번트와 예장을 게임에서 읽어 옵니다.")), scan.row), scan.dock);
+    fill(view, top_("내 계정"), scan.dock, group(null, scan.news, scan.steps, h("div", { class: "empty" }, h("strong", {}, "아직 읽어 온 계정이 없습니다"),
+      h("p", {}, "모의전과 덱 추천에 쓸 서번트와 예장을 게임에서 읽어 옵니다.")), scan.row));
     return scan;
   }
   const stacks = new Map();  // the game splits an item by the date it expires
@@ -370,7 +444,7 @@ async function accountScreen(view) {
     stacks.set(id, same ? { ...same, count: same.count + i.count } : { ...i, order: -n });
   });
   account.items = [...stacks.values()];
-  const list = h("ul", { class: "cards" }), found = h("span"), classLine = h("div"), starLine = h("div");
+  const list = h("ul", { class: "cards" }), found = h("span"), classLine = h("div");
   const isCe = () => seen.kind === "ces";
   const SORTS = {
     servants: { level: ["레벨순", (s) => [s.level ?? 0, s.rarity ?? 0]], np: ["보구 단계순", (s) => [s.np_level ?? 0, s.level ?? 0]],
@@ -380,6 +454,8 @@ async function accountScreen(view) {
     items: { order: ["게임 순서", (i) => [i.order]], count: ["많은 순", (i) => [i.count, i.order]], least: ["적은 순", (i) => [-i.count, i.order]] },
   };
   const sort = h("select", { "aria-label": "정렬", onchange: () => { seen.sort = sort.value; show(); } });
+  const rarity = h("select", { "aria-label": "등급", onchange: () => { seen.stars = rarity.value; show(); } },
+    [["all", "모든 등급"], ...["5", "4", "3", "2", "1"].map((n) => [n, `${n}성`])].map(([value, label]) => h("option", { value, selected: value === seen.stars }, label)));
 
   function show() {
     const sorts = SORTS[seen.kind];
@@ -387,110 +463,141 @@ async function accountScreen(view) {
     sort.replaceChildren(...Object.entries(sorts).map(([v, [label]]) => h("option", { value: v, selected: v === seen.sort }, label)));
     const plain = seen.kind === "items";
     classLine.hidden = isCe() || plain;
-    starLine.hidden = plain;
+    rarity.hidden = plain;
     const by = sorts[seen.sort][1];
     const items = account[seen.kind].filter((i) => plain || (seen.stars === "all" || String(i.rarity) === seen.stars)
       && (isCe() || seen.cls === "all" || i.class === seen.cls || (seen.cls === "extra" && !MAIN.includes(i.class))))
       .map((i) => [by(i), i])
       .sort(([a, x], [b, y]) => { const n = a.findIndex((v, i) => v !== b[i]); return n < 0 ? x.collection_no - y.collection_no : b[n] - a[n]; })
       .map(([, i]) => i);
-    found.textContent = plain ? `${number(items.length)}종` : isCe() ? `${number(items.length)}종 ${number(items.reduce((n, c) => n + c.copies, 0))}장` : `${number(items.length)}기`;
-    list.replaceChildren(...items.map((i) => h("li", {}, plain ? itemCard(i) : h("button", { type: "button", class: "card", onclick: () => (isCe() ? ceSheet(i) : servantSheet(i)) },
-      art(i, isCe() ? (i.limit_breaks === 4 ? "풀돌" : `${i.limit_breaks}돌`) : `Lv.${i.level ?? "?"}`), h("span", { class: "name" }, i.name)))));
+    const kind = { all: "", extra: "엑스트라 " }[seen.cls] ?? `${CLASSES[seen.cls]} `;
+    found.textContent = plain ? `${number(items.length)}종` : isCe() ? `${number(items.length)}종 ${number(items.reduce((n, c) => n + c.copies, 0))}장` : `${kind}${number(items.length)}기`;
+    fillSlowly(list, items, (i) => h("li", {}, plain ? itemCard(i) : h("button", { type: "button", class: "card", title: i.name, onclick: () => (isCe() ? ceSheet(i) : servantSheet(i)),
+      "aria-label": isCe() ? null : `${i.name}, 레벨 ${i.level ?? "모름"}` },
+    isCe() ? [art(i, i.limit_breaks === 4 ? "풀돌" : `${i.limit_breaks}돌`), h("span", { class: "name" }, i.name)] : servantArt(i))));
     if (!items.length) list.replaceChildren(h("li", { class: "empty", style: "grid-column: 1 / -1" }, account[seen.kind].length ? "고른 조건에 맞는 것이 없습니다" : "아직 읽어 오지 않았습니다. 계정 스캔을 하면 채워집니다"));
   }
   const pick = (name) => (v) => { seen[name] = v; show(); };
-  classLine.append(chips({ label: "클래스", scroll: true, picked: seen.cls, onpick: pick("cls"),
-    options: [["all", "전체"], ...MAIN.map((c) => [c, CLASSES[c]]), ["extra", "엑스트라"]].map(([value, label]) => ({ value, label })) }));
-  starLine.append(chips({ label: "등급", scroll: true, picked: seen.stars, onpick: pick("stars"),
-    options: [["all", "모든 등급"], ...["5", "4", "3", "2", "1"].map((n) => [n, `${n}성`])].map(([value, label]) => ({ value, label })) }));
-  const have = [...Object.entries(EMBERS).map(([k, label]) => [label, account.materials[k] && `${number(count(account.materials[k]))}장`]),
+  classLine.append(chips({ label: "클래스", look: "gems", picked: seen.cls, onpick: pick("cls"),
+    options: [["all", "전체"], ...MAIN.map((c) => [c, CLASSES[c]]), ["extra", "엑스트라"]].map(([value, label]) => ({ value, label, icon: classIcon(value) })) }));
+  const have = [...Object.entries(EMBERS).map(([k, label]) => [label, account.materials[k] && number(count(account.materials[k]))]),
     ["QP", account.resources.qp && number(account.resources.qp)]].filter(([, v]) => v);
   fill(view,
     top_("내 계정", `${new Date(account.updated * 1000).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })}에 읽음`),
-    scan.steps,
-    group(null, have.length ? h("div", { class: "row" }, h("div", { class: "what" }, facts(have))) : null, scan.row),
-    h("div", { class: "filters" },
-      chips({ label: "종류", scroll: true, picked: seen.kind, onpick: pick("kind"), options: [
-        { value: "servants", label: `서번트 ${account.servants.length}` }, { value: "ces", label: `개념예장 ${account.ces.length}` },
-        { value: "items", label: `아이템 ${account.items.length}` }] }),
-      classLine, starLine, h("div", { class: "line" }, found, sort)),
-    list, scan.dock);
+    scan.dock,
+    group(null, scan.news, scan.steps,
+      have.length ? h("dl", { class: "stock" }, have.map(([label, n]) => h("div", { class: label === "QP" ? "wide" : "" }, h("dt", {}, label), h("dd", {}, n)))) : null,
+      scan.row,
+      h("div", { class: "filters" },
+        chips({ label: "종류", look: "kinds", picked: seen.kind, onpick: pick("kind"), options: [
+          { value: "servants", label: "서번트", count: account.servants.length }, { value: "ces", label: "개념예장", count: account.ces.length },
+          { value: "items", label: "아이템", count: account.items.length }] }),
+        classLine, h("div", { class: "line" }, found, rarity, sort)),
+      list));
   show();
   return scan;
 }
 
 // -- 2. mock battle -----------------------------------------------------------------------------
-const plan = { quest: null, effort: "normal" };
+const plan = { quest: null, effort: "normal", isAwaited: false };
+// When the chapters take place
+const YEARS = { 100: "A.D. 2004", 101: "A.D. 1431", 102: "A.D. 0060", 103: "A.D. 1573", 104: "A.D. 1888", 105: "A.D. 1783", 106: "A.D. 1273", 107: "B.C. 2655" };
+/** "제1특이점 사룡백년전쟁 오를레앙": which chapter it is, and its name */
+const chapterName = (name) => /^(Lostbelt No\S+|\S*(?:특이점|평행세계)\S*) (.+)$/.exec(name)?.slice(1) ?? ["메인 스토리", name];
 const EFFORTS = { quick: "빠르게", normal: "보통", thorough: "꼼꼼하게" };
 
-const partyList = (party) => h("ol", { class: "party", "aria-label": "추천 파티" }, party.map((m) => h("li", {},
-  h("button", { type: "button", class: "card", onclick: () => {
-    const title = h("h2", {}, m.label);
-    openSheet(title, h("div", { class: "who" }, art(m, `Lv.${m.level ?? "?"}`), h("div", {}, title, h("p", {}, className(m.class_name)))),
-      facts([["자리", m.position === "front" ? "선발" : "후열"], ["개념예장", m.ce ? `${m.ce.label}${m.ce.mlb ? " (풀돌)" : ""}` : "없음"],
-        ["보구", `${m.np_level}단계`], ["스킬", SKILL(m.skill_levels, m.locked_skills)]]));
-  } }, art(m, m.position === "front" ? "선발" : "후열"), h("span", { class: "name" }, m.label)))));
+const memberSheet = (m) => () => {
+  const title = h("h2", {}, m.label);
+  openSheet(title, h("div", { class: "who" }, servantArt(m), h("div", {}, title, h("p", {}, className(m.class_name)), stars(m.rarity))),
+    facts([["자리", m.position === "front" ? "선발" : "후열"], ["개념예장", m.ce ? `${m.ce.label}${m.ce.mlb ? " (풀돌)" : ""}` : "없음"],
+      ["보구", `${m.np_level}단계`], ["스킬", SKILL(m.skill_levels, m.locked_skills)]]));
+};
+/** The whole party as the game shows it: who starts, then who follows, each with the craft essence below */
+const deckView = (party) => h("div", { class: "deck" }, [["선발", (m) => m.position === "front"], ["후열", (m) => m.position !== "front"]].map(([name, isHere]) =>
+  h("section", {}, h("h3", {}, name), h("ol", {}, party.map((m, i) => isHere(m) && h("li", { style: `--n: ${i}` },
+    h("button", { type: "button", class: "card", onclick: memberSheet(m) }, servantArt(m), m.friend && h("span", { class: "friend" }, "프렌드"),
+      h("span", { class: `essence m${m.ce?.rarity ?? 0}` }, m.ce?.face && picture(m.ce), m.ce?.mlb && h("i", {}, "풀돌")),
+      h("strong", {}, m.label), h("small", {}, m.ce?.label ?? "예장 없음"))))))));
 
-const upgradeRow = (u, effect) => h("div", { class: "row" }, h("span", { style: "width: 56px; flex: none" }, art(u, `Lv.${u.from_level}`)),
+/** Calls `step` for every frame with how much of the way is done, from 0 to 1 */
+function climb(node, step) {
+  const start = performance.now(), frame = (now) => {
+    const part = Math.min(Math.max(now - start, 0) / 700, 1);
+    step(1 - (1 - part) ** 3);
+    if (part < 1) requestAnimationFrame(frame);
+    else node.removeAttribute("aria-busy");
+  };
+  node.setAttribute("aria-busy", "true"); // nobody wants to hear every number on the way
+  step(0);
+  requestAnimationFrame(frame);
+}
+
+/** The expected share of wins, or what else `text` says, inside of a ring of 100 marks. `isNew`: it climbs there */
+function gauge(label, share, text, isNew = false) {
+  const marks = (from, to) => Array.from({ length: to - from }, (_, i) => {
+    const a = ((from + i) / 100) * 2 * Math.PI - Math.PI / 2, x = Math.cos(a), y = Math.sin(a), inner = (from + i) % 5 ? 72 : 67.5;
+    return `M${(115 + 80 * x).toFixed(1)} ${(86 + 80 * y).toFixed(1)}L${(115 + inner * x).toFixed(1)} ${(86 + inner * y).toFixed(1)}`;
+  }).join("");
+  const unlit = h("path", { class: "unlit" }), lit = h("path", { class: "lit" }), number = h("b", {}, text);
+  const light = (part) => {
+    const count = Math.round((share ?? 0) * part * 100);
+    unlit.setAttribute("d", marks(count, 100));
+    lit.setAttribute("d", marks(0, count));
+  };
+  light(1);
+  const view = h("div", { class: "gauge", role: "status" }, h("svg", { viewBox: "0 0 230 172", "aria-hidden": "true" }, unlit, lit), h("small", {}, label), number);
+  if (isNew && !isStill()) {
+    const digits = number.firstChild, end = Number(digits.data);
+    climb(view, (part) => { light(part); digits.data = Math.round(end * part); });
+  }
+  return view;
+}
+
+const upgradeRow = (u, effect) => h("div", { class: "row" }, face(u),
   what(u.label, [upgradeText(u), effect].join(", ")));
 const STEPS = { FIGHT: "지금 싸우기", FARM_EMBER: "종화 모으기", FARM_QP: "QP 모으기", FARM_MAT: "재료 모으기" };
 const RAISE = (s) => (s.action === "SKILL_UP" ? "스킬 올리기" : s.ascend ? "영기재림" : "레벨 올리기");
 
 /** What Trismegistus would do next. It is only told, and nothing in the game is changed by it. */
-const stepGroup = (s) => s && group("트리스메기스투스가 고른 다음 할 일", STEPS[s.action] ? h("div", { class: "row" }, what(STEPS[s.action]))
-  : h("div", { class: "row" }, h("span", { style: "width: 56px; flex: none" }, art(s, `Lv.${s.level}`)),
-    what(`${s.label} ${RAISE(s)}`, s.gain >= 0.01 ? `끝까지 키우면 시바의 예상 승률이 ${percent(s.gain)}p 오릅니다` : "시바의 예상 승률은 거의 그대로입니다")));
+const stepRow = (s) => s && [h("h2", { class: "ribbon" }, "다음 할 일"), STEPS[s.action] ? h("div", { class: "row" }, what(STEPS[s.action]))
+  : h("div", { class: "row" }, face(s),
+    what(`${s.label} ${RAISE(s)}`, s.gain >= 0.01 ? `끝까지 키우면 시바의 예상 승률이 ${percent(s.gain)}p 오릅니다` : "시바의 예상 승률은 거의 그대로입니다"))];
 const NO_UPGRADES = "한 명만 키워서 달라지는 경우는 찾지 못했습니다.";
-const costLine = (r) => (r.cost ? h("p", { class: "hint" }, r.max_cost ? `파티 코스트 ${r.cost}/${r.max_cost}`
-  : `파티 코스트 ${r.cost}. 게임의 한도는 파티를 넣을 때 확인합니다`) : null);
+const costLine = (r) => (r.cost ? h("span", { class: "hint" }, "코스트 ", h("span", { class: "roman" }, r.max_cost ? `${r.cost} / ${r.max_cost}` : r.cost)) : null);
+const costHint = (r) => r.cost && !r.max_cost && h("p", { class: "hint" }, "코스트의 한도는 파티를 넣을 때 게임에서 확인합니다");
 
 /** Puts the recommended party into the game. On the phone the button over the game does it, so there it only waits here. */
-function putRow({ put, result }, onput) {
+function putRow({ put, result }, onput, again) {
   const own = result.best_party.filter((m) => !m.friend);
   const note = `지금 파티 ${put.party}에 있는 편성은 지워집니다. ${own.length > 5 ? `서포트가 함께 가서 마지막 ${own.at(-1).label} 자리는 빠집니다. ` : ""}`
     + "자리는 설정에서 바꿉니다";
-  return h("div", { class: "row" }, h("span", { class: "what", role: "status" }, `게임의 파티 ${put.party}에 넣기`, h("small", {}, put.status || note)),
-    h("button", { type: "button", class: "small", disabled: put.running, onclick: attempt(async () => onput(await api("mock/party", {}))) }, "넣기"));
+  return [h("div", { class: "action" },
+    h("button", { type: "button", class: "small", disabled: put.running, onclick: attempt(async () => onput(await api("mock/party", {}))) }, `파티 ${put.party}에 넣기`), again),
+  h("p", { class: "hint", role: "status" }, put.status || note)];
 }
 
-/** On the phone nothing is fought: the party model says what it expects. */
-function estimateView(r, quest, put) {
-  const fight = r.decision === "FIGHT", rate = fight ? r.win_rate : r.current_win_rate;
-  return h("div", {},
-    group(null, h("div", { class: "verdict", role: "status" },
-      h("strong", {}, `예상 승률 ${percent(rate)}`),
-      h("p", {}, `${quest.title}: ${fight ? "이 파티로 해 볼 만합니다" : "먼저 키우는 게 좋습니다"}`),
-      h("div", { class: "meter", role: "img", "aria-label": `예상 승률 ${percent(rate)}` }, h("i", { style: `width: ${percent(rate)}` })),
-      h("p", { class: "hint" }, "시바가 싸워 보지 않고 어림한 값입니다. 파티끼리 비교하는 데 쓰세요"),
-      costLine(r),
+/** What the party model expects on the phone, where nothing is fought, or how the fights on the PC went. `put`: what goes on
+ *  from here. `isNew`: it was just worked out, so the cards are dealt. */
+function resultView(r, quest, put, isNew) {
+  if (r.error) return h("div", {}, group(null, h("div", { class: "empty", role: "status" }, h("strong", {}, "모의전을 끝내지 못했습니다"), h("p", {}, r.error)), put));
+  const fight = r.decision === "FIGHT", rate = fight ? r.win_rate : r.current_win_rate, progress = fight ? r.avg_progress : r.current_progress;
+  const won = (share) => Math.round(share * r.battles), wins = (share) => `${r.battles}판 중 ${won(share)}판 승리`; // a few battles are no percentage
+  const effect = (u) => (!r.estimate ? (u.delta_win_rate ? `키우면 ${wins(u.projected_win_rate)}` : `적 HP를 ${percent(u.delta_progress)} 더 깎음`)
+    : percent(u.projected_win_rate) === percent(rate) ? "승률은 비슷하지만 더 잘 싸웁니다" : `키우면 예상 승률 ${percent(u.projected_win_rate)}`);
+  return h("div", { class: isNew ? "dealt" : "" },
+    h("section", { class: "plate" },
+      h("div", { class: "verdict" },
+        r.estimate ? gauge("예상 승률", rate, [Math.round(rate * 100), h("i", {}, "%")], isNew) : gauge("이긴 판", rate, [won(rate), h("i", {}, ` / ${r.battles}`)], isNew),
+        h("div", {}, h("strong", {}, fight ? "해 볼 만합니다" : "먼저 키우세요"), costLine(r),
+          h("p", { class: "hint" }, r.estimate ? "시바가 싸워 보지 않고 어림한 값이라, 파티끼리 비교하는 데 쓰세요"
+            : `적 HP를 평균 ${percent(progress)} 깎았습니다${fight && r.avg_turns ? `. 평균 ${r.avg_turns}턴` : ""}`))),
+      deckView(r.best_party),
+      put,
+      costHint(r),
       r.unknown ? h("p", { class: "hint" }, `새 서번트 ${r.unknown}기는 아직 몰라서 뺐습니다`) : null),
-    partyList(r.best_party), put),
-    stepGroup(r.next_step),
-    !fight && group("먼저 키울 서번트", r.upgrade_plan.length
-      ? r.upgrade_plan.map((u) => upgradeRow(u, percent(u.projected_win_rate) === percent(rate) ? "승률은 비슷하지만 더 잘 싸웁니다"
-        : `키우면 예상 승률 ${percent(u.projected_win_rate)}`))
-      : h("p", { class: "row hint" }, `${NO_UPGRADES} 여러 명을 함께 키우거나 앞선 전투부터 하세요.`)));
-}
-
-/** `put`: the row that puts the party into the game */
-function resultView(r, quest, put) {
-  if (r.error) return group(null, h("div", { class: "verdict" }, h("strong", {}, "모의전을 끝내지 못했습니다"), h("p", {}, r.error)));
-  if (r.estimate) return estimateView(r, quest, put);
-  const fight = r.decision === "FIGHT", rate = fight ? r.win_rate : r.current_win_rate;
-  const progress = fight ? r.avg_progress : r.current_progress;
-  const wins = (share) => `${r.battles}판 중 ${Math.round(share * r.battles)}판 승리`; // a few battles are no percentage
-  return h("div", {},
-    group(null, h("div", { class: "verdict", role: "status" },
-      h("strong", {}, fight ? "지금 도전해도 됩니다" : "먼저 키우는 게 좋습니다"),
-      h("p", {}, `${quest.title}: ${wins(rate)}${fight && r.avg_turns ? `, 평균 ${r.avg_turns}턴` : ""}`),
-      h("div", { class: "meter", role: "img", "aria-label": `적 HP를 평균 ${percent(progress)} 깎음` }, h("i", { style: `width: ${percent(progress)}` })),
-      h("p", { class: "hint" }, `적 HP를 평균 ${percent(progress)} 깎았습니다`), costLine(r)),
-    partyList(r.best_party), put),
-    stepGroup(r.next_step),
-    !fight && group("먼저 키울 서번트", r.upgrade_plan.length
-      ? r.upgrade_plan.map((u) => upgradeRow(u, u.delta_win_rate ? `키우면 ${wins(u.projected_win_rate)}` : `적 HP를 ${percent(u.delta_progress)} 더 깎음`))
-      : h("p", { class: "row hint" }, `${NO_UPGRADES} 더 꼼꼼하게 다시 해 보거나 다른 전투를 먼저 도전하세요.`)));
+    r.next_step && group(null, stepRow(r.next_step)),
+    !fight && group("먼저 키울 서번트", r.upgrade_plan.length ? r.upgrade_plan.map((u) => upgradeRow(u, effect(u)))
+      : h("p", { class: "hint" }, `${NO_UPGRADES} ${r.estimate ? "여러 명을 함께 키우거나 앞선 전투부터 하세요." : "더 꼼꼼하게 다시 해 보거나 다른 전투를 먼저 도전하세요."}`)));
 }
 
 function upgradeText(u) {
@@ -503,12 +610,14 @@ function upgradeText(u) {
 }
 
 async function mockScreen(view) {
-  const [first, { wars }] = await Promise.all([api("mock"), api("mock/battles")]);
+  const [first, { wars }] = await Promise.all([api("mock"), battles.get()]);
   let state = first;
   const find = (key) => state.quests.find((q) => q.key === key) ?? wars.flatMap((w) => w.battles).find((b) => b.key === key);
   const warOf = (key) => wars.find((w) => w.battles.some((b) => b.key === key));
   plan.quest ??= state.quest || state.quests[0].key;
-  const about = h("div", { class: "row" }), result = h("div"), go = h("button", { type: "button", class: "go" });
+  const about = h("div"), result = h("div"), stand = h("div", { class: "stage" });
+  const chapterText = h("span", { class: "what" }), year = h("span", { class: "roman" }), battleText = h("span", { class: "what" }), level = h("small");
+  const go = h("button", { type: "button" });
   const option = (q) => h("option", { value: q.key, selected: q.key === plan.quest }, q.title);
   const select = h("select", { "aria-label": "전투", onchange: () => { plan.quest = select.value; show(); } });
   // The bosses of the simulator, or all battles of a chapter
@@ -526,41 +635,50 @@ async function mockScreen(view) {
   fillBattles();
   let shown = null;
 
-  const aboutBoss = (q) => [q.notes, h("small", {}, `유리한 클래스: ${q.classes.map(className).join(", ")}`),
-    q.order_change ? null : h("small", {}, "오더 체인지를 쓸 수 없습니다"),
-    q.left_out && h("small", {}, `모의전에 없는 것: ${q.left_out}. 실제는 더 어렵습니다`)];
-  const aboutBattle = (b) => [b.level ? `추천 레벨 ${b.level}` : "추천 레벨이 없는 전투입니다",
-    b.guest && h("small", {}, "이야기의 서번트가 함께 싸우는데, 모의전에서는 빼고 봅니다"),
-    b.restricted && h("small", {}, "데려갈 수 있는 서번트나 서포트가 정해진 전투라 추천 파티를 그대로 못 쓸 수 있습니다")];
+  const aboutBoss = (q) => [q.notes, `유리한 클래스: ${q.classes.map(className).join(", ")}`, q.order_change ? null : "오더 체인지를 쓸 수 없습니다",
+    q.left_out && `모의전에 없는 것: ${q.left_out}. 실제는 더 어렵습니다`];
+  const aboutBattle = (b) => [b.guest && "이야기의 서번트가 함께 싸우는데, 모의전에서는 빼고 봅니다",
+    b.restricted && "데려갈 수 있는 서번트나 서포트가 정해진 전투라 추천 파티를 그대로 못 쓸 수 있습니다"];
 
-  function show() {
-    const quest = find(plan.quest);
-    about.replaceChildren(h("div", { class: "what" }, ...(quest.classes ? aboutBoss(quest) : aboutBattle(quest)).filter(Boolean)));
-    select.disabled = chapter.disabled = state.running;
-    go.textContent = state.running ? "모의전 그만하기" : state.estimate ? "파티 추천받기" : "모의전 시작";
-    go.classList.toggle("stop", state.running);
-    const stamp = JSON.stringify([state.running, state.quest, state.result, state.put]);
+  const effort = state.estimate ? null : h("div", { class: "row stack" }, what("계산", "꼼꼼할수록 오래 걸립니다"),
+    chips({ label: "계산", picked: plan.effort, onpick: (v) => { plan.effort = v; }, options: Object.entries(EFFORTS).map(([value, label]) => ({ value, label })) }));
+
+  function show(waiting = false) {
+    const quest = find(plan.quest), war = warOf(plan.quest), when = YEARS[war?.id], [part, name] = war ? chapterName(war.name) : ["챕터 보스", quest.chapter];
+    chapterText.replaceChildren(h("small", {}, part), h("strong", {}, name));
+    year.replaceChildren(...(when ? [h("small", {}, `${when.slice(0, 4)} `), when.slice(5)] : []));
+    battleText.textContent = quest.title;
+    level.textContent = quest.level ? `추천 레벨 ${quest.level}` : "";
+    about.replaceChildren(...(quest.classes ? aboutBoss(quest) : aboutBattle(quest)).filter(Boolean).map((text) => h("p", { class: "hint" }, text)));
+    select.disabled = chapter.disabled = state.running || waiting;
+    const isDone = !state.running && state.result && state.quest === plan.quest;
+    go.disabled = waiting;
+    go.textContent = waiting ? "파티 고르는 중" : state.running ? "모의전 그만하기" : isDone ? (state.estimate ? "다시 추천받기" : "다시 싸워 보기") : state.estimate ? "파티 추천받기" : "모의전 시작";
+    go.className = isDone ? "small quiet" : state.running ? "go stop" : "go";
+    const stamp = JSON.stringify([state.running, isDone && [state.result, state.put], plan.quest, waiting]);
     if (stamp === shown) return;
     shown = stamp;
-    const fought = find(state.quest);
-    result.replaceChildren(...(state.running ? [group(null, h("div", { class: "empty", role: "status" }, h("strong", {}, "덱을 바꿔 가며 싸워 보는 중"),
-      h("p", {}, "이 화면을 떠나도 계속됩니다.")))] : state.result ? [resultView(state.result, fought, state.result.best_party && putRow(state, (now) => { state = now; show(); }))] : []));
+    const isNew = isDone && !waiting && plan.isAwaited;
+    plan.isAwaited = waiting || state.running;
+    const fought = isDone && resultView(state.result, quest, state.result.best_party ? putRow(state, (now) => { state = now; show(); }, go) : h("div", { class: "action" }, go), isNew);
+    stand.replaceChildren(...(fought ? [] : [gauge(state.running ? "싸워 보는 중" : state.estimate ? "예상 승률" : "모의전", 0, "?"),
+      group(null, h("p", { class: "empty", role: "status" }, state.running ? "덱을 바꿔 가며 싸워 보고 있습니다. 이 화면을 떠나도 계속됩니다"
+        : state.estimate ? "내 서번트 중에서 누구를 데려갈지 시바가 고릅니다" : "내 서번트로 이 전투를 미리 싸워 봅니다"), effort, h("div", { class: "action" }, go))]));
+    result.replaceChildren(...(fought ? [fought] : []));
   }
   go.addEventListener("click", attempt(async () => {
-    go.disabled = true;
+    const wasRunning = state.running;
+    if (!wasRunning) show(true);
     try {
-      state = state.running ? await api("mock/stop", {}) : await api("mock", { quest: plan.quest, effort: plan.effort });
-    } finally { go.disabled = false; show(); }
-    // It is below what is seen on a small screen. There, `result` itself has no box (display: contents)
-    if (state.result) result.querySelector(".group").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      state = wasRunning ? await api("mock/stop", {}) : await api("mock", { quest: plan.quest, effort: plan.effort });
+    } catch (error) {
+      plan.isAwaited = false;
+      throw error;
+    } finally { show(); }
   }));
-  view.replaceChildren(top_("모의전", state.estimate ? "내 서번트 중에서 누구를 데려갈지 시바가 고릅니다" : "내 서번트로 스토리 전투를 미리 싸워 봅니다"),
-    h("div", { class: "split" },
-      h("div", {}, group("전투", h("div", { class: "row pick" }, chapter), h("div", { class: "row pick" }, select), about,
-        state.estimate ? null : h("div", { class: "row stack" }, what("계산", "꼼꼼할수록 오래 걸립니다"),
-          chips({ label: "계산", picked: plan.effort, onpick: (v) => { plan.effort = v; }, options: Object.entries(EFFORTS).map(([value, label]) => ({ value, label })) }))),
-      h("div", { class: "dock" }, go)),
-      result));
+  view.replaceChildren(top_("모의전"),
+    h("div", { class: "veil bare" }, h("label", { class: "pick" }, chapterText, year, chapter), h("label", { class: "pick" }, battleText, level, select), about),
+    stand, result);
   show();
   return { every: () => (state.running || state.put.running ? 2000 : state.put.asked ? 4000 : 0), refresh: async () => { state = await api("mock"); show(); } };
 }
@@ -581,10 +699,10 @@ async function settingsScreen(view) {
   const at = (place) => groups.filter((g) => g.place === place).map((g) => group(g.title, g.items.map(settingRow)));
   view.replaceChildren(top_("설정", about),
     h("div", { class: "columns" }, at("app"),
-      group("항상 막혀 있는 것", h("div", { class: "row" }, h("p", { class: "what" }, `${locked.join(", ")}`,
-        h("small", {}, "어떤 설정으로도 풀 수 없습니다. 필요하면 게임에서 직접 하세요"))))),
+      h("section", { class: "veil" }, h("h2", { class: "title" }, "항상 막혀 있는 것"), h("p", {}, locked.join(", ")),
+        h("p", { class: "hint" }, "어떤 설정으로도 풀 수 없습니다. 필요하면 게임에서 직접 하세요"))),
     h("details", { class: "advanced", open: advancedOpen, ontoggle: (e) => { advancedOpen = e.target.open; } },
-      h("summary", {}, h("span", { class: "what" }, "고급", h("small", {},
+      h("summary", { class: "plate bare" }, h("span", { class: "what" }, "고급", h("small", {},
         [...groups.filter((g) => g.place === "advanced").map((g) => g.title), "실행 기록"].join(", ")))),
       h("div", { class: "columns" }, at("advanced"),
         group("문제 찾기", h("button", { type: "button", class: "row", onclick: attempt(async () => logSheet(await api("state"))) },
@@ -593,23 +711,39 @@ async function settingsScreen(view) {
 }
 
 // -- frame --------------------------------------------------------------------------------------
-const SCREENS = { account: accountScreen, mock: mockScreen, settings: settingsScreen };
-let turn = 0, current = {};
+// The globe of the account, and the summoning circles of the settings. They go on turning from where they were when the screen
+// is opened again
+const TURNING = {
+  "under-lens": ["lens", ["marks", "wide-back", "narrow-back", "globe", "narrow-front", "wide-front"]],
+  "under-circles": ["circles", ["great", "heart", "left", "right"]],
+};
+const turning = ([name, parts]) => h("div", { class: name, "aria-hidden": "true", style: `--since: -${performance.now() | 0}ms` },
+  parts.map((part) => h("i", { class: part })));
+
+const SCREENS = { account: ["내 계정", accountScreen], mock: ["모의전", mockScreen], settings: ["설정", settingsScreen] };
+let turn = 0, current = {}, opened = "";
 
 async function open() {
   const name = location.hash.slice(1) in SCREENS ? location.hash.slice(1) : "account", mine = ++turn;
   if (sheet.open) sheet.close();
   document.querySelectorAll(".tabs a").forEach((a) => (a.hash === `#${name}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
-  const view = h("div");
+  const view = h("div", { class: { account: "under-lens", settings: "under-circles" }[name] ?? "" }), [title, fillScreen] = SCREENS[name];
   let live = {};
+  // Something has to happen on a tap. What is there already can stay until there is something new
+  const waiting = setTimeout(() => {
+    if (mine === turn && name !== opened) screen.replaceChildren(h("div", { class: view.className }, top_(title), group(null, h("p", { class: "empty", role: "status" }, "불러오는 중입니다"))));
+  }, 120);
   try {
-    live = await SCREENS[name](view);
+    live = await fillScreen(view);
   } catch (error) {
-    view.replaceChildren(top_("열지 못했습니다"), h("p", { class: "notice", role: "alert" }, error.message),
-      h("div", { class: "dock" }, h("button", { type: "button", class: "go", onclick: open }, "다시 시도")));
-  }
+    view.className = "";
+    view.replaceChildren(top_("열지 못했습니다"), group(null, h("p", { class: "notice", role: "alert" }, error.message),
+      h("div", { class: "action" }, h("button", { type: "button", class: "go", onclick: open }, "다시 시도"))));
+  } finally { clearTimeout(waiting); }
   if (mine !== turn) return; // another tab was opened meanwhile
   current = live;
+  opened = name;
+  if (TURNING[view.className]) view.prepend(turning(TURNING[view.className]));
   screen.replaceChildren(view);
   scrollTo(0, 0);
   const log = view.querySelector(".log");
@@ -636,5 +770,9 @@ window.laplaceBack = () => {
 window.laplaceEdges = (...edges) => ["top", "right", "bottom", "left"].forEach((side, i) =>
   document.documentElement.style.setProperty(`--edge-${side}`, `${edges[i]}px`));
 
+// What scrolls by must not mix with the clock of the phone
+addEventListener("scroll", () => document.body.classList.toggle("scrolled", scrollY > 6), { passive: true });
 addEventListener("hashchange", open);
-open();
+await open();
+// Only now, because nothing moves on its own before
+api("settings").then(({ groups }) => letMove(groups.flatMap((g) => g.items).find((i) => i.key === "animations")?.value ?? true), () => {});

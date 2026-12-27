@@ -9,6 +9,15 @@ enum class ScriptModeEnum {
     /** Our own: the model plays the main story from here on */
     AiStory,
 
+    /** Our own: clears the free quests of the story that were not cleared yet */
+    AiFreeQuests,
+
+    /** Our own: clears the interludes and Rank Up Quests that are open */
+    AiInterludes,
+
+    /** Our own: clears daily quests of the Chaldea Gate */
+    AiDaily,
+
     /** Our own: reads what the player has from the lists of the game */
     AiAccount,
 
@@ -18,7 +27,7 @@ enum class ScriptModeEnum {
     Lottery,
     PresentBox,
     SupportImageMaker,
-    CEBomb,
+    CraftEssence,
     ServantLevel,
     Skill,
 }

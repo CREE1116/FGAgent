@@ -20,7 +20,7 @@ class BattleHudReader @Inject constructor(api: IFgoAutomataApi) : IFgoAutomataAp
     private val numbers = NumberReader { char -> images.loadBattleGlyph(char).use { it.pixels() } }
     private val gauges = EnemyGaugeReader()
 
-    private val layout by lazy {
+    val layout by lazy {
         BattleHudLayout(
             isWide = locations.isWide,
             firstSkills = FieldSlot.list.map { locations.battle.locate(it.skill1()) },

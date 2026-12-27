@@ -8,13 +8,13 @@ import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 
 /**
- * Checks shared by the Servant, skill and CE enhancement screens.
+ * Checks shared by the Servant and skill enhancement screens.
  */
 @ScriptScope
 class EnhancementScreen @Inject constructor(api: IFgoAutomataApi) : IFgoAutomataApi by api {
 
     /**
-     * The empty slot shown when no Servant (or CE, on the CE enhancement screen) is selected.
+     * The empty slot shown when no Servant is selected.
      */
     fun isNothingSelected() = images[Images.EmptyEnhance] in locations.emptyEnhanceRegion
 

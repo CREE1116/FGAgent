@@ -13,6 +13,7 @@ from harness.geometry import Point
 from harness.party_cards import PartyMember
 from harness.party_setup import Member, PartyError, total_cost
 from harness.quest_row import NextQuest
+from harness.roster_scanner import load_roster, save_roster
 from harness.story_battles import load_battles
 from test_harness import FakeWorld, navigate, needs_faces
 from test_support_pick import Lists, servant
@@ -95,11 +96,14 @@ def test_the_party_of_the_last_battle_stays_if_it_is_about_as_good(roster, monke
     other = [Member(35, 1), Member(26), Member(17)]  # the levels are those of today
 
     monkeypatch.setattr(sp, "KEEP_WITHIN", 1.0)
+    weaker = sp.plan(roster, BATTLE, friends, current=other)  # it wins as often, but that says little in an easy battle
+    assert not weaker.kept and weaker.before[1] < weaker.after[1] - sp.KEEP_WITHIN_STRENGTH
+    monkeypatch.setattr(sp, "KEEP_WITHIN_STRENGTH", 1.0)
     kept = sp.plan(roster, BATTLE, friends, current=other)
-    assert kept.kept and kept.before == kept.win and kept.after == best.win and [(m.servant, m.level) for m in kept.members] == [(35, 30), (26, 60), (17, 50)]
+    assert kept.kept and kept.before == (kept.win, kept.strength) and kept.after == (best.win, best.strength) and [(m.servant, m.level) for m in kept.members] == [(35, 30), (26, 60), (17, 50)]
     monkeypatch.setattr(sp, "KEEP_WITHIN", -1.0)
     new = sp.plan(roster, BATTLE, friends, current=other)
-    assert not new.kept and new.before == kept.win and (new.members, new.friend) == (best.members, best.friend)
+    assert not new.kept and new.before == kept.before and (new.members, new.friend) == (best.members, best.friend)
 
 
 @needs_faces
@@ -121,6 +125,27 @@ def test_the_last_party_is_in_the_roster(roster):
     assert json.loads(roster.read_text(encoding="utf-8")).items() >= before.items()
 
 
+def test_a_stronger_servant_makes_the_party_outdated(roster):
+    def save(**change):
+        data = load_roster(roster)
+        data["servants"][0] |= change
+        save_roster(roster, data)
+        return sp.is_outdated(roster)
+
+    sp.remember_party(roster, [Member(12), Member(15)])
+    assert not save() and not save(level=39)
+    assert not save(skill_levels=[4, 4, 4])  # nobody knew them, so that is no news
+    assert save(skill_levels=[4, 5, 4])
+    assert save()  # until a party is put in
+    sp.remember_party(roster, [Member(12), Member(15)])
+    assert not sp.is_outdated(roster) and save(level=40)
+    sp.remember_party(roster, [])
+    data = load_roster(roster)
+    data["servants"].append({"name": "2"})
+    save_roster(roster, data)
+    assert sp.is_outdated(roster)
+
+
 @needs_faces
 def test_servants_are_called_as_in_the_game():
     assert [sp.servant_name(n) for n in (1, 2, 99999)] == ["마슈 키리에라이트", "알트리아 펜드래곤", "No.99999"]
@@ -132,8 +157,8 @@ def test_the_reasons_for_the_player():
     friend, party = plan.reasons(str)
     assert friend == "프렌드: 2 Lv.90. 예상 승률 93%, 점수 80.0점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 37 79.1점, 11 50.0점"
     assert "새로 짬" in party
-    plan = replace(plan, before=.6, after=.93)
-    assert plan.reasons(str)[1] == "파티: 바꿈. 예상 승률이 지금 파티로는 60%, 새로 짜면 93%"
+    plan = replace(plan, before=(.6, .55), after=(.93, .8))
+    assert plan.reasons(str)[1] == "파티: 바꿈. 지금 파티는 60%에 55.0점, 새로 짜면 93%에 80.0점"
     assert "그대로" in replace(plan, kept=True).reasons(str)[1]
     assert "후보" not in replace(plan, friends=friends[:1]).reasons(str)[0]
 
@@ -155,6 +180,25 @@ def test_a_party_that_is_there_already():
     full = replace(plan, members=(Member(12, 80, 34, True), *plan.members[1:]))
     assert full.is_in(there, 2) and full.is_in(there, 2, full.members)
     assert not full.is_in(there, 2, [Member(12, None, 34, False)])  # the one of the last battle has no limit breaks
+
+
+def test_a_party_that_the_player_has_changed(roster):
+    """Same cases as in ShownPartyTest."""
+    sp.remember_party(roster, (Member(12, 80, 34, False), Member(35), Member(15), Member(64)))
+    front, reserve = [(0, 35, None), (1, 12, "kaleidoscope"), (2, 2, None)], [(3, 64, None), (5, 15, None)]
+
+    def changed(*cards, support=2):
+        return sp.changed_party(roster, on_screen(*cards), support)
+
+    assert changed(*front, *reserve) is None and changed(*front, *reserve, support=None) is None
+    # Somebody who is not recognised is no sign of a change, unless another one is
+    assert changed(front[0], (1, None, None), front[2], *reserve) is None
+    assert changed(front[0], (1, None, None), front[2], (3, 17, None), (5, 15, None)) == ()
+    # The front line first, with what is known of their craft essences
+    assert changed((0, 17, "black_grail"), *front[1:], *reserve) == (Member(17, None, 48, False), Member(12, None, 34, False),
+                                                                             Member(64), Member(15))
+    assert [m.servant for m in changed(*front, reserve[0])] == [35, 12, 64]
+    assert changed(front[2]) == ()
 
 
 # -- in the game ---------------------------------------------------------------------------------
@@ -191,7 +235,8 @@ class Game:
     """A story quest whose name is readable, with two supports, and a planner that wants the weaker one."""
 
     def __init__(self, monkeypatch, roster, walk=None, wanted=(15, 20), battles=None, there=(), size=(1920, 1080), wishes=((15,), .805),
-                 lists=None, good=(), **over):
+                 lists=None, good=(), keeps=False, **over):
+        self.keeps = keeps
         self.world = FakeWorld(size, "menu", lists=[(0, 1, 2)], after=["withdraw"], ap=1)
         self.walk, self.plans, self.current, self.there = walk or Walk(), [], [], there
         first = [(0, 90, False, servant()), (1, 20, False, servant(3, 15)), (2, 95, False, None)]
@@ -214,6 +259,8 @@ class Game:
         self.plans.append((battle, [f.servant for f in friends], limit))
         self.current.append(current)
         limit = limit or json.loads(roster.read_text(encoding="utf-8")).get("_party_limit", 99)
+        if current and self.keeps:
+            return sp.StoryParty(battle, self.wanted, tuple(current), .9, .8, (), (.9, .8), (.9, .83), True)
         return sp.StoryParty(battle, self.wanted, (Member(12, limit - 2), Member(17, 1), Member(1, 1)), .9, .8)
 
     def run(self, scrolls=False):
@@ -259,6 +306,28 @@ def test_the_chosen_slot_is_the_one_of_the_settings(monkeypatch, roster):
     game = Game(monkeypatch, roster, recommended_party=3)
     game.run()
     assert game.walk.done == ["show 3", (3, [12, 17, 1])]
+
+
+@pytest.mark.parametrize("keeps", [True, False])
+def test_a_party_that_the_player_has_put_in_is_the_one_to_beat(monkeypatch, roster, caplog, keeps):
+    sp.remember_party(roster, [Member(26), Member(35)])
+    game = Game(monkeypatch, roster, keeps=keeps, there=on_screen((0, 64, None), (1, 38, None), (2, 15, None)))
+    with caplog.at_level("INFO"):
+        game.run()
+    assert game.current == [(Member(26), Member(35)), (Member(64), Member(38))] and "Somebody has changed party 15" in caplog.text
+    # Never the one that the harness itself had put in before
+    assert game.walk.done == (["show 15"] if keeps else ["show 15", (15, [12, 17, 1])])
+    assert [m.servant for m in sp.last_party(roster)] == ([64, 38] if keeps else [12, 17, 1])
+
+
+def test_after_somebody_was_raised_the_best_party_goes(monkeypatch, roster):
+    sp.remember_party(roster, [Member(26), Member(35)])
+    data = load_roster(roster)
+    data["servants"][0]["level"] += 1
+    save_roster(roster, data)
+    game = Game(monkeypatch, roster, keeps=True, there=on_screen((0, 26, None), (1, 35, None), (2, 15, None)))
+    game.run()
+    assert game.current == [()] and game.walk.done == ["show 15", (15, [12, 17, 1])] and not sp.is_outdated(roster)
 
 
 def test_the_same_party_is_not_put_in_again(monkeypatch, roster):

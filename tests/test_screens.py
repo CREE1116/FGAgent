@@ -155,6 +155,6 @@ def test_impossible_wishes_tap_nothing(phone, wrong):
 
 def test_the_lists_of_the_game_screens():
     """A bonus of the day is written across the portraits of the level list."""
-    assert screens.LEVEL_LIST.skills == 0 and screens.LEVEL_LIST.covered == (60, 114)
+    assert screens.LEVEL_LIST.skills == 0 and screens.LEVEL_LIST.covered == (74, 124)
     assert walk.shows(np.dstack([cv2.copyMakeBorder(walk._sample("no_servant"), 560, 420, 246, 1574, cv2.BORDER_CONSTANT)] * 3),
                               "no_servant", screens.NO_SERVANT)

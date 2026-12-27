@@ -388,6 +388,7 @@ ONLY_KOREAN = {"notice", "news", "help", "start_question", "touch"}  # there are
 def screen_name(frame: Frame, loc: Locations) -> str | None:
     """Which known screen this is, or None. Popups come before the screens that stay visible behind them."""
     screens = (
+        ("help", "help_close", loc.help_close, 0.85),  # the marks of the others can be seen next to it. They reach 0.43
         ("battle", "battle", loc.screen_check, MIN_SIMILARITY),
         ("defeated", "withdraw", loc.withdraw, MIN_SIMILARITY),
         ("retry", "retry", loc.retry, MIN_SIMILARITY),
@@ -406,15 +407,30 @@ def screen_name(frame: Frame, loc: Locations) -> str | None:
         ("interlude", "close", loc.interlude_close, MIN_SIMILARITY),
         ("notice", "notice_close", loc.notice_close, MIN_SIMILARITY),
         ("news", "news_close", loc.news_close, 0.85),  # other screens reach 0.66
-        ("help", "help_close", loc.help_close, 0.85),
         ("start_question", "start_question", loc.start_question, MIN_SIMILARITY),
         ("touch", "touch_screen", loc.touch_screen, 0.70),  # what is there reaches 0.87, other screens 0.50
         ("menu", "menu", loc.menu, MIN_SIMILARITY),
         ("party", START_QUEST.get(frame.server, "start_quest"), loc.start_quest_search, MIN_SIMILARITY),
         ("story", "storyskip", loc.story_skip_search, 0.70),
     )
-    return next((name for name, template, region, least in screens
-                 if (name not in ONLY_KOREAN or frame.server == "Kr") and frame.has(template, region, least)), None)
+    known = next((name for name, template, region, least in screens
+                  if (name not in ONLY_KOREAN or frame.server == "Kr") and frame.has(template, region, least)), None)
+    return "touch" if known is None and frame.server == "Kr" and asks_for_tap(frame, loc) else known
+
+
+def asks_for_tap(frame: Frame, loc: Locations) -> bool:
+    """Like "touch" above, but over a picture that can be as bright as the words, which have a blue light around them. So only
+    red counts, and how much brighter it is than what is around it. The words reach 0.71, 180 other screens 0.30."""
+    area = _relief(frame.crop_colour(loc.touch_screen)[..., 2])
+    words = _relief(load_template("touch_screen", frame.server))
+    if any(a < b for a, b in zip(area.shape, words.shape)):
+        return False
+    return float(cv2.matchTemplate(area, words, cv2.TM_CCOEFF_NORMED).max()) >= 0.5
+
+
+def _relief(gray: np.ndarray) -> np.ndarray:
+    gray = gray.astype(np.float32)
+    return np.clip(gray - cv2.blur(gray, (15, 15), borderType=cv2.BORDER_REPLICATE), -60, 60)
 
 
 def is_loading(frame: Frame, loc: Locations) -> bool:

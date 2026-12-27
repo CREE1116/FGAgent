@@ -96,7 +96,6 @@
 
 お使いのFGOのバージョンが認識されない場合や、アプリクローナー内で実行している場合は、代わりに %1$s &gt; %2$s &gt; %3$s でサーバーを選択してください。"</string>
     <string name="error_no_screenshot_received">"画面キャプチャから画像が届きませんでした。Laplaceを再起動し、画面キャプチャの権限をもう一度許可してください。"</string>
-    <string name="error_no_suitable_target_ce_found">"強化対象にできる概念礼装が見つかりませんでした"</string>
     <string name="error_no_virtual_display">"画面キャプチャを開始できませんでした。Laplaceを再起動し、画面キャプチャの権限をもう一度許可してください。"</string>
     <string name="error_screen_capture_stopped">"画面キャプチャが停止されました。システムや他のアプリが画面キャプチャを引き継いだ場合や、ディスプレイが変更された場合に発生します。Laplaceを再起動し、画面キャプチャの権限をもう一度許可してください。"</string>
     <string name="error_shizuku_connection_lost">"LaplaceとShizukuサービスの接続が切れました。

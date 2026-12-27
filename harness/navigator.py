@@ -51,14 +51,15 @@ REFRESH_COOLDOWN_S = 10.0  # the game's own limit
 LIST_SWIPE_MS = 600  # slow, so that the list does not keep sliding
 MAX_VISITS = 15  # times in a row the same screen is handled before giving up
 MAX_MENU_VISITS = 3
-MAX_STORY_MENU_VISITS = 25  # the way to a quest leads over several of them
+MAX_STORY_MENU_VISITS = 40  # the way to a quest leads over several of them
 LOWEST_BANNER = 1130  # script units; what is further down is under the MENU button, or cut off
-# Menu screens in a row without the mark of the next quest, before giving up or leaving. After a quest is cleared, the map
-# takes some seconds to open the way to the next place.
+# Menu screens in a row without the mark of the next quest, before giving up, and before leaving or scrolling. After a quest
+# is cleared, the map takes some seconds to open the way to the next place.
 MOVIE = 3  # so many times screen_timeout_s
-MAX_UNMARKED, UNMARKED_LOOKS = 14, 6
+MAX_UNMARKED, UNMARKED_LOOKS = 25, 6
 NAME_LOOKS = 4  # how many a quest gets before it is opened without knowing which it is
 TERMINAL_SWIPE, TERMINAL_SWIPE_MS = (1050, 650), 800  # heights in the list of the Terminal, slow enough that it does not roll on
+TERMINAL_SWIPE_UP, TERMINAL_SWIPES_UP = (450, 1050), 5  # those come first
 MAX_HANDLED = 50  # consecutive screens left to the handler
 MAX_RETRIES = 20
 BACK_TIMEOUT_S = 10.0  # the support screen has a Back button at the same place, so do not tap twice in a hurry
@@ -173,6 +174,7 @@ class Navigator:
         self._battle_scenes = 0
         self._static = 0  # dialogue taps in a row that changed nothing
         self._list_loaded_at = 0.0
+        self._windows_closed = 0  # that covered the support list
         # Support backtrack, once per farm: "pending" -> "inspect" (temporary support) -> "back" -> "done"
         self._backtrack = "pending" if cfg.support.auto_backtrack and mode == "farm" else "done"
         self._temporary_tab = ""
@@ -436,8 +438,10 @@ class Navigator:
         if back is not None:
             log.info("No quest is marked as the next one here; going back")
             self.ex.tap(loc.back_button)
-        else:
-            self.ex.swipe(loc.terminal_list(TERMINAL_SWIPE[0]), loc.terminal_list(TERMINAL_SWIPE[1]), TERMINAL_SWIPE_MS)
+        else:  # the Terminal opens at the chapter that was left last, so the next quest can also be further up
+            is_up = self._unmarked <= UNMARKED_LOOKS + TERMINAL_SWIPES_UP
+            start, end = TERMINAL_SWIPE_UP if is_up else TERMINAL_SWIPE
+            self.ex.swipe(loc.terminal_list(start), loc.terminal_list(end), TERMINAL_SWIPE_MS)
 
     def _note_quest(self, frame: Frame, point: Point) -> bool:
         """Read which quest is opened now, to choose the party for its next battle. False if its name can't be read, or not yet."""
@@ -521,17 +525,28 @@ class Navigator:
         plan, self._plan = self._plan, None
         before, party = party_dot(frame, self.ex.loc), self.cfg.recommended_party - 1
         walk = PartyWalk(self.ex.device, say=log.info, sleep=self.ex.sleep)
+        keep = self._party_to_keep(plan.battle)
         planned_for = load_roster(self.roster).get("_party_limit")  # the highest cost that the game allows
         try:
             walk.show(party)
             limit = planned_for or walk.limit()
-            for _ in range(2):
+            for is_first in (True, False):
                 if limit != planned_for:  # it was not known, or has become another one
-                    plan = story_party.plan(self.roster, plan.battle, [plan.friend], limit, self._party_to_keep(plan.battle))
-                if self._is_there(plan):
+                    plan = story_party.plan(self.roster, plan.battle, [plan.friend], limit, keep)
+                if not (there := self._instead_of(plan)):
                     log.info("Party %d is the right one already", party + 1)
                     story_party.remember_party(self.roster, plan.members)
                     break
+                # Only what is in the game is a reason not to change it, whatever was put in before
+                changed = story_party.changed_party(self.roster, *there) if is_first and plan.battle not in self.lost else None
+                if changed or changed is not None and plan.kept:
+                    log.info("Somebody has changed party %d, so that one counts as the party of now", party + 1)
+                    keep, planned_for = changed, limit
+                    plan = story_party.plan(self.roster, plan.battle, [plan.friend], limit, keep)
+                    log.info(plan.reasons(story_party.servant_name)[1])
+                    if plan.kept:
+                        story_party.remember_party(self.roster, plan.members)
+                        break
                 log.info("Putting the chosen party into party %d: %s", party + 1, ", ".join(str(m.servant) for m in plan.members))
                 try:
                     walk.set_party(plan.members, party, overwrite=True, known=story_party.last_party(self.roster))
@@ -550,17 +565,18 @@ class Navigator:
                 remember_party_limit(self.roster, walk.seen_limit)
         return self._look()
 
-    def _is_there(self, plan: story_party.StoryParty) -> bool:
-        """Whether the party on the screen is the one of the plan. If it seems to be another one, the pictures of the servants may
-        still be loading: a second look costs much less than to put somebody in again."""
+    def _instead_of(self, plan: story_party.StoryParty) -> tuple[list[PartyMember], int | None] | None:
+        """The party on the screen and the place of the support, or None if it is the one of the plan. If it seems to be another
+        one, the pictures of the servants may still be loading: a second look costs much less than to put somebody in again."""
         known = story_party.last_party(self.roster)
         for look in range(PARTY_LOOKS):
             if look:
                 self.ex.sleep(1.0)
             shown = self._look()
-            if plan.is_in(read_members(shown, self.ex.loc), party_support_slot(shown, self.ex.loc), known):
-                return True
-        return False
+            there = read_members(shown, self.ex.loc), party_support_slot(shown, self.ex.loc)
+            if plan.is_in(*there, known):
+                return None
+        return there
 
     def _select_party(self, frame: Frame) -> Frame:
         """Switch to the party of the config, like FGA's PartySelection. The game shows the one that was used last."""
@@ -820,14 +836,21 @@ class Navigator:
                 if some or frame.has("support_not_found", loc.support_not_found):
                     self._list_loaded_at = self.ex.clock()
                     return frame, some
+            elif self._recognise(frame) == "help":  # the first time that somebody is recommended for a quest
+                self._on_help(frame)
+                self._windows_closed += 1
             if self.ex.clock() >= end:
                 raise ScreenLost("The support list did not load")
             self.ex.sleep(self.cfg.delays.poll)
 
     def _pick_class(self, tab: str | None = None) -> tuple[Frame, bool]:
-        frame, _ = self._wait_supports()
-        self._tap_class(frame, tab or self.cfg.support.class_tab)
-        return self._wait_supports()
+        while True:
+            frame, _ = self._wait_supports()
+            before = self._windows_closed
+            self._tap_class(frame, tab or self.cfg.support.class_tab)
+            seen = self._wait_supports()
+            if self._windows_closed == before:  # otherwise the window took the tap
+                return seen
 
     def _tap_class(self, frame: Frame, tab: str) -> None:
         """The tabs of story quests are at other places, because there is one more of them."""
@@ -923,9 +946,11 @@ class Navigator:
         return None
 
     def _party_to_keep(self, battle: str) -> Sequence[story_party.Member]:
-        """The party of the last battle stays if it is about as good as the best one. Not where it was lost: there the best one
-        goes, or somebody who was raised for this battle could be left out."""
-        return () if battle in self.lost else story_party.last_party(self.roster)
+        """The party of the game stays if it is about as good as the best one. Not after a servant has become stronger, or where
+        it has lost: there the best one goes, or somebody who was raised could be left out."""
+        if battle in self.lost or story_party.is_outdated(self.roster):
+            return ()
+        return story_party.last_party(self.roster)
 
     def _wishes(self, battle: StoryBattle) -> story_party.Wishes | None:
         """None if no party can be planned for this battle."""

@@ -2,11 +2,11 @@ package io.github.fate_grand_automata.util
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.github.fate_grand_automata.scripts.fgagent.FaceBook
+import io.github.fate_grand_automata.data.GameData
+import io.github.fate_grand_automata.data.GameParts
 import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountScan
-import io.github.fate_grand_automata.scripts.fgagent.account.Catalog
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyMember
 import timber.log.Timber
 import java.io.File
@@ -16,14 +16,18 @@ import javax.inject.Singleton
 
 /** The account is only for the app itself, so nobody else can read it. */
 @Singleton
-class AndroidAccountFiles @Inject constructor(@param:ApplicationContext private val context: Context) : AccountFiles {
+class AndroidAccountFiles @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val data: GameData,
+) : AccountFiles {
+    private val parts = GameParts(data)
     private val file get() = File(context.filesDir, "account.json")
 
-    override val catalog by lazy { Catalog.parse(asset("account/catalog.json").decodeToString()) }
+    override val catalog by data.made { parts.catalog }
 
     // Large, and only needed while the account is read
-    override val craftEssenceFaces get() = FaceBook(asset("faces/ces.bin"))
-    override val materialFaces get() = FaceBook(asset("faces/materials.bin"))
+    override val craftEssenceFaces get() = parts.craftEssenceFaces
+    override val materialFaces get() = parts.materialFaces
 
     @Volatile
     override var scan = AccountScan.Everything
@@ -60,7 +64,7 @@ class AndroidAccountFiles @Inject constructor(@param:ApplicationContext private 
     @Synchronized
     override fun save(account: Account) {
         isAsked = false
-        write(account)
+        write(if (account.isStrongerThan(account())) account.copy(isPartyOutdated = true) else account)
         changes++
     }
 
@@ -75,7 +79,8 @@ class AndroidAccountFiles @Inject constructor(@param:ApplicationContext private 
     override fun setStoryParty(members: List<PartyMember>) {
         val account = account()
         // Without a file, there is no account that they could be from
-        if (exists && account.storyParty != members) write(account.copy(storyParty = members))
+        val new = account.copy(storyParty = members, isPartyOutdated = false)
+        if (exists && new != account) write(new)
     }
 
     private fun write(account: Account) {
@@ -97,11 +102,9 @@ class AndroidAccountFiles @Inject constructor(@param:ApplicationContext private 
     fun item(key: String) = picture("Kr/items/$key.png")
 
     private fun picture(path: String) = try {
-        asset(path)
+        data.read(path)
     } catch (e: IOException) {
         Timber.d(e, "No picture $path")
         null
     }
-
-    private fun asset(path: String) = context.assets.open(path).use { it.readBytes() }
 }

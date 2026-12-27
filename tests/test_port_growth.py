@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from trismegistus import trismegistus as tm
+from trismegistus import trismegistus_v2 as tm
 from harness import port_growth as pg
 from harness.growth import decide
 from test_harness import needs_faces
@@ -29,7 +29,7 @@ def test_accounts_are_possible(few):
 def test_the_answer_is_that_of_the_model(few):
     for row in few:
         obs, mask = np.array(row["obs"], np.float32), np.array(row["mask"], np.float32)
-        assert (len(obs), len(mask)) == (212, 28) and mask[row["action"]] == 1
+        assert (len(obs), len(mask)) == (242, 42) and mask[row["action"]] == 1
         assert decide(obs, mask) == row["action"]  # also after rounding
         assert (row["servant"] is not None) == (row["name"] in ("LEVEL_UP", "SKILL_UP"))
 

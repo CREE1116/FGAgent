@@ -1,8 +1,13 @@
 """Trismegistus' part: fight the next battle now, raise somebody first, or farm for it.
 
-`trismegistus.py` has the model and says what its 212 inputs mean. This fills them in from the roster file and a battle, with
+`trismegistus_v2.py` has the model and says what its 242 inputs mean. This fills them in from the roster file and a battle, with
 Sheba (`models/deck_net.onnx`) for the chances to win, and turns the answer into calls of the tools in `tools.py`. Nothing
 here touches the game. The FGAgent app does the same in `fgagent/growth`, and both have to decide the same.
+
+The model also knows quests that make a servant stronger, and summons. The first are never offered to it, because no scan tells
+whether they were cleared. Nor are the second: how many Friend Points there are is not known, and what the player saves
+is only used when nothing else helps (`story_run.py`). Asked like that it cleared 56% of 120 campaigns of `train_v2.py`, which are
+five battles each, and 46% with all that it knows. The first version cleared 18%.
 
 An ascension or a skill is only offered to servants for whom the last scan has found everything that it takes
 (`materials.py`).
@@ -29,9 +34,9 @@ from .summons import QUARTZ_CARDS
 log = logging.getLogger("harness")
 
 MODELS = Path(__file__).resolve().parent.parent / "models"
-PARTY_NET, GROWTH_NET = MODELS / "deck_net.onnx", MODELS / "trismegistus_mlp_v1.onnx"
+PARTY_NET, GROWTH_NET = MODELS / "deck_net.onnx", MODELS / "trismegistus_mlp_v2.onnx"
 
-# From when on the model has learned that there is enough of something (`sample_synthetic_state` in trismegistus.py)
+# From when on the model has learned that there is enough of something (`sample_synthetic_state` in trismegistus.py, whose rules the second version began with)
 MIN_EMBERS, LEVEL_QP, ASCENSION_QP, SKILL_QP = 10, 100_000, 300_000, 500_000
 AP_UNKNOWN = 70  # half of what the model takes for full. It only matters whether that is enough for a quest
 MIN_GAIN = 0.01  # raising somebody is worth it if the battle is won at least this much more often
@@ -66,14 +71,14 @@ class GrowthStep:
 @dataclass(frozen=True)
 class Outlook:
     """What Trismegistus gets to see of an account and a battle, and what its answer needs besides."""
-    state: Any  # a `trismegistus.GrowthState`
+    state: Any  # a `trismegistus_v2.GrowthStateV2`
     skills: tuple[int | None, ...] = ()  # of each candidate, the one that helps most of those that can be raised now
     classes: tuple[str, ...] = ()  # training grounds with something that is missing for the party
 
 
 @dataclass(frozen=True)
 class Summon:
-    """Something else that could be done before the next try. Trismegistus v1 has no action for it, so it never comes from
+    """Something else that could be done before the next try. It is never offered to Trismegistus, so it never comes from
     `next_step`: whoever knows more than the model can choose it (`choose` of StoryRun, or an agent with the tools)."""
     action: str  # SUMMON_FP or SUMMON_SQ
     calls: tuple[tuple[str, dict[str, Any]], ...]
@@ -226,7 +231,7 @@ def outlook(roster: str | Path, quest_key: str, *, losses: int = 0, ap: int | No
     """The arguments are those of `next_step`."""
     from sheba import deck_builder as db
     from trismegistus import orchestrator as orc
-    from trismegistus import trismegistus as tm
+    from trismegistus import trismegistus_v2 as tm
     from simulator import formulas as F
 
     now = standing(roster, quest_key)
@@ -284,7 +289,7 @@ def outlook(roster: str | Path, quest_key: str, *, losses: int = 0, ap: int | No
         rated = [top(span) if span else np.zeros(2) for span in by_each]
         best_skills.append(ready[i][_best(np.array(rated))] if rated else None)
         level_win, level_strength = gain(by_level)
-        candidates.append(tm.CandidateState(
+        candidates.append(tm.CandidateStateV2(
             servant_id=str(owned.spec["name"]), in_current_party=i < len(party[0]), rarity=owned.rarity, level=owned.level,
             natural_max_level=natural, ascension=ascensions_done(natural, cap),
             avg_skill_level=sum(skills) / len(skills), np_level=owned.servant.np_level,
@@ -302,7 +307,7 @@ def outlook(roster: str | Path, quest_key: str, *, losses: int = 0, ap: int | No
                        for c, o in zip(candidates, chosen) if c.in_current_party
                        for n in open_skills(o.servant.skill_levels, o.spec.get(db.LOCKED) or ())], key=lambda w: w[0])
     classes = farm_classes([cost for less, cost in wanted if -less >= MIN_GAIN], stock) if materials else ()
-    state = tm.GrowthState(
+    state = tm.GrowthStateV2(
         current_win_rate=win, current_strength=strength, quest_total_hp=sum(e.max_hp + sum(e.break_bars) for w in waves for e in w),
         quest_waves=len(waves), quest_break_bars=sum(len(e.break_bars) for w in waves for e in w),
         quest_is_boss=bool(boss.break_bars) or "/" not in quest_key, qp=qp, embers=embers, ap=AP_UNKNOWN if ap is None else ap,
@@ -320,10 +325,10 @@ def next_step(roster: str | Path, quest_key: str, **known: Any) -> GrowthStep:
     `losses`: how often it was lost since somebody was raised. `ap`: None = not known. `apples`: how many may be eaten.
     `materials`: whether ascensions and skills may be paid for. Without that, and without farming for them, it looks for another way.
     """
-    from trismegistus import trismegistus as tm
+    from trismegistus import trismegistus_v2 as tm
 
     seen = outlook(roster, quest_key, **known)
-    return as_step(seen, decide(*tm.encode_growth_state(seen.state)))
+    return as_step(seen, decide(*tm.encode_growth_state_v2(seen.state)))
 
 
 def farm_level(state: Any) -> int:
@@ -333,10 +338,10 @@ def farm_level(state: Any) -> int:
 
 
 def as_step(seen: Outlook, action: int) -> GrowthStep:
-    from trismegistus import trismegistus as tm
+    from trismegistus import trismegistus_v2 as tm
 
     state = seen.state
-    told = tm.decode_action(action, state.candidates)
+    told = tm.decode_action_v2(action, state.candidates)
     name = told["action"]
     who = state.candidates[told["slot"]] if "slot" in told else None
     ascend = name == "LEVEL_UP" and not who.can_level_now

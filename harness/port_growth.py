@@ -2,7 +2,7 @@
 
     python -m harness.port_growth android/scripts/src/test/resources/growth
 
-Run it again after a change of `growth.py`, `trismegistus.py`, one of the two models, or anything that `port_decks` names.
+Run it again after a change of `growth.py`, `trismegistus_v2.py`, one of the two models, or anything that `port_decks` names.
 """
 from __future__ import annotations
 
@@ -67,7 +67,7 @@ def _roster(sample: dict[str, Any]) -> dict[str, Any]:
 
 
 def samples(seed: int = 0) -> list[dict[str, Any]]:
-    from trismegistus import trismegistus as tm
+    from trismegistus import trismegistus_v2 as tm
 
     rng, rarity = np.random.default_rng(seed), pd.orc._rarities()
     playable = {face.collection_no for face in default_matcher().faces}  # the others have no cost
@@ -92,7 +92,7 @@ def samples(seed: int = 0) -> list[dict[str, Any]]:
             seen = outlook(path, quest, losses=sample["losses"], ap=sample["ap"], apples=sample["apples"], materials=sample["materials"])
             state = seen.state
             rated = rate_pickups(path, quest, [tuple(p) for p in sample["pickups"]])
-            obs, mask = tm.encode_growth_state(state)
+            obs, mask = tm.encode_growth_state_v2(state)
             action = decide(obs, mask)
             step = as_step(seen, action)
             sample |= {"candidates": [int(c.servant_id) for c in state.candidates], "obs": [float(f"{v:.7g}") for v in obs],

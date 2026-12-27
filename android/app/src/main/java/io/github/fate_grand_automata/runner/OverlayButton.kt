@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.fate_grand_automata.scripts.fgagent.RunButton
+import io.github.fate_grand_automata.scripts.fgagent.RunStatus
 import io.github.fate_grand_automata.scripts.fgagent.account.ScanReport
 import io.github.lib_automata.GestureService
 import io.github.lib_automata.Location
@@ -26,7 +27,7 @@ class OverlayButton @Inject constructor() : RunButton {
         fun letTouchesThrough(isOn: Boolean)
     }
 
-    override var isAside by mutableStateOf(false)
+    override var status by mutableStateOf<RunStatus?>(null)
     override var scan by mutableStateOf<ScanReport?>(null)
 
     /** `null` while there is no button */

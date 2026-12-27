@@ -1,10 +1,10 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
+import io.github.fate_grand_automata.scripts.hud.BattleHudLayout
 import io.github.fate_grand_automata.scripts.hud.GrayImage
 import io.github.fate_grand_automata.scripts.hud.HudArea
 import io.github.fate_grand_automata.scripts.hud.MatchTemplate
 import io.github.fate_grand_automata.scripts.hud.gray
-import io.github.lib_automata.Location
 import io.github.lib_automata.Pixels
 import kotlin.math.floor
 
@@ -36,11 +36,11 @@ class SkillIconReader(frames: List<Pixels>) {
 
     /**
      * @param screen the game area at 720p
-     * @param skill where a tap uses the skill, in script coordinates
+     * @param icon where the icon is, from [BattleHudLayout.skillIcon]
      */
-    fun read(screen: Pixels, skill: Location) = SkillIcon(
-        look(screen.gray(HudArea(skill.x - 73.0, skill.y - 72.0, 146.0, 146.0))),
-        screen.gray(HudArea(skill.x + 22.0, skill.y + 28.0, 30.0, 30.0)),
+    fun read(screen: Pixels, icon: HudArea) = SkillIcon(
+        look(screen.gray(icon)),
+        screen.gray(HudArea(icon.x + 95, icon.y + 100, 30.0, 30.0)),
     )
 
     private fun look(area: GrayImage): SkillIcon.Look? {

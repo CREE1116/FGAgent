@@ -36,9 +36,9 @@ class SummonWalkTest {
     fun `the numbers of a real dialog`() {
         val picture = AccountSamples.picture("summons-03.png")
 
-        assertTrue(READER.says(picture, 24_210, 22_210))
-        assertFalse(READER.says(picture, 24_210, 4_210))
-        assertFalse(READER.says(picture, 22_210, 24_210))
+        assertTrue(READER.says(picture, SummonKind.FriendPoints, 24_210, 22_210))
+        assertFalse(READER.says(picture, SummonKind.FriendPoints, 24_210, 4_210))
+        assertFalse(READER.says(picture, SummonKind.FriendPoints, 22_210, 24_210))
     }
 
     /**
@@ -64,8 +64,13 @@ class SummonWalkTest {
         private val lingers: Int = 0,
         private val hasFriendPoints: Boolean = true,
         private var deaf: Int = 0,
+        width: Int = Drawing.WIDTH,
     ) : MenuScreen {
-        override val stage = MenuStage(Drawing.WIDTH)
+        override val stage = MenuStage(width)
+
+        /** The prices stand a little higher on a long screen, and so does the button for the page about the pickup. */
+        private val up = if (stage.isWide) 6 else 0
+        private val pageButton = Point(150, if (stage.isWide) 1004 else 1043, Side.Left)
         var banner = banners.size
         val rolls = mutableListOf<Pair<List<Int>, Int>>()
         val taps = mutableListOf<Point>()
@@ -91,7 +96,11 @@ class SummonWalkTest {
             return (last?.takeIf { it.first == key } ?: (key to draw())).also { last = it }.second
         }
 
-        private fun draw() = Drawing(intArrayOf(70, 40, 20)).apply {
+        private fun draw() = Drawing(intArrayOf(70, 40, 20), stage).apply {
+            on(Side.Middle) { drawScreen() }
+        }.toPicture()
+
+        private fun Drawing.drawScreen() {
             if (shown in listOf("banner", "result", "page")) {
                 fill(1148..1207, 34..93, *if (isOnPoints) GREEN else DARK)
                 fill(480..529, 40..94, *if (isOnPoints) DARK else RAINBOW)
@@ -101,12 +110,18 @@ class SummonWalkTest {
             when (shown) {
                 "banner" -> if (isOnPoints) {
                     paste(FRIEND_POINTS, 800, 860, 1.5)
-                    number(cost, SummonKind.FriendPoints.price, if (isFree) 0.98 else 0.8)
+                    number(
+                        cost,
+                        SummonKind.FriendPoints.price.let {
+                            it.copy(y = it.y - up)
+                        },
+                        if (isFree) 0.98 else 0.8,
+                    )
                 } else if (banners[banner].isNotEmpty()) {
-                    number(30, SummonKind.SaintQuartz.price, 0.98)
+                    number(30, SummonKind.SaintQuartz.price.let { it.copy(y = it.y - up) }, 0.98)
                 }
 
-                "terminal" -> paste(MARKS.getValue("title_terminal"), MenuMark.TitleTerminal.at!!.x, 8)
+                "terminal" -> paste(MARKS.getValue("title_terminal"), MenuMark.TitleTerminal.at!!.copy(y = 8))
 
                 "dialog" -> {
                     fill(1100..1410, 840..885, 230)
@@ -114,7 +129,7 @@ class SummonWalkTest {
                     val had = if (isOnPoints) points else quartz
                     if (asks > 0) {
                         for ((value, y) in listOf(had to 450, had - asks to 499)) {
-                            number(value, Point(1160, y), 0.78)
+                            number(value, Point(1160, y), if (isOnPoints) 0.78 else 0.99)
                             fill(1180..1217, y - 14..y + 13, 230)
                         }
                     }
@@ -133,14 +148,14 @@ class SummonWalkTest {
                 }
             }
             if (hasBar) {
-                val place = MenuMark.CloseMenu.at!!
-                paste(MARKS.getValue("menu_close"), place.x, place.y)
+                paste(MARKS.getValue("menu_close"), MenuMark.CloseMenu.at!!)
             }
-        }.toPicture()
+        }
 
         override fun tap(x: Int, y: Int) {
             taps += Point(x, y)
-            fun isAt(left: Int, top: Int) = abs(x - left) < 8 && abs(y - top) < 8
+            fun isAt(left: Int, top: Int, side: Side = Side.Middle) =
+                abs(x - stage.x(Point(left, top, side))) < 8 && abs(y - top) < 8
             when {
                 hasBar -> {
                     hasBar = false
@@ -154,14 +169,16 @@ class SummonWalkTest {
                     banner = 0
                 }
 
-                hasMenu && isAt(1845, 975) -> if (deaf-- <= 0) hasBar = true
+                hasMenu && isAt(1845, 975, Side.Right) -> if (deaf-- <= 0) hasBar = true
 
                 at == "banner" -> when {
                     isAt(469, 979) -> turn(-1)
 
                     isAt(1451, 979) -> turn(1)
 
-                    isAt(150, 1043) && !isOnPoints && banners[banner].isNotEmpty() -> at = "page"
+                    isAt(pageButton.x, pageButton.y, Side.Left) && !isOnPoints && banners[banner].isNotEmpty() ->
+                        at =
+                            "page"
 
                     if (isOnPoints) isAt(960, 780) else isAt(1318, 828) ->
                         at = if (rolls.size >= fullAfter) "full" else "dialog"
@@ -177,7 +194,7 @@ class SummonWalkTest {
 
                 at == "animation" -> if (--tapsLeft <= 0) at = "result"
 
-                at == "result" -> if (isAt(137, 63)) at = "banner"
+                at == "result" -> if (isAt(137, 63, Side.Left)) at = "banner"
             }
         }
 
@@ -219,11 +236,28 @@ class SummonWalkTest {
 
     @Test
     fun `what a dialog says`() {
+        val points = SummonKind.FriendPoints
         val dialog = SummonPhone("dialog").look()
 
-        assertTrue(READER.says(dialog, 44_210, 42_210) && READER.says(dialog, 44_210))
-        assertFalse(READER.says(dialog, 44_210, 24_210) || READER.says(dialog, 42_210, 44_210))
-        assertFalse(READER.says(SummonPhone("dialog", isFree = true).look(), 44_210))
+        assertTrue(READER.says(dialog, points, 44_210, 42_210) && READER.says(dialog, points, 44_210))
+        assertFalse(READER.says(dialog, points, 44_210, 24_210) || READER.says(dialog, points, 42_210, 44_210))
+        assertFalse(READER.says(SummonPhone("dialog", isFree = true).look(), points, 44_210))
+
+        // Its text is smaller
+        val quartz = SummonPhone("dialog", quartz = 56).apply { banner = 0 }.look()
+        assertTrue(READER.says(quartz, SummonKind.SaintQuartz, 56, 26))
+        assertFalse(READER.says(quartz, SummonKind.SaintQuartz, 56, 25) || READER.says(quartz, points, 56, 26))
+    }
+
+    @Test
+    fun `the summons are opened from themselves too`() {
+        for (banner in 0..PICKUPS.size) {
+            val phone = SummonPhone().apply { this.banner = banner }
+            phone.walk().open()
+
+            assertTrue(phone.isOnPoints)
+            assertFalse(Point(1845, 975) in phone.taps)
+        }
     }
 
     // -- Friend Points ----------------------------------------------------------------------------
@@ -295,6 +329,29 @@ class SummonWalkTest {
 
         assertFailsWith<ScreenLostException> { phone.walk().summonTens(2) }
         assertEquals(1, phone.rolls.size)
+    }
+
+    // -- long screens -----------------------------------------------------------------------------
+
+    /** Every step once on the screen of a phone. The rules are the same as above. */
+    @Test
+    fun `everything stands elsewhere on a long screen`() {
+        for (width in listOf(2338, 2340, 2400)) {
+            val page = SummonPhone("page", listOf(listOf(281, 176, 80)), width = width).apply { banner = 0 }
+            assertEquals(listOf(281, 176, 80), READER.pickup(page.look()), "$width")
+
+            val phone = SummonPhone("terminal", isFree = true, banners = PICKUPS + listOf(emptyList()), width = width)
+            phone.walk().open()
+            assertEquals(23, phone.walk().tens(), "$width")
+            phone.walk().summonTens(2)
+            phone.walk().leave()
+            phone.walk().open()
+            assertEquals(PICKUPS + listOf(emptyList()), phone.walk().pickups(), "$width")
+            assertEquals(63, phone.walk().summonEleven(PICKUPS[1]), "$width")
+            assertEquals(listOf(0, 2000, 30), phone.rolls.map { it.second })
+            phone.walk().leave()
+            assertEquals("terminal", phone.at)
+        }
     }
 
     // -- ways -------------------------------------------------------------------------------------

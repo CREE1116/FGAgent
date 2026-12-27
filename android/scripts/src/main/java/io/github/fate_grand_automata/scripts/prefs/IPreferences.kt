@@ -60,6 +60,14 @@ interface IPreferences {
     /** The same with Saint Quartz, which is used for nothing else */
     val storyQuartzSummons: Boolean
 
+    /** How many apples may still be eaten to clear free quests and daily ones */
+    val freeQuestApples: IAppleAllowance
+
+    val daily: IDailyPreferences
+
+    /** Whether the rewards of the master missions are taken after such quests, and before Saint Quartz is used for a summon */
+    var receivesMissionRewards: Boolean
+
     val waitBeforeTurn: Duration
     val waitBeforeCards: Duration
     val waitAfterOrderChange: Duration
@@ -71,8 +79,6 @@ interface IPreferences {
     val support: ISupportPreferencesCommon
     val platformPrefs: PlatformPrefs
     val gestures: IGesturesPreferences
-
-    var ceBombTargetRarity: Int
 
     val servant: IServantEnhancementPreferences
 

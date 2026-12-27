@@ -15,10 +15,16 @@ import kotlin.time.Duration.Companion.milliseconds
  * @param counter the last digit of how much there is, at the top of every summon screen
  * @param price the last digit under the button. Of Friend Points only the 0 of the free summon is found here
  * @param cost of ten with Friend Points, or of eleven with Saint Quartz
+ * @param dialogSize how much smaller the digits in the dialog are than in the list of items. That for quartz has more to say
  */
-enum class SummonKind(internal val counter: Point, internal val price: Point, val cost: Int) {
-    FriendPoints(Point(1417, 67), Point(1090, 868), 2000),
-    SaintQuartz(Point(746, 67), Point(1417, 914), 30),
+enum class SummonKind(
+    internal val counter: Point,
+    internal val price: Point,
+    val cost: Int,
+    internal val dialogSize: Double,
+) {
+    FriendPoints(Point(1417, 67), Point(1090, 868), 2000, 0.78),
+    SaintQuartz(Point(746, 67), Point(1417, 914), 30, 0.99),
 }
 
 /**
@@ -35,7 +41,11 @@ class SummonReader(private val items: ItemListReader, cardDigits: Map<String, Pi
 
     /** How much there is. `null` if it isn't certain */
     fun counter(picture: MenuPicture, kind: SummonKind) = number(picture, kind.counter, COUNTER_SIZE)
-    fun price(picture: MenuPicture, kind: SummonKind) = number(picture, kind.price, PRICE_SIZE)
+    fun price(picture: MenuPicture, kind: SummonKind) = number(
+        picture,
+        kind.price.copy(y = kind.price.y - if (picture.stage.isWide) WIDE_PRICE_UP else 0),
+        PRICE_SIZE,
+    )
 
     private fun number(picture: MenuPicture, last: Point, size: Double) = OFFS.firstNotNullOfOrNull {
         items.count(picture, picture.stage.x(last) + it / size, last.y, size)
@@ -62,8 +72,8 @@ class SummonReader(private val items: ItemListReader, cardDigits: Map<String, Pi
         }
     }
 
-    /** Whether lines of the dialog end with these numbers, one after the other from the top */
-    fun says(picture: MenuPicture, vararg numbers: Int): Boolean {
+    /** Whether lines of the dialog for [kind] end with these numbers, one after the other from the top */
+    fun says(picture: MenuPicture, kind: SummonKind, vararg numbers: Int): Boolean {
         val left = TEXT_X.first + picture.stage.shift(Side.Middle)
         val text = picture.crop(left, TEXT_Y.first, TEXT_X.count(), TEXT_Y.count())
         val ends = (0 until text.height).map { y -> (text.width - 1 downTo 0).firstOrNull { text[it, y] > MIN_INK } }
@@ -75,7 +85,7 @@ class SummonReader(private val items: ItemListReader, cardDigits: Map<String, Pi
                 val end = left + ends.subList(top, row).maxOf { it!! }
                 val middle = TEXT_Y.first + (top + row - 1) / 2.0
                 val isThere = (0 until MAX_UNIT step 3).any { back ->
-                    LINE_OFFS.any { items.count(picture, end - back, middle + it, DIALOG_SIZE) == wanted[0] }
+                    LINE_OFFS.any { items.count(picture, end - back, middle + it, kind.dialogSize) == wanted[0] }
                 }
                 if (isThere) wanted.removeAt(0)
             }
@@ -131,12 +141,16 @@ class SummonReader(private val items: ItemListReader, cardDigits: Map<String, Pi
         return text.ifEmpty { "0" }.toInt()
     }
 
-    private fun MenuPicture.share(xs: IntRange, ys: IntRange, isLit: (Int, Int, Int) -> Boolean) = hsv(xs, ys)
+    /** The colours of a part that goes with the middle of the screen */
+    private fun MenuPicture.colors(xs: IntRange, ys: IntRange) =
+        stage.shift(Side.Middle).let { hsv(xs.first + it..xs.last + it, ys) }
+
+    private fun MenuPicture.share(xs: IntRange, ys: IntRange, isLit: (Int, Int, Int) -> Boolean) = colors(xs, ys)
         .let { all -> all.count { (h, s, v) -> isLit(h, s, v) } / all.size.toDouble() }
 
     /** @param faces parts of a button beside its text */
     private fun MenuPicture.isWhite(faces: List<IntRange>, maxColor: Int): Boolean = faces.all { xs ->
-        val all = hsv(xs, if (faces === OK_FACES) OK_Y else CLOSE_Y)
+        val all = colors(xs, if (faces === OK_FACES) OK_Y else CLOSE_Y)
         all.map { it.second }.median() < maxColor && all.map { it.third }.median() > 190
     }
 
@@ -144,7 +158,9 @@ class SummonReader(private val items: ItemListReader, cardDigits: Map<String, Pi
         // How much smaller the digits are than in the list of items
         const val COUNTER_SIZE = 1.33
         const val PRICE_SIZE = 0.98
-        const val DIALOG_SIZE = 0.78
+
+        /** So much higher the price is on a long screen. Measured at 2340x1080 */
+        const val WIDE_PRICE_UP = 6
 
         /** Where a digit may be off by a pixel */
         val OFFS = listOf(0, -1, 1)
@@ -200,7 +216,7 @@ class SummonReader(private val items: ItemListReader, cardDigits: Map<String, Pi
  * much there is and how much will be left, and on the counter afterwards. If one of them isn't as expected, nothing more is
  * tapped. "Summon again" on the result is never used: after the ten free ones of the day it means a hundred, for 20,000.
  *
- * This is a port of `harness/summons.py` in FGAgent, and only measured on a screen of 16:9.
+ * This is a port of `harness/summons.py` in FGAgent.
  *
  * @param hasMenu whether the MENU button is there
  */
@@ -212,13 +228,11 @@ class SummonWalk(
 ) : MenuWalk(screen, menus) {
     override val findsWindows = false
 
-    init {
-        require(!screen.stage.isWide) { "Summons are only known on a screen of 16:9" }
-    }
-
-    /** From the Terminal to the banner for Friend Points */
+    /** From any screen with the MENU button to the banner for Friend Points */
     fun open() {
-        toSection(SUMMON)
+        // From the summons themselves, the menu does not lead there
+        val picture = shot()
+        if (SummonKind.entries.none { reader.screen(picture, it) == SummonReader.Screen.Banner }) toSection(SUMMON)
         toFriendPoints()
     }
 
@@ -302,7 +316,7 @@ class SummonWalk(
     /** Empty if nobody is picked up here, or if it can't be read */
     private fun pickup(): List<Int> {
         if (steady { reader.screen(it, SummonKind.SaintQuartz) } != SummonReader.Screen.Banner) return emptyList()
-        act(PICKUP_PAGE)
+        act(if (screen.stage.isWide) WIDE_PICKUP_PAGE else PICKUP_PAGE)
         waitUntil("The page about the servants who are picked up did not open", reader::isPageOpen)
         val found = steady(reader::pickup)
         act(CLOSE_PAGE)
@@ -320,7 +334,7 @@ class SummonWalk(
         }
         try {
             waitUntil("The dialog does not say that this costs $cost of the $had of $kind. It was closed") {
-                if (cost == 0) !reader.says(it, had) else reader.says(it, had, had - cost)
+                if (cost == 0) !reader.says(it, kind, had) else reader.says(it, kind, had, had - cost)
             }
         } catch (e: ScreenLostException) {
             act(CANCEL)
@@ -408,6 +422,7 @@ class SummonWalk(
         val CANCEL = Point(668, 862)
         val SKIP = Point(1890, 1050)
         val PICKUP_PAGE = Point(150, 1043, Side.Left)
+        val WIDE_PICKUP_PAGE = PICKUP_PAGE.copy(y = 1004)
         val CLOSE_PAGE = Point(960, 857)
 
         const val CHECKS = 5

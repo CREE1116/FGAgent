@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.scripts.fgagent
 
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
+import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.enums.CardAffinityEnum
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
 import io.github.fate_grand_automata.scripts.models.CommandCard
@@ -40,6 +41,9 @@ class LiveBattleGame @Inject constructor(
     private var lastScreen: Pixels? = null
     private var waveCounter: Pattern? = null
 
+    /** It is a setting that the game keeps, so it is only looked at until the button was seen once. */
+    private var isSpeedSet = false
+
     /** @param party names of the servants */
     fun start(party: List<String>) {
         close()
@@ -52,7 +56,7 @@ class LiveBattleGame @Inject constructor(
 
         return BattleView(
             hud.read(screen),
-            FieldSlot.list.map { slot -> slot.skills().map { icons.read(screen, locations.battle.locate(it)) } },
+            FieldSlot.list.map { slot -> List(3) { icons.read(screen, hud.layout.skillIcon(slot.index, it)) } },
         )
     }
 
@@ -74,19 +78,24 @@ class LiveBattleGame @Inject constructor(
     }
 
     override fun smallHand(): SeenHand? {
+        var unclear: SeenHand? = null
         repeat(SMALL_HAND_LOOKS) { i ->
             // The cards may still be moving, or something covers them
             if (i > 0) 300.milliseconds.wait()
             val screen = lastScreen.takeIf { i == 0 } ?: hud.screenshot()
 
-            readSmallHand(screen)?.takeIf { it.isComplete }?.let { return it }
+            val seen = readSmallHand(screen)
+            if (seen?.isComplete == true) return seen
+            unclear = seen ?: unclear
         }
+        val what = unclear?.let { "only partly clear: $it" } ?: "not clear"
+        messages.log(ScriptLog.FgAgent("The small cards are $what. So the card screen is opened for a look"))
 
         return null
     }
 
     private fun readSmallHand(screen: Pixels): SeenHand? {
-        val attack = locations.battle.attackClick
+        val attack = hud.layout.attackButton
         val colors = smallCards.colors(screen, attack) ?: return null
         val faces = frontLine.faces().mapValues { (_, face) -> listOf(face.pixels()) }
         val owners = smallCards.owners(screen, attack, faces, supportSlot())
@@ -105,7 +114,19 @@ class LiveBattleGame @Inject constructor(
         if (!isOpen) throw ScreenLostException("The Attack button did not open the card screen")
         prefs.waitBeforeCards.wait()
 
-        return useSameSnapIn { readCards() }
+        return useSameSnapIn { readCards().also { speedUp() } }
+    }
+
+    /** At the normal speed everything in a battle takes longer, and nobody is there to press the button. */
+    private fun speedUp() {
+        if (isSpeedSet) return
+        val region = locations.attack.speedRegion
+        if (images[Images.BattleSpeedDouble] !in region) {
+            val button = region.find(images[Images.BattleSpeedNormal]) ?: return
+            button.region.click()
+            messages.log(ScriptLog.FgAgent("The battle speed was normal, now it is double"))
+        }
+        isSpeedSet = true
     }
 
     private fun readCards(): SeenHand {

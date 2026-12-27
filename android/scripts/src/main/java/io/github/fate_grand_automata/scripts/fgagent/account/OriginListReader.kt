@@ -45,8 +45,8 @@ enum class ListLayout(
     /** To choose a servant for skill enhancement, with the largest cards */
     Skills(5, 1.3418, 113, 292..1080, 1210, 1509..1528, 312..1027, covered = 82..114, skills = 3),
 
-    /** The same to raise the level. A bonus of the day is written over the portrait. */
-    Levels(5, 1.3418, 113, 292..1080, 1210, 1509..1528, 312..1027, covered = 60..114),
+    /** The same to raise the level. A bonus of the day is written over the portrait, in two lines from 75 to 123. */
+    Levels(5, 1.3418, 113, 292..1080, 1210, 1509..1528, 312..1027, covered = 74..124),
 
     /** The same for append skills */
     Appends(6, 1.3418, 141, 292..1080, 1520, 1852..1871, 312..1027, covered = 82..114, skills = 5),

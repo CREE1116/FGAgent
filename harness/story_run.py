@@ -41,7 +41,10 @@ from .vision import is_loading, screen_name
 
 log = logging.getLogger("harness")
 
-RETRY_WIN = 0.5  # a battle that is won at least this often is tried again even if nobody can be raised for it
+# A battle that Sheba expects to be won at least this often is tried again even if nobody can be raised for it. She is too hopeful
+# there: in 249 simulated story battles with the party that she would choose, those with 45-70% were won 25% of the time, 70-80% 48%,
+# 80-90% 66% and more than 95% 94%. It stays at that, because the only other way is to give up, and `story.max_defeats` ends it anyway.
+RETRY_WIN = 0.5
 MAX_STEPS = 12  # servants raised and quests farmed between two tries
 # What the farming is for. It is no use without these
 FARMS_FOR = {"FARM_EMBER": ("embers", "qp"), "FARM_QP": ("embers", "qp"), "FARM_MAT": ("materials", "qp")}

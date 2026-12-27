@@ -1,15 +1,13 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
-import io.github.fate_grand_automata.scripts.hud.AreaAxis
 import io.github.fate_grand_automata.scripts.hud.GrayImage
 import io.github.fate_grand_automata.scripts.hud.HsvCrop
 import io.github.fate_grand_automata.scripts.hud.HudArea
-import io.github.fate_grand_automata.scripts.hud.MatchTemplate
 import io.github.fate_grand_automata.scripts.hud.round
 import io.github.lib_automata.Location
 import io.github.lib_automata.Pixels
 import java.nio.ByteBuffer
-import kotlin.math.abs
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 import kotlin.math.min
 
@@ -18,8 +16,15 @@ import kotlin.math.min
  *
  * @param battles that can come now, usually one. Empty if the story goes on without a battle
  * @param phase from 1. `null` if it isn't clear how many battles of the quest are won
+ * @param place where in the story that is, as far as the battles tell
  */
-class NextQuest(val name: String, val battles: List<StoryBattle>, val phase: Int?) {
+class NextQuest(
+    val name: String,
+    val battles: List<StoryBattle>,
+    val phase: Int?,
+    /** `null` if there are quests with this name in several chapters */
+    val place: StoryBattle.Place? = null,
+) {
     override fun toString() = listOfNotNull(name, phase).joinToString(" ")
 }
 
@@ -71,6 +76,39 @@ class QuestLetters(file: ByteArray) {
 
     internal fun hasAll(name: String) = name.all { it == ' ' || it in letters }
 
+    /** All of a name in one picture. Only for those that have to be found somewhere, as it can't be squeezed a bit */
+    internal fun compose(name: String): GrayImage = names.getOrPut(name) {
+        var x = 0.0
+        val parts = name.mapNotNull { char ->
+            if (char == ' ') {
+                x += NameLine.SPACE * NameLine.SIZE
+                return@mapNotNull null
+            }
+            val letter = get(char)
+            val left = x + letter.left * NameLine.SIZE
+            x += letter.advance * NameLine.SIZE
+
+            left to letter.picture
+        }
+        val start = parts.first().first
+        val places = parts.map { (left, picture) -> (left - start).round() to picture }
+        val width = places.maxOf { (left, picture) -> left + picture.width }
+        val height = places.first().second.height
+        val values = FloatArray(width * height)
+        for ((left, picture) in places) {
+            for (y in 0 until height) {
+                for (i in 0 until picture.width) {
+                    val at = y * width + left + i
+                    values[at] = max(values[at], picture[i, y])
+                }
+            }
+        }
+
+        GrayImage(width, height, values)
+    }
+
+    private val names = ConcurrentHashMap<String, GrayImage>()
+
     private companion object {
         const val MAGIC = "LTRS"
     }
@@ -98,13 +136,19 @@ class QuestRowReader(private val letters: QuestLetters, battles: List<StoryBattl
         val won = phases?.let { won(screen, row, it) }?.takeIf { it < phases }
         val name = names.joinToString(" / ")
 
-        return if (won !=
-            null
-        ) {
-            NextQuest(name, battles.filter { it.phase == won + 1 }, won + 1)
+        return if (won != null) {
+            NextQuest(name, battles.filter { it.phase == won + 1 }, won + 1, place(battles, won + 1))
         } else {
-            NextQuest(name, battles, null)
+            NextQuest(name, battles, null, place(battles, 1))
         }
+    }
+
+    /** That of the last battle up to [phase], as not every phase has one */
+    internal fun place(battles: List<StoryBattle>, phase: Int): StoryBattle.Place? {
+        if (battles.distinctBy { it.place?.chapter }.size != 1) return null
+        val battle = battles.filter { it.phase <= phase }.maxByOrNull { it.phase } ?: battles.minBy { it.phase }
+
+        return battle.place
     }
 
     /**
@@ -172,94 +216,9 @@ class QuestRowReader(private val letters: QuestLetters, battles: List<StoryBattl
     }
 
     /** @param at see [steady] */
-    private fun line(screen: Pixels, at: Location): Line? {
+    private fun line(screen: Pixels, at: Location): NameLine? {
         val part = ink(screen, at, NAME) ?: return null
-        val columns = part.width + 2 * BORDER_X
-        val rows = part.height + 2 * BORDER_Y
-        val ink = GrayImage(
-            columns,
-            rows,
-            FloatArray(columns * rows) {
-                val x = it % columns - BORDER_X
-                val y = it / columns - BORDER_Y
-                if (x in 0 until part.width && y in 0 until part.height) part[x, y] else 0f
-            },
-        )
-        val used = (0 until columns).filter { x ->
-            (0 until rows).any { ink[x, it] >= MIN_INK }
-        }.ifEmpty { return null }
-        // After a wide space, there is something else
-        val end = used.zipWithNext().firstOrNull { (x, next) -> next - x > GAP }?.first ?: used.last()
-
-        return Line(ink, used.first(), end - used.first() + 1)
-    }
-
-    /** The name on the screen */
-    private inner class Line(private val ink: GrayImage, private val left: Int, private val width: Int) {
-        private val pictures = HashMap<Pair<Char, Int>, MatchTemplate>()
-        private val fits = HashMap<Triple<Char, Int, Int>, Double>()
-
-        fun score(name: String): Double {
-            val natural = naturalWidth(name)
-            if (abs(min(natural, MAX_WIDTH) - width) > max(WIDTH_OFF, WIDTH_SHARE_OFF * width)) return 0.0
-
-            // Longer names are squeezed
-            val squeeze = if (natural > MAX_WIDTH) min(width / natural, 1.0) else 1.0
-            var x = left - letters[name.first()].left * SIZE * squeeze
-            var best = DoubleArray(2 * SLACK + 1)
-            var total = 0.0
-            for (char in name) {
-                if (char == ' ') {
-                    x += SPACE * SIZE * squeeze
-                    continue
-                }
-                val letter = letters[char]
-                val at = (x + (letter.left * SIZE - EDGE) * squeeze).round()
-                val before = best
-                best = DoubleArray(before.size) { i ->
-                    (max(i - 1, 0)..min(i + 1, before.size - 1)).maxOf(before::get) +
-                        fit(char, squeeze, at + i - SLACK) * letter.ink
-                }
-                total += letter.ink
-                x += letter.advance * SIZE * squeeze
-            }
-
-            return best.max() / total
-        }
-
-        /** Of the ink, if nothing is squeezed */
-        private fun naturalWidth(name: String): Double {
-            val first = letters[name.first()]
-            val last = letters[name.last()]
-            val advance = name.sumOf { if (it == ' ') SPACE else letters[it].advance }
-
-            return (advance - first.left - (last.advance - last.left - last.ink)) * SIZE
-        }
-
-        /** How well a letter fits at [x], at any height */
-        private fun fit(char: Char, squeeze: Double, x: Int): Double {
-            val step = (squeeze / SQUEEZE_STEP).round()
-            val picture = pictures.getOrPut(char to step) {
-                MatchTemplate(letters[char].picture.squeezed(step * SQUEEZE_STEP))
-            }
-            if (x !in 0..ink.width - picture.width) return -1.0
-
-            return fits.getOrPut(Triple(char, step, x)) { picture.findIn(ink, x..x)?.score ?: 0.0 }
-        }
-
-        private fun GrayImage.squeezed(share: Double): GrayImage {
-            val new = max((width * share).round(), 3)
-            if (new == width) return this
-            val columns = AreaAxis(new, 0.0, width / new.toDouble(), width)
-
-            return GrayImage(
-                new,
-                height,
-                FloatArray(new * height) { i ->
-                    columns.mean(i % new) { this[it, i / new].toDouble() }.toFloat()
-                },
-            )
-        }
+        return NameLine.of(letters, part, GAP)
     }
 
     // -- the progress -----------------------------------------------------------------------------
@@ -313,30 +272,13 @@ class QuestRowReader(private val letters: QuestLetters, battles: List<StoryBattl
         /** Has all of the name wherever the mark is, and the end of a label above it */
         val AROUND = HudArea(155.0, -175.0, 706.0, 85.0)
 
-        // The size of the letters in pixels, and of a space in parts of it
-        const val SIZE = 28 * 2 / 3.0
-        const val SPACE = 0.36
-        const val MAX_WIDTH = 312.0
-
-        /** Pixels around the ink of a letter */
-        const val EDGE = 2
-
         const val FLOOR = 50
-        const val MIN_INK = 50f
+        const val MIN_INK = NameLine.MIN_INK
 
         /** Pixels of a line of letters, and of a gap inside of it */
         val ROWS = 10..25
         const val ROW_GAP = 3
         const val GAP = 27
-        const val BORDER_X = 12
-        const val BORDER_Y = 2
-
-        const val WIDTH_OFF = 5.0
-        const val WIDTH_SHARE_OFF = 0.03
-
-        /** How far a letter may be off. One more or less than the letter before */
-        const val SLACK = 3
-        const val SQUEEZE_STEP = 0.04
 
         // See `quest_row.py`
         const val MIN_SCORE = 0.70

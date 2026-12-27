@@ -83,7 +83,6 @@
 
 若無法辨識您的 FGO 版本，或 FGO 在應用程式分身中執行，請改在 %1$s &gt; %2$s &gt; %3$s 中選擇伺服器。"</string>
     <string name="error_no_screenshot_received">"螢幕擷取未傳回任何影像。請重新啟動 Laplace 並再次授予螢幕擷取權限。"</string>
-    <string name="error_no_suitable_target_ce_found">"找不到合適的目標概念禮裝"</string>
     <string name="error_no_virtual_display">"無法設定螢幕擷取。請重新啟動 Laplace 並再次授予螢幕擷取權限。"</string>
     <string name="error_screen_capture_stopped">"螢幕擷取已停止。當系統或其他應用程式接管螢幕擷取，或顯示畫面變更時，就會發生此情況。請重新啟動 Laplace 並再次授予螢幕擷取權限。"</string>
     <string name="error_shizuku_connection_lost">"Laplace 與 Shizuku 服務的連線已中斷。

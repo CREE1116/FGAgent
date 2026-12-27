@@ -40,6 +40,7 @@ UPDATE = "changes"  # one more: only the servants that are new or have grown. In
 EMBERS = "embers"  # and the cards that raise servants, without the servants
 WIDTH = 1920
 MIN_LOOK = 0.85  # what is there scores 0.95 or more, other titles up to 0.42
+MIN_LOOKS = {"close_list": 0.93}  # 0.99 or more, but the button for the news on the Terminal has 0.86: only the word differs
 LOOKS, LOOK_S = 16, 0.5
 FEW_LOOKS = 3  # for a title that may just be coming in
 MORE_LOOKS, MORE_LOOK_S = 3, 0.4  # at cards that could not be read
@@ -48,7 +49,7 @@ AFTER_TAP_S = 0.6
 # Sample -> where its upper left corner is. None: anywhere in the list of the menu
 PLACES: dict[str, tuple[int, int] | None] = {
     "title_card": (1500, 5), "title_formation": (1300, 5), "title_enhance": (1300, 5), "title_skill": (1300, 5),
-    "title_append": (1300, 5), "title_level": (1430, 5), "title_ascension": (1530, 5), "sort_level": (1590, 168), "sort_np": (1590, 168), "sort_dialog": (700, 65),
+    "title_append": (1300, 5), "title_level": (1430, 5), "title_ascension": (1530, 5), "title_ce": (1370, 5), "sort_level": (1590, 168), "sort_np": (1590, 168), "sort_dialog": (700, 65), "material_dialog": (816, 64),
     "title_my_room": (1610, 8), "title_terminal": (1650, 8), "title_items": (1270, 5),
     "title_party": (1490, 12),
     "order_down": (1828, 142), "order_down_card": (1828, 142), "order_newest": (1828, 142),  # the mark over the arrow
@@ -67,6 +68,7 @@ LETTERS: dict[str, tuple[tuple[int, int], ...]] = {
     "title_append": ((14, 75), (89, 159), (166, 240), (269, 343), (353, 416), (452, 527), (528, 602)),
     "title_level": ((23, 86), (106, 166), (183, 256), (291, 365), (370, 448)),
     "title_ascension": ((25, 83), (113, 173), (203, 267), (295, 355)),
+    "title_ce": ((12, 65), (70, 121), (129, 183), (185, 247), (257, 316), (317, 370), (371, 417), (419, 470), (474, 539)),
     "title_my_room": ((9, 86), (109, 170), (191, 274)),
     "title_terminal": ((7, 67), (99, 160), (191, 252)),
     "title_items": ((8, 83), (92, 154), (198, 273), (281, 341), (361, 423), (464, 539), (544, 619)),
@@ -137,7 +139,7 @@ def find(image: np.ndarray, name: str) -> tuple[int, int] | None:
         x0, y0 = MENU_ENTRIES[1].start, MENU_ENTRIES[0].start
         area = gray[MENU_ENTRIES]
     _, score, _, (x, y) = cv2.minMaxLoc(cv2.matchTemplate(area, sample, cv2.TM_CCOEFF_NORMED))
-    if score < MIN_LOOK or area[y : y + h, x : x + w].mean() < MIN_SHARE_BRIGHT * sample.mean():
+    if score < MIN_LOOKS.get(name, MIN_LOOK) or area[y : y + h, x : x + w].mean() < MIN_SHARE_BRIGHT * sample.mean():
         return None
     return x0 + x + w // 2, y0 + y + h // 2
 
@@ -211,9 +213,12 @@ def _find_title(gray: np.ndarray, sample: np.ndarray, name: str) -> tuple[int, i
 
 
 def _has_text(gray: np.ndarray) -> bool:
-    """White strokes with a dark outline. Bright parts of the background fade out slowly."""
+    """White strokes with a dark outline. Bright parts of the background fade out slowly.
+
+    The letters are not equally white everywhere, and on a long screen darker parts of them are in here. With 200, words had
+    261 or more such pixels and screens without one up to 104. With 228, a word had only 15."""
     dark = cv2.erode(gray, np.ones((9, 9), np.uint8))
-    return bool(((gray >= 228) & (dark <= gray.astype(int) - 45)).sum() > 80)
+    return bool(((gray >= 200) & (dark <= gray.astype(int) - 45)).sum() > 180)
 
 
 class OtherAccount(ScanError):

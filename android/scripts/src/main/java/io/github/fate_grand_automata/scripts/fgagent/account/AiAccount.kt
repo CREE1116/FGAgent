@@ -5,7 +5,9 @@ import io.github.fate_grand_automata.scripts.IImageLoader
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
 import io.github.fate_grand_automata.scripts.fgagent.BattleSetupException
+import io.github.fate_grand_automata.scripts.fgagent.RunActivity
 import io.github.fate_grand_automata.scripts.fgagent.RunButton
+import io.github.fate_grand_automata.scripts.fgagent.RunStatus
 import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.lib_automata.EntryPoint
 import io.github.lib_automata.ExitManager
@@ -51,6 +53,7 @@ class AiAccount @Inject constructor(
     private var at = ""
 
     override fun script(): Nothing {
+        button.status = RunStatus(RunActivity.Account)
         val reason = try {
             if (prefs.gameServer is GameServer.Kr) {
                 read(files.scan)
@@ -70,6 +73,8 @@ class AiAccount @Inject constructor(
             ExitReason.Unreadable(e)
         } catch (e: Exception) {
             ExitReason.Unexpected(e)
+        } finally {
+            button.status = null
         }
 
         throw ExitException(reason, saved, files.account(), at)

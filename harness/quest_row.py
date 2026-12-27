@@ -28,6 +28,7 @@ PROGRESS = Region(436, 10, 372, 10)  # through the points of the arrows, one for
 AROUND = Region(155, -175, 706, 85)  # has all of the name wherever the mark is, and the end of a label above it
 
 LETTERS = "letters"  # .png and .json in FOLDER
+FREE_QUESTS = "free_quests.json"  # from `missions`, only for the letters in the names of its quests and places
 FONT, WEIGHT = "C:/Windows/Fonts/NotoSansKR-VF.ttf", 420
 EM, TOP, SOFT = 112, -10, 0.75  # pixels of a letter while drawing, where it starts, and how blurred the game shows it
 CELL_W, CELL_H, COLUMNS = 24, 22, 32  # pixels at height 720 of a letter in the picture
@@ -223,12 +224,14 @@ def read_quest(frame: Frame, at: Point) -> NextQuest | None:
 
 # -- drawing the letters ---------------------------------------------------------------------------
 def draw(folder: Path = FOLDER) -> int:
-    """Draw all letters that the names of the story have, and return how many."""
+    """Draw all letters that the names of the story and of the free quests have, and return how many."""
     from PIL import Image, ImageDraw, ImageFont
 
     font = ImageFont.truetype(FONT, EM)
     font.set_variation_by_axes([WEIGHT])
-    chars = sorted({c for name in _by_name() for c in name} - {" "})
+    free = json.loads((folder / FREE_QUESTS).read_text(encoding="utf-8")) if (folder / FREE_QUESTS).exists() else []
+    names = [*_by_name(), *(n for war in free for place in war["places"] for n in (place["name"], *(q["name"] for q in place["quests"])))]
+    chars = sorted({c for name in names for c in name} - {" "})
     scale, side = SIZE / EM, 40
     sheet, data = np.zeros((-(-len(chars) // COLUMNS) * CELL_H, COLUMNS * CELL_W), np.uint8), []
     for i, char in enumerate(chars):

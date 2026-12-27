@@ -178,7 +178,11 @@ def stories(traits: set[str]) -> dict[str, Any]:
         rows = []
         for battle in war["battles"]:
             quest, phase = map(int, battle["key"].split("/"))
-            waves, field = story_db.load_battle_waves(quest, phase)
+            try:
+                waves, field = story_db.load_battle_waves(quest, phase)
+            except ValueError as error:  # an enemy that the simulator does not know yet
+                print(f"{battle['key']} is left out: {error}")
+                continue
             rows.append({**battle, "field": sorted(field), "waves": [
                 [enemies.setdefault(json.dumps(e, separators=(",", ":")), len(enemies)) for e in wave] for wave in _waves(waves, field, traits)]})
         wars.append({**war, "battles": rows})

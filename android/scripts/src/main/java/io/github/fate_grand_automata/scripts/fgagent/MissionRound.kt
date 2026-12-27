@@ -1,0 +1,88 @@
+package io.github.fate_grand_automata.scripts.fgagent
+
+import io.github.fate_grand_automata.scripts.IFgoAutomataApi
+import io.github.fate_grand_automata.scripts.fgagent.account.AccountScanner
+import io.github.fate_grand_automata.scripts.fgagent.account.ChapterReader
+import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuestReader
+import io.github.fate_grand_automata.scripts.fgagent.account.DailyWalk
+import io.github.fate_grand_automata.scripts.fgagent.account.FarmWalk
+import io.github.fate_grand_automata.scripts.fgagent.account.FreeQuestReader
+import io.github.fate_grand_automata.scripts.fgagent.account.LiveMenuScreen
+import io.github.fate_grand_automata.scripts.fgagent.account.MissionReader
+import io.github.fate_grand_automata.scripts.fgagent.account.MissionWalk
+import io.github.fate_grand_automata.scripts.fgagent.account.PlaceReader
+import io.github.fate_grand_automata.scripts.fgagent.account.WeeklyMission
+import io.github.fate_grand_automata.scripts.fgagent.account.WeeklyReader
+import io.github.fate_grand_automata.scripts.fgagent.account.pixels
+import io.github.lib_automata.dagger.ScriptScope
+import javax.inject.Inject
+
+/** What [WeeklyRun] does in the menus of the game */
+@ScriptScope
+class MissionRound @Inject constructor(
+    api: IFgoAutomataApi,
+    private val screen: LiveMenuScreen,
+    private val scanner: AccountScanner,
+    private val files: AiFiles,
+    private val help: QuestHelp,
+) : IFgoAutomataApi by api {
+    private val missions by lazy {
+        MissionWalk(screen, scanner.readers.menus, MissionReader(scanner.readers.items))
+    }
+    private val weekly by lazy {
+        WeeklyReader(
+            files.missions.letters,
+            files.missions.book,
+            images.loadPictures("missions").pixels(),
+            images.loadPictures("mission_digits").pixels(),
+        )
+    }
+    private val daily by lazy {
+        DailyWalk(
+            screen,
+            scanner.readers.menus,
+            DailyQuestReader(images.loadPictures("daily").pixels()),
+            help::isQuestOpen,
+        )
+    }
+    private val maps by lazy {
+        FarmWalk(
+            screen,
+            scanner.readers.menus,
+            ChapterReader(images.loadPictures("banners").pixels()),
+            PlaceReader(files.questLetters),
+            FreeQuestReader(images.loadPictures("free_quests").pixels()),
+            files.missions.atlas,
+            help::isQuestOpen,
+        )
+    }
+
+    /** Looks at the Terminal, to know which chapters are open */
+    val plan by lazy {
+        val chapters = maps.chapters()
+        help.log("Chapters on the Terminal: ${chapters.sorted().joinToString()}")
+
+        MissionPlan(files.missions.book.daily, files.missions.atlas.quests(chapters), prefs.daily.level)
+    }
+
+    /** The weekly missions that are still open. `null` if this account has none yet */
+    fun read(): List<WeeklyMission>? = missions.weekly(weekly)?.also { found ->
+        help.log("Weekly missions that are open: ${found.joinToString { "${it.goal ?: "?"} ${it.done}/${it.wanted}" }}")
+    }
+
+    /** @return `false` if this quest isn't there now */
+    fun open(quest: FarmQuest): Boolean {
+        val isOpen = when (quest) {
+            is FarmQuest.Daily -> daily.open(quest.kind, quest.level, quest.className)?.level == quest.level
+            is FarmQuest.Free -> maps.open(quest)
+        }
+        help.log("For the missions: ${quest.label}${if (isOpen) "" else " is not there"}")
+
+        return isOpen
+    }
+
+    fun onLost(quest: FarmQuest) {
+        help.withdraw()
+        plan.onLost(quest)
+    }
+}

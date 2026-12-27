@@ -29,6 +29,7 @@ SKILL_LIMITS = (1, 10)
 # Names of deck_builder.load_roster, which rejects a file that uses both
 OLD_KEYS = {"ce_pool": "ces"}
 OLD_SERVANT_KEYS = {"append2_level": "append2", "append5_level": "append5"}
+PARTY_OUTDATED = "_party_outdated"  # a servant is new or stronger since the party of the game was chosen
 
 
 # -- the file ----------------------------------------------------------------------------------
@@ -85,9 +86,23 @@ def remember(path: str | Path, key: str, value: Any) -> None:
     os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
 
 
+def _is_stronger(servants: Iterable[dict[str, Any]], before: Iterable[dict[str, Any]]) -> bool:
+    """Whether one of the servants is new, or has something higher than before. What is not known does not count."""
+    known = {canonical_name(e["name"]): e for e in before}
+
+    def grew(new: dict[str, Any], old: dict[str, Any]) -> bool:
+        pairs = [(new[k], old[k]) for k in LIMITS if k in new and k in old]
+        pairs += zip(new.get("skill_levels") or (), old.get("skill_levels") or ())
+        return any(a > b for a, b in pairs)
+
+    return any((old := known.get(canonical_name(e["name"]))) is None or grew(e, old) for e in servants)
+
+
 def save_roster(path: str | Path, roster: dict[str, Any], *, updated_at: str | None = None) -> None:
     """Write the roster, creating its folder. Sets "updated_at". A reader sees the old file or the new one, never a part."""
     path = Path(path)
+    if path.is_file() and _is_stronger(roster["servants"], load_roster(path)["servants"]):
+        roster[PARTY_OUTDATED] = True
     now = datetime.now().isoformat(timespec="seconds")
     roster["version"], roster["updated_at"] = VERSION, now if updated_at is None else updated_at
     text = json.dumps(roster, ensure_ascii=False, indent=2) + "\n"

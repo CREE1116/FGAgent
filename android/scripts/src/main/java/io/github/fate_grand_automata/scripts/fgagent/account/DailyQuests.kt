@@ -86,11 +86,27 @@ class DailyQuestReader(pictures: Map<String, Pixels>) {
     private fun level(picture: MenuPicture, top: Int): Int? {
         val x = LEVEL_X.first + picture.stage.shift(Side.Right)
         val area = picture.crop(x, top + LEVEL_Y.first, LEVEL_X.last - LEVEL_X.first, LEVEL_Y.last - LEVEL_Y.first)
-        val (first, second) = levels.map { (level, sample) -> level to (sample.findIn(area)?.score ?: 0.0) }
+        val looks = listOf(area, area.moved(1, 0), area.moved(0, 1), area.moved(1, 1))
+        val (first, second) = levels.map { (level, sample) -> level to looks.maxOf { sample.findIn(it)?.score ?: 0.0 } }
             .sortedByDescending { it.second }
 
         return first.first.takeIf { first.second >= MIN_LEVEL && first.second - second.second >= MIN_LEVEL_LEAD }
     }
+
+    /**
+     * As it looks half a pixel further [right] or [down], if these are 1. The list may stop between two pixels, and on a longer
+     * screen it always is between two of them from the left.
+     */
+    private fun GrayImage.moved(right: Int, down: Int) = GrayImage(
+        width,
+        height,
+        FloatArray(width * height) { i ->
+            val (x, y) = i % width to i / width
+            val (left, top) = maxOf(x - right, 0) to maxOf(y - down, 0)
+
+            (this[x, y] + this[left, y] + this[x, top] + this[left, top]) / 4
+        },
+    )
 
     private fun className(picture: MenuPicture, top: Int): String? {
         val x = ICON_X.first + picture.stage.shift(Side.Right)
@@ -176,12 +192,13 @@ class DailyWalk(
     }
 
     /**
-     * Scrolls until the quest is in view. In each group they are listed from the easiest to the hardest. Those for QP are the
-     * last group, and on some days there are fifty others before them, so the search for them begins at the end.
+     * Scrolls until the quest is in view. In each group they are listed from the easiest to the hardest. The groups are those for
+     * embers, the training grounds and those for QP. On some days there are fifty for embers, so the search for all others begins
+     * at the end.
      */
     private fun find(kind: DailyQuest.Kind, level: Int, className: String?): DailyQuest? {
         waitFor(MenuMark.TitleDaily)
-        val isUp = kind == DailyQuest.Kind.Qp
+        val isUp = kind != DailyQuest.Kind.Embers
         if (isUp) {
             tap(LIST_END)
             screen.wait(1.seconds)

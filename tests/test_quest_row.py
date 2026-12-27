@@ -1,6 +1,8 @@
 """Reading which story quest is the next one from its row in the quest list."""
 from __future__ import annotations
 
+import json
+
 import cv2
 import numpy as np
 import pytest
@@ -132,4 +134,7 @@ def test_a_part_without_a_battle_has_none():
 
 
 def test_the_letters_are_those_of_the_names():
-    assert set(q.letters()) == {c for name in NAMES for c in name} - {" "}
+    free = json.loads((q.FOLDER / q.FREE_QUESTS).read_text(encoding="utf-8"))
+    places = [place for war in free for place in war["places"]]
+    names = [*NAMES, *(p["name"] for p in places), *(quest["name"] for p in places for quest in p["quests"])]
+    assert set(q.letters()) == {c for name in names for c in name} - {" "}

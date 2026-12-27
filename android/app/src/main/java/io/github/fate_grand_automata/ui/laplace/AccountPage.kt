@@ -14,8 +14,7 @@ import kotlinx.serialization.json.putJsonObject
 
 /** The account as the pages show it. The names are those of `App.account` in `harness/app.py`. */
 class AccountPage(private val catalog: Catalog) {
-    /** @param canFight whether the mock battle knows a servant */
-    fun toJson(account: Account, canFight: (servant: Int) -> Boolean): JsonObject = buildJsonObject {
+    fun toJson(account: Account): JsonObject = buildJsonObject {
         put("exists", account.readAt.isNotEmpty())
         putJsonArray("servants") {
             for (servant in account.servants) {
@@ -29,7 +28,6 @@ class AccountPage(private val catalog: Catalog) {
                     putNumbers("locked_skills", servant.lockedSkills)
                     putNumbers("append_skills", servant.appends)
                     put("cards", servant.cards)
-                    put("simulated", canFight(servant.number))
                 }
             }
         }

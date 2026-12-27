@@ -4,7 +4,8 @@ import io.github.fate_grand_automata.scripts.fgagent.account.SummonKind
 
 /** What [Summoning] needs of the game. All of it is on the screen for summons, except for the way there and back. */
 interface SummonGame {
-    fun openSummons()
+    /** @param kind what they will be paid with. The game may get what is missing for one before */
+    fun openSummons(kind: SummonKind)
     fun leaveSummons()
 
     /** How many times ten can be summoned with Friend Points, with the free ones of the day */
@@ -50,7 +51,7 @@ internal class Summoning(private val allowed: List<SummonKind>, private val game
     /** From the Terminal and back. @return whether anything was summoned */
     fun summon(kind: SummonKind, battle: String): Boolean {
         times[battle] = (times[battle] ?: 0) + 1
-        game.openSummons()
+        game.openSummons(kind)
         val isDone = if (kind == SummonKind.FriendPoints) summonTens() else summonEleven(battle)
         game.leaveSummons()
 

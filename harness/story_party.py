@@ -15,8 +15,8 @@ from pathlib import Path
 import numpy as np
 
 from .party_cards import PartyMember
-from .party_setup import Member, cost_limit, member, staying
-from .roster_scanner import load_roster, remember
+from .party_setup import Member, ce_number, cost_limit, member, staying
+from .roster_scanner import PARTY_OUTDATED, load_roster, remember
 from .spirit_list import default_matcher
 from .story_battles import StoryBattle
 from .support_pick import CLASS_TABS, Support
@@ -27,6 +27,11 @@ FRIEND_PLACE = 2  # in the front line. The model rates every place in it the sam
 # taking the best one changed the party before 40% of the battles in part 1 and 64% in part 2. This makes it 4% and 21%, and as
 # many battles are won (78% and 29%): the model does not see such small differences well.
 KEEP_WITHIN = 0.1
+# The chance to win alone is no reason to keep a party: in easy battles all of them have 100%, and somebody who was raised would
+# never get in. So it may not be much weaker either, which also counts turns and survivors. After three servants of a beginner
+# were raised to level 80, one of them was in 8% of the battles that followed in chapter 3 without this, and in all with 0.05.
+# There the party changed before 8% of the battles, and in part 2 before 25%, but with 0.03 before 17% and 53%.
+KEEP_WITHIN_STRENGTH = 0.05
 
 # Looking for a friend, tried with 70 story battles and the real support list of a beginner, in which all ten tabs have at least
 # 15 rows. The first 2 looks at 3 tabs missed the best friend of the whole list by 8.8 points on average, "all" and the two
@@ -84,12 +89,36 @@ def servant_name(number: int) -> str:
 
 
 def last_party(roster: str | Path) -> tuple[Member, ...]:
-    """The own servants of the last story battle, two for the front line first. Empty if there was none with this roster."""
+    """The own servants who were put into the party of the game last, two for the front line first. Empty if there was nobody."""
     return tuple(Member(servant, None, ce, mlb) for servant, ce, mlb in load_roster(roster).get("_story_party", ()))
 
 
 def remember_party(roster: str | Path, members: Sequence[Member]) -> None:
     remember(roster, "_story_party", [[m.servant, m.ce, m.ce_mlb] for m in members])
+    if is_outdated(roster):
+        remember(roster, PARTY_OUTDATED, False)
+
+
+def is_outdated(roster: str | Path) -> bool:
+    """Whether somebody has become stronger or is new since that party was put in, so that it has to be chosen again."""
+    return bool(load_roster(roster).get(PARTY_OUTDATED))
+
+
+def changed_party(roster: str | Path, shown: Sequence[PartyMember], support: int | None) -> tuple[Member, ...] | None:
+    """The own servants on the party screen, if that is another party than the one that was put in last: the player has changed
+    it. Empty if not all of them are known, and None if it seems to be the same."""
+    known, own = last_party(roster), sorted((m for m in shown if m.slot != support), key=lambda m: m.slot)
+    if support is None:
+        return None
+    here = [(m.face.collection_no, ce_number(m.ce)) if m.face else None for m in own]
+    if None in here:
+        return () if {who for who in here if who} - {(m.servant, m.ce) for m in known} else None
+    if len(staying(known, own, support, known)) == len(own) == len(known):
+        return None
+    full = {(m.servant, m.ce): m.ce_mlb for m in known}
+    have = [member(1, ce=key) for key in load_roster(roster).get("ces", ())]
+    return tuple(Member(servant, None, ce, full.get((servant, ce), max((m.ce_mlb for m in have if m.ce == ce), default=None)) if ce else None)
+                 for servant, ce in here)
 
 
 def friend_of(support: Support) -> Friend | None:
@@ -105,8 +134,8 @@ class StoryParty:
     win: float  # what the model expects, 0..1
     strength: float
     friends: tuple[tuple[Friend, float], ...] = ()  # the strength with each, the best first
-    before: float | None = None  # the chance to win with the party of the last battle, if there is one
-    after: float | None = None  # and with the best one, which may be another
+    before: tuple[float, float] | None = None  # the chance to win and the strength of the party in the game, if there is one
+    after: tuple[float, float] | None = None  # and of the best one, which may be another
     kept: bool = False  # whether it is still that party
 
     def reasons(self, name: Callable[[int], str]) -> tuple[str, str]:
@@ -118,8 +147,8 @@ class StoryParty:
             friend += f"으로 {len(self.friends)}명 중 가장 높음. 다음 후보: {others}"
         if self.before is None:
             return friend, "파티: 이 전투에 맞춰 새로 짬"
-        chances = f"예상 승률이 지금 파티로는 {100 * self.before:.0f}%, 새로 짜면 {100 * self.after:.0f}%"
-        return friend, f"파티: {'그대로 둠' if self.kept else '바꿈'}. {chances}"
+        now, new = (f"{100 * win:.0f}%에 {100 * strength:.1f}점" for win, strength in (self.before, self.after))
+        return friend, f"파티: {'그대로 둠' if self.kept else '바꿈'}. 지금 파티는 {now}, 새로 짜면 {new}"
 
     def is_in(self, party: Sequence[PartyMember], support: int | None, known: Sequence[Member] = ()) -> bool:
         """Whether these own servants are in this party already, with the same craft essences, and nobody else. See `staying`."""
@@ -187,9 +216,9 @@ def plan(roster: str | Path, battle: str, friends: Sequence[Friend], limit: int 
     """The best friend for this story battle, and the best own servants with that one.
 
     `limit`: how much the own ones may cost. Default: what the roster file remembers of the game. `current`: the own servants
-    of the last battle. They stay if they are about as likely to win, because it takes the game more than a minute to change
-    them. `parties`: only try the first ones, which is quicker. Raises ValueError if there is no such party, or if the simulator
-    does not know the battle.
+    who are in the game now. They stay if they are about as good, because it takes the game more than a minute to change them.
+    `parties`: only try the first ones, which is quicker. Raises ValueError if there is no such party, or if the simulator does
+    not know the battle.
     """
     from sheba import deck_builder as db
     from sheba import deck_net
@@ -233,8 +262,8 @@ def plan(roster: str | Path, battle: str, friends: Sequence[Friend], limit: int 
     best, before, after, kept = best_of(range(len(options))), None, None, False
     if same:
         old = best_of(range(0, len(options), len(genomes)))  # with each friend, it is the first one
-        before, after = float(ratings[old][0]), float(ratings[best][0])
-        if kept := before >= after - KEEP_WITHIN:
+        before, after = (tuple(map(float, ratings[i])) for i in (old, best))
+        if kept := before[0] >= after[0] - KEEP_WITHIN and before[1] >= after[1] - KEEP_WITHIN_STRENGTH:
             best = old
     friend, (who, ces) = options[best]
     members = tuple(member(account[i].entry.key, account[i].level, ce) for i, ce in zip(who, ces))

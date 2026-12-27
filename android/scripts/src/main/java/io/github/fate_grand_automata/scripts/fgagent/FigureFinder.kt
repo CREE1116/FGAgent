@@ -188,7 +188,7 @@ class FigureFinder(private val faces: FaceBook, private val window: Window) {
         /** From the left end of a card on the party screen, and where the picture of the servant starts */
         val CARD = Window(-26.0..22.0, 12.0..54.0, listOf(1.35, 1.45, 1.55, 1.65), minScore = 0.80, minLead = 0.06)
 
-        /** From where the first skill is tapped. The battlefield is behind the figure, so the sides don't count. */
+        /** From [BattleHudLayout.firstSkill]. The battlefield is behind the figure, so the sides don't count. */
         val BATTLE =
             Window(
                 0.0..48.0,

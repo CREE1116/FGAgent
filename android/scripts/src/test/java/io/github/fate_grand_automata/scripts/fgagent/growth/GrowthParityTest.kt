@@ -90,7 +90,7 @@ class GrowthParityTest {
     }
 
     private val costs = PartyCosts(Catalog.parse(File("../app/src/main/assets/account/catalog.json").readText()))
-    private val net = GrowthNet(File("../app/src/main/assets/ai/trismegistus_mlp_v1.onnx").readBytes())
+    private val net = GrowthNet(File("../app/src/main/assets/ai/trismegistus_mlp_v2.onnx").readBytes())
     private val growthCosts = GrowthCosts.parse(File("../app/src/main/assets/account/costs.json").readText())
     private val planner = GrowthPlanner(Decks.book, growthCosts, Decks.net, net)
     private fun limit(limit: Int) = DeckLimit(limit) { servant, ce -> costs.of(servant.number, ce?.number) }
@@ -203,7 +203,11 @@ class GrowthParityTest {
             listOf(GrowthAction.FarmEmbers, GrowthAction.FarmQp, GrowthAction.FarmMaterials),
             listOf(25, 26, 27).map { advice(it).action },
         )
-        assertFailsWith<IllegalArgumentException> { advice(28) }
+        // These are known to the model, but never offered
+        for (action in 28 until GrowthState.ACTIONS) {
+            assertFalse(advice(0, account = rich).state.mask()[action])
+            assertFailsWith<IllegalArgumentException> { advice(action) }
+        }
     }
 
     @Test

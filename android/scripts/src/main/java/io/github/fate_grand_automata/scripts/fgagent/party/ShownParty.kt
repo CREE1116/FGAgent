@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.scripts.fgagent.party
 
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
 import io.github.fate_grand_automata.scripts.fgagent.PartyFinder
+import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckFiles
 import io.github.lib_automata.Pixels
 import io.github.lib_automata.dagger.ScriptScope
@@ -51,6 +52,33 @@ fun List<PartyMember>.areIn(shown: ShownParty, support: Int, known: List<PartyMe
     val same = staying(shown, support, known).size
 
     return same == size && same == (shown - support).size
+}
+
+/**
+ * The own servants, if that is another party than the one that was put in last: the player has changed it.
+ *
+ * @param known the party that was put in last
+ * @return `null` if it seems to be the same, and an empty list if not all of them are known
+ */
+fun ShownParty.changedFrom(known: List<PartyMember>, support: Int, account: Account): List<PartyMember>? {
+    val own = (this - support).toSortedMap().values.toList()
+    val here = own.filterNotNull()
+    if (here.size <
+        own.size
+    ) {
+        return emptyList<PartyMember>().takeIf { here.any { who -> known.none { it.shown == who } } }
+    }
+    if (known.areIn(this, support, known)) return null
+
+    return here.map { who ->
+        PartyMember(
+            who.servant,
+            account.servants.firstOrNull { it.number == who.servant }?.level ?: 1,
+            who.craftEssence,
+            known.firstOrNull { it.shown == who }?.isFull
+                ?: account.craftEssences.any { it.number == who.craftEssence && it.fullCopies > 0 },
+        )
+    }
 }
 
 /** Recognises the servants and Craft Essences on the party screen, before a battle as well as in the menu. */

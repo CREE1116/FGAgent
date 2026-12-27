@@ -1,6 +1,8 @@
 """Summons: what they cost is checked before every one, on a game that draws the numbers the real one shows."""
 from __future__ import annotations
 
+from functools import partial
+
 import cv2
 import numpy as np
 import pytest
@@ -47,6 +49,7 @@ class SummonGame:
     def screenshot(self):
         geo, loc = self.loc.geo, self.loc
         middle = round(geo.right * 0.75 / 2)
+        up = u.WIDE_PRICE_UP if geo.is_wide else 0
         img = np.full((1080, 2 * middle, 3), (70, 40, 20), np.uint8)
         lingers = self.screen == "animation" and self.animation - self.frames_left < self.linger
         screen = self.old if lingers else self.screen
@@ -74,9 +77,11 @@ class SummonGame:
             r = loc.summon_fp_icon
             x, y = round((r.x + 105) * 0.75), round((r.y + 19) * 0.75)
             img[y : y + icon.shape[0], x : x + icon.shape[1]] = icon
-            number(self.cost, *u.FRIEND_POINTS.price, 0.8 if self.cost else u.PRICE_SCALE)
+            x, y = u.FRIEND_POINTS.price
+            number(self.cost, x, y - up, 0.8 if self.cost else u.PRICE_SCALE)
         elif screen == "banner" and self.banners[self.at]:  # elsewhere without a pickup
-            number(30, *u.QUARTZ.price, u.PRICE_SCALE)
+            x, y = u.QUARTZ.price
+            number(30, x, y - up, u.PRICE_SCALE)
         if screen in ("banner", "terminal") and not self.bar:
             mark = cv2.resize(cv2.cvtColor(load_template("menu", "Kr"), cv2.COLOR_GRAY2BGR), None, fx=1.5, fy=1.5, interpolation=cv2.INTER_CUBIC)
             x, y = round(loc.menu.center.x * 0.75) - mark.shape[1] // 2, round(loc.menu.center.y * 0.75) - mark.shape[0] // 2
@@ -88,7 +93,7 @@ class SummonGame:
             if cost:
                 had = self.points if self.fp else self.quartz
                 for value, y in ((had, 450), (had - cost, 499)):
-                    number(value, 200, y, u.DIALOG_SCALE)
+                    number(value, 200, y, (u.FRIEND_POINTS if self.fp else u.QUARTZ).dialog_scale)
                     img[y - 14 : y + 14, middle + 220 : middle + 258] = WHITE  # "pt"
         if screen == "page":
             for r in u.PAGE_CLOSE:
@@ -167,8 +172,11 @@ def test_numbers_are_read(size):
     assert (u.read_counter(image, u.FRIEND_POINTS), u.read_counter(image, u.QUARTZ)) == (1_234_560, 1307)
     assert u.read_price(image, u.FRIEND_POINTS) is None and u.read_price(SummonGame(size, free=True).screenshot(), u.FRIEND_POINTS) == 0
     dialog = SummonGame(size, "dialog").screenshot()
-    assert u.says(dialog, 44_210, 42_210) and u.says(dialog, 44_210)
-    assert not u.says(dialog, 44_210, 24_210) and not u.says(dialog, 42_210, 44_210) and not u.says(SummonGame(size, "dialog", free=True).screenshot(), 44_210)
+    says = partial(u.says, dialog, u.FRIEND_POINTS)
+    assert says(44_210, 42_210) and says(44_210) and not says(44_210, 24_210) and not says(42_210, 44_210)
+    assert not u.says(SummonGame(size, "dialog", free=True).screenshot(), u.FRIEND_POINTS, 44_210)
+    dialog = SummonGame(size, "dialog", quartz=56).screenshot_of(0)  # its text is smaller
+    assert u.says(dialog, u.QUARTZ, 56, 26) and not u.says(dialog, u.QUARTZ, 56, 25) and not u.says(dialog, u.FRIEND_POINTS, 56, 26)
     for who in ((316, 335), (281, 176, 80), (9,), (4, 27, 350, 1, 80)):
         assert u.read_pickup(SummonGame(size, "page", banners=(who,), points=0).screenshot_of(0)) == who
     assert u.read_pickup(image) is None
@@ -340,7 +348,7 @@ def test_real_screens(size):
         return image if size is None else cv2.resize(image, size, interpolation=cv2.INTER_AREA if size[1] < 1080 else cv2.INTER_CUBIC)
 
     dialog = look("summon_dialog.png")
-    assert u.says(dialog, 24_210, 22_210) and not u.says(dialog, 24_210, 4_210)
+    assert u.says(dialog, u.FRIEND_POINTS, 24_210, 22_210) and not u.says(dialog, u.FRIEND_POINTS, 24_210, 4_210)
     free, paid, quartz = look("summon_free.png"), look("summon_paid.png"), look("summon_quartz.png")
     assert [u.read_price(i, u.FRIEND_POINTS) for i in (free, paid)] == [0, None]
     assert [u.read_counter(i, u.FRIEND_POINTS) for i in (free, paid, quartz)] == [44_210, 24_210, 24_210]

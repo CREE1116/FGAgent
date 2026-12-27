@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
 
 /** The numbers and gauges have to read the same here as in FGAgent, where the [BattleSamples] come from. */
-class BattleHudTest {
+open class BattleHudTest {
     @TestFactory
     fun readsTheSameAsPython() = BattleSamples.all.map { sample ->
         DynamicTest.dynamicTest(sample.file) {

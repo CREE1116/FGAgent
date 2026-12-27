@@ -36,6 +36,11 @@ android {
         minSdk = 24
         targetSdk = 36
         versionCode = System.getenv("FGA_VERSION_CODE")?.toInt() ?: 1
+        // -PgameDataUrl=http://127.0.0.1:8099/ is for tries on this PC, without publishing anything
+        val ownUrl = findProperty("gameDataUrl") as String?
+        val gameData = ownUrl ?: "https://github.com/YeeDochi/FGAgent/releases/download/game-data/"
+        buildConfigField("String", "GAME_DATA_URL", "\"$gameData\"")
+        manifestPlaceholders["cleartext"] = (ownUrl != null).toString()
         versionName = System.getenv("FGA_VERSION_NAME") ?: System.getenv("FGA_VERSION_CODE") ?: "0.1.0"
     }
 

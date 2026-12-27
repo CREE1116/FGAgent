@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.scripts.fgagent
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.fgagent.growth.Comeback
+import io.github.fate_grand_automata.scripts.fgagent.party.StoryParties
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.Region
 import io.github.lib_automata.dagger.ScriptScope
@@ -23,12 +24,19 @@ import kotlin.time.Duration.Companion.seconds
 class AiStory @Inject constructor(
     exitManager: ExitManager,
     api: IFgoAutomataApi,
-    parts: AiParts,
+    private val parts: AiParts,
     private val menu: StoryMenu,
     private val comeback: StoryComeback,
+    private val parties: StoryParties,
 ) : AiScript(exitManager, api, parts, Screen.entries.toSet()) {
     /** Battles that were won when a quest could be repeated the last time */
     private var repeatable: Int? = null
+
+    private val progress by lazy { StoryProgress(parts.files.storyBattles) }
+
+    /** Where the story was after the last battle that was won, and which one that was */
+    private var reached: StoryBattle.Place? = null
+    private var won: StoryBattle? = null
 
     /** After a chapter there is a movie. That of Fuyuki takes 1:57. */
     override val patience get() = super.patience * 3
@@ -39,51 +47,46 @@ class AiStory @Inject constructor(
     override fun on(screen: Screen): ExitReason? {
         when (screen) {
             Screen.OutOfAp -> return ExitReason.OutOfAp
-
             Screen.InventoryFull -> return ExitReason.InventoryFull
-
             Screen.Menu -> return onMenu()
-
-            Screen.Repeat -> return closeRepeat()
-
-            Screen.Results -> {
-                endBattle(isWon = true)
-                // The first taps only finish the animations
-                locations.resultClick.click(times = 3)
-            }
-
-            Screen.Drops -> locations.resultMatRewardsRegion.click()
-
-            Screen.RankUp, Screen.CraftEssence, Screen.Touch -> locations.middleOfScreenClick.click()
-
-            Screen.CraftEssenceDetails -> locations.resultCeRewardCloseClick.click()
-
-            Screen.FriendRequest -> locations.resultFriendRequestRejectClick.click()
-
-            Screen.InterludeEnd -> locations.interludeCloseClick.click()
-
-            // This costs AP and nothing else
-            Screen.StartQuestion -> press(Images.StartYes, locations.startYesRegion)
-
-            Screen.Notice -> press(Images.NoticeClose, locations.noticeCloseRegion)
-
-            Screen.News -> press(Images.NewsClose, locations.newsCloseRegion)
-
-            Screen.Help -> press(Images.HelpClose, locations.helpCloseRegion)
-
-            else -> error("$screen is the same in all runs")
+            Screen.Repeat -> return onRepeat()
+            else -> pass(screen)
         }
 
         return null
     }
 
-    private fun onMenu() = when {
-        comeback.isUnderway -> comeback.prepare()?.let(::reason)
-        menu.step() -> null
-        else -> ExitReason.NoStoryQuest
+    private fun onMenu(): ExitReason? {
+        if (comeback.isUnderway) return comeback.prepare()?.let(::reason)
+        // On the way to the next quest. After the last battle of a chapter, that is in the next one
+        reached = reached?.let(progress::goOn)
+
+        return ExitReason.NoStoryQuest.takeUnless { menu.step() }
+    }
+
+    override fun activity(screen: Screen) = super.activity(screen).let {
+        if (it == RunActivity.NextQuest &&
+            comeback.isUnderway
+        ) {
+            RunActivity.Comeback
+        } else {
+            it
+        }
     }
 
     override val comebacks get() = comeback.report
+    override val rewards get() = comeback.rewards
+
+    /** If the quest list doesn't tell, the battle does, and after that what comes next. */
+    override val place get() = parties.place ?: storyBattle?.takeIf { it != won }?.place ?: reached
+
+    override fun onWin() {
+        // A daily quest says nothing about the story
+        if (comeback.isUnderway) return
+        reached = place?.let(progress::after)
+        won = storyBattle
+        parties.forgetPlace()
+    }
 
     override fun onDefeat() = comeback.onDefeat(storyBattle)?.let(::reason)
 
@@ -95,16 +98,9 @@ class AiStory @Inject constructor(
         Comeback.End.NoDailyQuest -> ExitReason.NoDailyQuest
     }
 
-    private fun press(button: Images, region: Region) {
-        tap(button, region)
-        2.seconds.wait()
-    }
-
     /** Quests of the story can't be repeated. Two others in a row mean that there is no next one. */
-    private fun closeRepeat(): ExitReason? {
-        val repeat = locations.continueRegion.find(images[Images.Repeat]) ?: return null
-        locations.continueCloseClick(repeat.region).click()
-        2.seconds.wait()
+    private fun onRepeat(): ExitReason? {
+        if (!closeRepeat()) return null
         // A daily quest that was farmed for the next try
         if (comeback.isUnderway) return null
 

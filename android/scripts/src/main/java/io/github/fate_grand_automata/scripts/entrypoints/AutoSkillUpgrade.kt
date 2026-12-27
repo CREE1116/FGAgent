@@ -8,6 +8,7 @@ import io.github.fate_grand_automata.scripts.modules.EnhancementScreen
 import io.github.fate_grand_automata.scripts.modules.MAX_SKILL_LEVEL
 import io.github.fate_grand_automata.scripts.modules.SkillLevel
 import io.github.fate_grand_automata.scripts.modules.SkillLevelReader
+import io.github.fate_grand_automata.scripts.safety.SafetyRules
 import io.github.lib_automata.EntryPoint
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.ScriptAbortException
@@ -92,7 +93,8 @@ class AutoSkillUpgrade @Inject constructor(
      */
     private class StopException(val reason: ExitReason) : Exception()
 
-    private val summaries = state.currentLevels.zip(state.targetLevels) { current, target ->
+    private val summaries = state.currentLevels.zip(state.targetLevels) { current, wanted ->
+        val target = wanted.coerceAtMost(SafetyRules.HIGHEST_SKILL)
         val startLevel = (current as? SkillLevel.Known)?.level
 
         Summary(

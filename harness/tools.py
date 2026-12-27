@@ -58,6 +58,7 @@ from .raising import ascend, ascension_price, raise_skill, skill_price
 from .roster_scanner import load_roster
 from .screens import RAISING, SCREENS as GAME_SCREENS, ScreenWalk
 from .state import BattleState
+from .story_party import remember_party
 from .story_run import StoryRun
 from .vision import Frame, dialog_kind, locations_for, party_dot, screen_name
 
@@ -701,6 +702,8 @@ class FGOToolbox:
             return {"dry_run": True, "party_index": party_index, "members": members}
         done = PartyWalk(self._executor().device, sleep=self._wait).set_party(
             wanted, party_index, overwrite=overwrite or party_index == usual)
+        if party_index == usual:  # otherwise the story mode would put the one from before in again
+            remember_party(self.roster_path, wanted)
         return {"dry_run": False, "party_index": party_index, "support_slot": done["support_slot"], "cost": done["cost"],
                 "max_cost": done["limit"], "slots": dict(zip(map(str, done["slots"]), members))}
 

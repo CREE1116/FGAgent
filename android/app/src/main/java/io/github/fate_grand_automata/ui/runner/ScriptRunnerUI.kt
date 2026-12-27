@@ -5,48 +5,56 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
-import io.github.fate_grand_automata.scripts.fgagent.RunButton
-import io.github.fate_grand_automata.scripts.fgagent.account.ScanReport
-import io.github.fate_grand_automata.ui.FGATheme
+import io.github.fate_grand_automata.ui.PreventRtl
+import io.github.fate_grand_automata.ui.laplace.LaplaceIcons
+import io.github.fate_grand_automata.ui.laplace.LaplaceLook
+import io.github.fate_grand_automata.ui.laplace.WithMotion
+import io.github.fate_grand_automata.ui.laplace.gem
 import io.github.fate_grand_automata.ui.prefs.remember
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
-import kotlin.time.Duration.Companion.milliseconds
 
+/**
+ * What lies over the game: a button that can be moved, or the [line] during a run of the model.
+ *
+ * @param unit see [RunLineView]
+ */
 @Composable
 fun ScriptRunnerUI(
     state: ScriptRunnerUIState,
@@ -56,189 +64,169 @@ fun ScriptRunnerUI(
     onDrag: (Float, Float) -> Unit,
     enabled: Boolean,
     isRecording: Boolean,
-    scan: ScanReport? = null,
-    isLongScreen: Boolean = false,
-    pixel: Float = 1f,
+    line: RunLineState? = null,
+    unit: Float = 1f,
 ) {
     val hidePlayButton by prefsCore.hidePlayButton.remember()
     val script by prefsCore.scriptMode.remember()
-
     val completedRunsCount by completedRuns.collectAsState()
 
-    FGATheme(
-        darkTheme = true,
-        background = Color.Transparent,
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(5.dp),
-        ) {
-            val dragModifier = Modifier
-                .pointerInput(Unit) {
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        onDrag(dragAmount.x, dragAmount.y)
-                    }
-                }
-
-            Surface(
-                color = when (state) {
-                    ScriptRunnerUIState.Running ->
-                        MaterialTheme.colorScheme.surface.copy(
-                            alpha = if (hidePlayButton && script == ScriptModeEnum.Battle) 0f else 0.5f,
-                        )
-
-                    else -> MaterialTheme.colorScheme.surface
+    PreventRtl {
+        if (line != null) {
+            WithMotion(prefsCore) { RunLineView(line, unit, enabled, isRecording, updateState) }
+        } else {
+            RunnerButtons(
+                state = state,
+                runs = completedRunsCount.takeIf {
+                    script == ScriptModeEnum.Battle &&
+                        state == ScriptRunnerUIState.Running
                 },
-                contentColor = when (state) {
-                    ScriptRunnerUIState.Running -> {
-                        val color = if (isRecording) MaterialTheme.colorScheme.error else Color.White
-                        color.copy(
-                            alpha = if (hidePlayButton && script == ScriptModeEnum.Battle) 0f else 0.5f,
-                        )
-                    }
-
-                    else -> Color.White
-                },
-                tonalElevation = 5.dp,
-                shape = CircleShape,
-                onClick = {
-                    val action = when (state) {
-                        ScriptRunnerUIState.Idle -> ScriptRunnerUIAction.Start
-                        is ScriptRunnerUIState.Paused -> ScriptRunnerUIAction.Resume
-                        ScriptRunnerUIState.Running -> ScriptRunnerUIAction.Pause
-                    }
-
-                    updateState(action)
-                },
+                updateState = updateState,
+                onDrag = onDrag,
                 enabled = enabled,
-                modifier = dragModifier,
-            ) {
-                BadgedBox(
-                    badge = {
-                        if (script == ScriptModeEnum.Battle && state == ScriptRunnerUIState.Running) {
-                            Badge(
-                                containerColor = Color.Transparent,
-                                contentColor = Color(0xFFA6EEFF),
-                                modifier = Modifier.offset(x = 8.dp),
-                            ) {
-                                Text(
-                                    text = "$completedRunsCount",
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    },
-                    modifier = Modifier.padding(18.dp, 10.dp),
-                ) {
-                    Icon(
-                        painter = when (state) {
-                            ScriptRunnerUIState.Idle, is ScriptRunnerUIState.Paused -> painterResource(
-                                R.drawable.ic_play,
-                            )
-
-                            ScriptRunnerUIState.Running -> painterResource(R.drawable.ic_pause)
-                        },
-                        contentDescription = when (state) {
-                            ScriptRunnerUIState.Idle -> "start"
-                            is ScriptRunnerUIState.Paused -> "resume"
-                            ScriptRunnerUIState.Running -> "pause"
-                        },
-                    )
-                }
-            }
-
-            AnimatedVisibility(
-                state is ScriptRunnerUIState.Paused,
-                enter = fadeIn() + slideInHorizontally(),
-                exit = fadeOut() + slideOutHorizontally(),
-                modifier = Modifier
-                    .offset(x = (-18).dp)
-                    .zIndex(-1f),
-            ) {
-                Row {
-                    val shape = RoundedCornerShape(0, 50, 50, 0)
-
-                    Surface(
-                        color = Color(0xFFCF6679),
-                        contentColor = Color.White,
-                        shape = shape,
-                        onClick = { updateState(ScriptRunnerUIAction.Stop) },
-                        modifier = dragModifier,
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_stop),
-                            contentDescription = "stop",
-                            modifier = Modifier
-                                .padding(18.dp, 10.dp)
-                                .padding(start = 8.dp),
-                        )
-                    }
-
-                    state.let {
-                        if (it is ScriptRunnerUIState.Paused && it.pausedStatus != null) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.secondary,
-                                contentColor = MaterialTheme.colorScheme.onSecondary,
-                                tonalElevation = 5.dp,
-                                shape = shape,
-                                onClick = { updateState(ScriptRunnerUIAction.Status(it.pausedStatus)) },
-                                modifier = dragModifier
-                                    .offset(x = (-18).dp)
-                                    .zIndex(-2f),
-                            ) {
-                                Icon(
-                                    painterResource(R.drawable.ic_info),
-                                    contentDescription = "status",
-                                    modifier = Modifier
-                                        .padding(18.dp, 10.dp)
-                                        .padding(start = 8.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            scan?.let { ScanLabel(it, isLongScreen, pixel) }
+                isRecording = isRecording,
+                isHidden = hidePlayButton && script == ScriptModeEnum.Battle && state == ScriptRunnerUIState.Running,
+            )
         }
     }
 }
 
 /**
- * How far the reading of the account is. It is one line at the upper edge of the screen, because the titles of the menus and
- * the lists below it are read from the same screen.
- *
- * @param pixel how large a pixel of a screen with a height of 1080 is here
+ * @param runs how many were completed, or `null` if there is nothing to say about them
+ * @param isHidden it can still be touched
  */
 @Composable
-private fun ScanLabel(scan: ScanReport, isLongScreen: Boolean, pixel: Float) {
-    // The clock goes on while nothing else changes, so that everybody sees that the app is alive
-    val text by produceState(scan.text(!isLongScreen), scan, isLongScreen) {
-        while (true) {
-            value = scan.text(!isLongScreen)
-            delay(500.milliseconds)
+fun RunnerButtons(
+    state: ScriptRunnerUIState,
+    runs: Int?,
+    updateState: (ScriptRunnerUIAction) -> Unit,
+    onDrag: (Float, Float) -> Unit,
+    enabled: Boolean = true,
+    isRecording: Boolean = false,
+    isHidden: Boolean = false,
+) = Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
+    val dragModifier = Modifier.pointerInput(Unit) {
+        detectDragGestures { change, dragAmount ->
+            change.consume()
+            onDrag(dragAmount.x, dragAmount.y)
         }
     }
-    val share = remember(text) { scan.share ?: 0.0 }
+    val isRunning = state == ScriptRunnerUIState.Running
 
-    with(LocalDensity.current) {
+    GemButton(
+        icon = if (isRunning) LaplaceIcons.pause else LaplaceIcons.play,
+        description = when (state) {
+            ScriptRunnerUIState.Idle -> "start"
+            is ScriptRunnerUIState.Paused -> "resume"
+            ScriptRunnerUIState.Running -> "pause"
+        },
+        onClick = {
+            updateState(
+                when (state) {
+                    ScriptRunnerUIState.Idle -> ScriptRunnerUIAction.Start
+                    is ScriptRunnerUIState.Paused -> ScriptRunnerUIAction.Resume
+                    ScriptRunnerUIState.Running -> ScriptRunnerUIAction.Pause
+                },
+            )
+        },
+        enabled = enabled,
+        tint = if (isRunning && isRecording) RECORDING else Color.White,
+        // The game can be seen through it
+        alpha = if (isHidden) {
+            0f
+        } else if (isRunning) {
+            .55f
+        } else {
+            1f
+        },
+        modifier = dragModifier.zIndex(1f).size(56.dp),
+    ) {
+        gem(LaplaceLook.gold, LaplaceLook.navy, LaplaceLook.lit)
+        globe()
+    }
+
+    if (runs != null && !isHidden) {
         Text(
-            text = text,
+            "$runs",
             color = Color.White,
-            fontSize = (RunButton.LINE_TEXT * pixel).toSp(),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .offset(y = (-5).dp)
-                .padding(start = 4.dp)
-                .widthIn(max = (RunButton.lineWidth(isLongScreen) * pixel).toDp())
-                .height((RunButton.LINE_HEIGHT * pixel).toDp())
-                .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
-                .background(Color(0xE6101828))
-                .drawBehind { drawRect(Color(0xFF2F6FB0), size = size.copy(width = size.width * share.toFloat())) }
-                .padding(horizontal = (16 * pixel).toDp())
-                .wrapContentHeight(),
+            fontFamily = LaplaceLook.serif(),
+            fontSize = 14.sp,
+            style = TextStyle(shadow = Shadow(LaplaceLook.night, Offset(0f, 1f), blurRadius = 6f)),
+            modifier = Modifier.align(Alignment.Top).offset(x = (-14).dp),
         )
     }
+
+    AnimatedVisibility(
+        state is ScriptRunnerUIState.Paused,
+        enter = fadeIn() + slideInHorizontally(),
+        exit = fadeOut() + slideOutHorizontally(),
+    ) {
+        Row(Modifier.offset(x = (-6).dp)) {
+            GemButton(
+                LaplaceIcons.stop,
+                "stop",
+                onClick = { updateState(ScriptRunnerUIAction.Stop) },
+                modifier = dragModifier.size(48.dp),
+            ) { gem(LaplaceLook.silver, STOP, Color(0xFFF0C4CC)) }
+
+            (state as? ScriptRunnerUIState.Paused)?.pausedStatus?.let {
+                GemButton(
+                    LaplaceIcons.log,
+                    "status",
+                    onClick = { updateState(ScriptRunnerUIAction.Status(it)) },
+                    modifier = dragModifier.offset(x = (-4).dp).size(48.dp),
+                ) { gem(LaplaceLook.silver, LaplaceLook.navy) }
+            }
+        }
+    }
 }
+
+@Composable
+private fun GemButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tint: Color = Color.White,
+    alpha: Float = 1f,
+    ground: DrawScope.() -> Unit,
+) {
+    val touches = remember { MutableInteractionSource() }
+    val isPressed by touches.collectIsPressedAsState()
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .graphicsLayer {
+                this.alpha = alpha
+                scaleX = if (isPressed) .95f else 1f
+                scaleY = scaleX
+            }
+            .clickable(touches, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
+    ) {
+        Canvas(Modifier.fillMaxSize()) { ground() }
+        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** A small one with its ring, behind the symbol */
+private fun DrawScope.globe() {
+    val radius = size.minDimension * .2f
+    val sphere = Brush.radialGradient(
+        listOf(Color(0xFF3C86CE), Color(0xFF0F3F7C), Color(0xFF071A36)),
+        center - Offset(radius * .3f, radius * .45f),
+        radius * 1.7f,
+    )
+    val ring = Size(radius * 3.1f, radius * 1.1f)
+    val at = center - Offset(ring.width / 2, ring.height / 2)
+    val line = Stroke(1.dp.toPx())
+
+    rotate(-24f) { drawArc(LaplaceLook.lit, 180f, 180f, false, at, ring, alpha = .45f, style = line) }
+    drawCircle(sphere, radius)
+    drawCircle(LaplaceLook.lit, radius, alpha = .8f, style = Stroke(.8.dp.toPx()))
+    rotate(-24f) { drawArc(LaplaceLook.onNightMuted, 0f, 180f, false, at, ring, style = line) }
+}
+
+private val RECORDING = Color(0xFFFFB4AB)
+private val STOP = Brush.verticalGradient(listOf(Color(0xFFB8485C), Color(0xFF7E2437)))

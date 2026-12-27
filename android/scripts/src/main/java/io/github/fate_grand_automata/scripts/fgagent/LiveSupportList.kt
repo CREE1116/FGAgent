@@ -21,6 +21,7 @@ class LiveSupportList @Inject constructor(
     private val hud: BattleHudReader,
     private val screen: SupportScreen,
     private val connectionRetry: ConnectionRetry,
+    private val windows: WindowCloser,
 ) : IFgoAutomataApi by api,
     SupportList {
     private val layout by lazy {
@@ -44,11 +45,20 @@ class LiveSupportList @Inject constructor(
 
     private var loadedAt = TimeSource.Monotonic.markNow()
 
+    /** How many windows were closed that covered the list */
+    private var closed = 0
+
     override fun open(tab: SupportClass): Boolean {
         waitUntilLoaded()
-        layout.tab(tab, reader.hasStoryTabs(hud.screenshot(), layout)).click()
-        TAP_WAIT.wait()
-        if (!waitUntilLoaded()) return false
+        var isSomebodyThere: Boolean
+        do {
+            val before = closed
+            layout.tab(tab, reader.hasStoryTabs(hud.screenshot(), layout)).click()
+            TAP_WAIT.wait()
+            isSomebodyThere = waitUntilLoaded()
+            // A window that came up only now took the tap
+        } while (closed != before)
+        if (!isSomebodyThere) return false
 
         // It may have been left scrolled down
         screen.scrollToTop()
@@ -74,11 +84,17 @@ class LiveSupportList @Inject constructor(
     /** @return `false` if nobody is in the list */
     private fun waitUntilLoaded(): Boolean {
         val start = TimeSource.Monotonic.markNow()
+        var looked = start
         while (start.elapsedNow() < LOADING_TIMEOUT) {
             if (connectionRetry.needsToRetry()) {
                 connectionRetry.retry()
-            } else if (reader.areTabsVisible(hud.screenshot(), layout)) {
-                // Otherwise a dialog covers the list
+            } else if (!reader.areTabsVisible(hud.screenshot(), layout)) {
+                // The first time that somebody is recommended for a quest, the game explains that over the list
+                if (looked.elapsedNow() >= COVERED_FOR) {
+                    if (windows.close()) closed++
+                    looked = TimeSource.Monotonic.markNow()
+                }
+            } else {
                 val isSomebodyThere = useSameSnapIn {
                     if (screen.someSupportsPresent()) {
                         true
@@ -102,6 +118,9 @@ class LiveSupportList @Inject constructor(
     private companion object {
         val TAP_WAIT = 500.milliseconds
         val LOADING_TIMEOUT = 60.seconds
+
+        /** After so long without the tabs, it is no fading any more */
+        val COVERED_FOR = 1.5.seconds
         val REFRESH_COOLDOWN = 10.seconds
     }
 }

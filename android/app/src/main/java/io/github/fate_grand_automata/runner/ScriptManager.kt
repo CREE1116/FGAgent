@@ -11,13 +11,14 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.scopes.ServiceScoped
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.accessibility.TapperService
+import io.github.fate_grand_automata.data.GameDataUpdates
 import io.github.fate_grand_automata.di.script.ScriptComponent
 import io.github.fate_grand_automata.di.script.ScriptComponentBuilder
 import io.github.fate_grand_automata.di.script.ScriptEntryPoint
 import io.github.fate_grand_automata.di.service.ServiceCoroutineScope
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
-import io.github.fate_grand_automata.scripts.entrypoints.AutoCEBomb
+import io.github.fate_grand_automata.scripts.entrypoints.AutoCraftEssence
 import io.github.fate_grand_automata.scripts.entrypoints.AutoFriendGacha
 import io.github.fate_grand_automata.scripts.entrypoints.AutoGiftBox
 import io.github.fate_grand_automata.scripts.entrypoints.AutoLottery
@@ -29,19 +30,23 @@ import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
 import io.github.fate_grand_automata.scripts.fgagent.AiScript
+import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
 import io.github.fate_grand_automata.scripts.fgagent.account.AiAccount
+import io.github.fate_grand_automata.scripts.fgagent.account.EssenceWalk
+import io.github.fate_grand_automata.scripts.fgagent.account.MissionGoal
+import io.github.fate_grand_automata.scripts.fgagent.account.WeeklyMission
 import io.github.fate_grand_automata.scripts.fgagent.party.AiParty
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyProblem
 import io.github.fate_grand_automata.scripts.models.SkillUpgradeState
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
-import io.github.fate_grand_automata.scripts.safety.SafetyRules
 import io.github.fate_grand_automata.shizuku.ShizukuConnection
 import io.github.fate_grand_automata.ui.exit.BattleExit
-import io.github.fate_grand_automata.ui.exit.SkillExit
 import io.github.fate_grand_automata.ui.laplace.MockBattle
-import io.github.fate_grand_automata.ui.launcher.ScriptLauncher
+import io.github.fate_grand_automata.ui.laplace.WithMotion
+import io.github.fate_grand_automata.ui.launcher.LaplaceLauncher
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncherResponse
+import io.github.fate_grand_automata.ui.launcher.title
 import io.github.fate_grand_automata.ui.runner.ScriptRunnerUIState
 import io.github.fate_grand_automata.ui.runner.ScriptRunnerUIStateHolder
 import io.github.fate_grand_automata.ui.support_img_namer.showSupportImageNamer
@@ -57,6 +62,7 @@ import io.github.fate_grand_automata.util.displayMessage
 import io.github.fate_grand_automata.util.messageAndStackTrace
 import io.github.fate_grand_automata.util.set
 import io.github.fate_grand_automata.util.showOverlayDialog
+import io.github.fate_grand_automata.util.showOverlaySheet
 import io.github.lib_automata.EntryPoint
 import io.github.lib_automata.ScreenshotService
 import io.github.lib_automata.ScriptAbortException
@@ -90,6 +96,7 @@ class ScriptManager @Inject constructor(
     private val aiFiles: AiFiles,
     private val accountFiles: AndroidAccountFiles,
     private val mock: MockBattle,
+    private val updates: GameDataUpdates,
 ) {
     var scriptState: ScriptState = ScriptState.Stopped
         private set
@@ -139,15 +146,6 @@ class ScriptManager @Inject constructor(
                 onCopy = {
                     clipboardManager.set(context, exception)
                 },
-            )
-        }
-
-    private suspend fun showSkillExit(context: Context, exception: AutoSkillUpgrade.ExitException) =
-        showExitDialog(context) { onClose ->
-            SkillExit(
-                exception = exception,
-                onClose = onClose,
-                onCopy = { clipboardManager.set(context, exception) },
             )
         }
 
@@ -330,32 +328,47 @@ class ScriptManager @Inject constructor(
                         context.getString(R.string.servant_enhancement_redirect_grail_success)
 
                     AutoServantLevel.ExitReason.UnableToPerformAscension ->
-                        context.getString(R.string.servant_enhancement_perform_ascension_failed)
+                        context.getString(R.string.levels_ascension_failed)
                 }
-                messageBox.show(scriptExitedString, msg)
+                if (e.reason !is AutoServantLevel.ExitReason.Abort) {
+                    messages.notify(msg)
+                    val isRaised = e.reason !is AutoServantLevel.ExitReason.NoServantSelected &&
+                        e.reason !is AutoServantLevel.ExitReason.Unexpected
+                    messageBox.show(context.getString(R.string.laplace_levels), msg + readAgain(isRaised))
+                }
             }
 
-            is AutoSkillUpgrade.ExitException -> {
-                if (e.reason !is AutoSkillUpgrade.ExitReason.Abort) {
-                    messages.notify(scriptExitedString)
-                }
-
-                showSkillExit(service, e)
+            is AutoSkillUpgrade.ExitException -> if (e.reason !is AutoSkillUpgrade.ExitReason.Abort) {
+                val msg = skillMessage(e)
+                messages.notify(msg)
+                val isRaised = e.summaries.any { (it.endLevel ?: 0) > (it.startLevel ?: 0) }
+                messageBox.show(context.getString(R.string.laplace_skills), msg + readAgain(isRaised), e.reason.cause)
             }
 
             is ScriptAbortException -> {
                 // user aborted. do nothing
             }
 
-            is AutoCEBomb.ExitException -> {
-                val msg = when (e.reason) {
-                    AutoCEBomb.ExitReason.NoSuitableTargetCEFound -> context.getString(
-                        R.string.error_no_suitable_target_ce_found,
-                    )
-                }
-
+            is AutoCraftEssence.ExitException -> {
+                val msg = listOfNotNull(
+                    context.getString(
+                        when (e.end) {
+                            EssenceWalk.End.NothingChosen -> R.string.essences_nothing_chosen
+                            EssenceWalk.End.HighestLevel -> R.string.essences_highest
+                            EssenceWalk.End.NothingLeft -> R.string.essences_nothing_left
+                            EssenceWalk.End.TooRare -> R.string.essences_too_rare
+                        },
+                    ),
+                    e.times.takeIf { it > 0 }?.let { context.getString(R.string.essences_times, it) },
+                ).joinToString("\n")
                 messages.notify(msg)
-                messageBox.show(scriptExitedString, msg)
+                messageBox.show(context.getString(R.string.laplace_essences), msg + readAgain(e.times > 0))
+            }
+
+            is ScreenLostException -> {
+                val msg = context.getString(R.string.ai_battle_screen_lost, e.message)
+                messages.notify(msg)
+                messageBox.show(scriptExitedString, msg, e)
             }
 
             is KnownException -> {
@@ -379,6 +392,53 @@ class ScriptManager @Inject constructor(
         uiStateHolder.isPlayButtonEnabled = true
     }
 
+    /** The story chooses its party from what was read of the account, which is older than this. */
+    private fun readAgain(isRaised: Boolean) =
+        if (isRaised) "\n\n${context.getString(R.string.raised_read_again)}" else ""
+
+    /** Why it ended, and what became of each skill */
+    private fun skillMessage(e: AutoSkillUpgrade.ExitException): String {
+        val reason = when (val reason = e.reason) {
+            AutoSkillUpgrade.ExitReason.Done -> context.getString(
+                if (e.summaries.any { it.result == AutoSkillUpgrade.SkillResult.OutOfMaterials }) {
+                    R.string.skills_out_of_materials
+                } else {
+                    R.string.skill_upgrade_done
+                },
+            )
+
+            AutoSkillUpgrade.ExitReason.RanOutOfQP -> context.getString(R.string.skill_upgrade_ran_out_of_qp)
+
+            AutoSkillUpgrade.ExitReason.NoServantSelected -> context.getString(R.string.laplace_skills_nobody)
+
+            AutoSkillUpgrade.ExitReason.ServantDeselected ->
+                context.getString(R.string.skill_upgrade_servant_deselected)
+
+            AutoSkillUpgrade.ExitReason.NoProgress -> context.getString(R.string.skill_upgrade_no_progress)
+
+            AutoSkillUpgrade.ExitReason.Abort -> context.getString(R.string.stopped_by_user)
+
+            is AutoSkillUpgrade.ExitReason.Unexpected -> reason.cause.displayMessage(context)
+        }
+        val skills = e.summaries.mapIndexedNotNull { i, skill ->
+            val levels = skill.startLevel?.let { from ->
+                skill.endLevel?.takeIf { it > from }?.let {
+                    context.getString(R.string.skill_upgrade_level_change, from, it)
+                }
+            }
+            val missing = when (skill.result) {
+                AutoSkillUpgrade.SkillResult.OutOfMaterials -> R.string.skill_upgrade_out_of_materials
+                AutoSkillUpgrade.SkillResult.OutOfQP -> R.string.skill_upgrade_out_of_qp
+                else -> null
+            }?.let { context.getString(it) }
+
+            listOfNotNull(levels, missing).joinToString(", ").ifEmpty { null }
+                ?.let { "${context.getString(R.string.skill_upgrade_skill_number, i + 1)}: $it" }
+        }
+
+        return (listOf(reason) + skills).joinToString("\n")
+    }
+
     private fun aiMessage(e: AiScript.ExitException): String {
         val result = when (val reason = e.reason) {
             AiScript.ExitReason.Won -> context.getString(R.string.ai_battle_won, e.turns)
@@ -391,7 +451,9 @@ class ScriptManager @Inject constructor(
 
             AiScript.ExitReason.NoSupport -> context.getString(R.string.ai_battle_no_support)
 
-            AiScript.ExitReason.OutOfAp -> context.getString(R.string.ai_story_out_of_ap)
+            AiScript.ExitReason.OutOfAp -> context.getString(
+                if (e.apples > 0) R.string.free_quests_out_of_apples else R.string.ai_story_out_of_ap,
+            )
 
             AiScript.ExitReason.InventoryFull -> context.getString(R.string.ai_story_inventory_full)
 
@@ -405,6 +467,18 @@ class ScriptManager @Inject constructor(
 
             AiScript.ExitReason.NoDailyQuest -> context.getString(R.string.ai_story_no_daily_quest)
 
+            AiScript.ExitReason.NoFreeQuest -> context.getString(R.string.free_quests_none)
+
+            is AiScript.ExitReason.NoInterlude -> if (reason.leftOut == 0) {
+                context.getString(R.string.interludes_none)
+            } else {
+                context.getString(R.string.interludes_left_out, reason.leftOut)
+            }
+
+            AiScript.ExitReason.TooManyDefeats -> context.getString(R.string.free_quests_too_many_defeats)
+
+            is AiScript.ExitReason.DailyDone -> dailyMessage(reason)
+
             is AiScript.ExitReason.NotReady -> context.getString(R.string.ai_battle_not_ready, reason.cause?.message)
 
             is AiScript.ExitReason.ScreenLost ->
@@ -417,6 +491,14 @@ class ScriptManager @Inject constructor(
         // Only the message for one battle has its turns in it already
         val total = context.getString(R.string.ai_battle_total, e.wins, e.turns)
             .takeIf { e.turns > 0 && e.reason != AiScript.ExitReason.Won }
+        val apples = e.apples.takeIf { it > 0 }?.let { context.getString(R.string.free_quests_apples, it) }
+        val rewards = e.rewards?.let {
+            when {
+                it.times == 0 -> context.getString(R.string.rewards_none)
+                it.quartz + it.fragments > 0 -> context.getString(R.string.rewards_quartz, it.quartz, it.fragments)
+                else -> context.getString(R.string.rewards_other)
+            }
+        }
         val fallback = e.fallbackTurns.takeIf { it > 0 }?.let { context.getString(R.string.ai_battle_fallback, it) }
         val story = e.storyBattle?.let { context.getString(R.string.ai_battle_story, it.name) }
 
@@ -428,7 +510,38 @@ class ScriptManager @Inject constructor(
             ).joinToString("\n").ifEmpty { null }
         }
 
-        return listOfNotNull(story, result, total, comebacks, fallback).joinToString("\n")
+        return listOfNotNull(story, result, total, apples, comebacks, rewards, fallback).joinToString("\n")
+    }
+
+    private fun dailyMessage(reason: AiScript.ExitReason.DailyDone): String {
+        val daily = reason.givenUp?.let { givenUp ->
+            if (givenUp.isEmpty()) {
+                context.getString(R.string.daily_done)
+            } else {
+                context.getString(R.string.daily_given_up, givenUp.joinToString(", ") { context.getString(it.title) })
+            }
+        }
+        val weekly = reason.weekly?.let { left ->
+            if (left.isEmpty()) {
+                context.getString(R.string.weekly_done)
+            } else {
+                context.getString(R.string.weekly_left, left.joinToString(", ", transform = ::missionText))
+            }
+        }
+
+        return listOfNotNull(daily, weekly).joinToString("\n")
+    }
+
+    private fun missionText(mission: WeeklyMission): String {
+        val what = when (val goal = mission.goal) {
+            is MissionGoal.EnemyTrait -> context.getString(R.string.weekly_enemies, goal.word)
+            is MissionGoal.EnemyClass -> context.getString(R.string.weekly_enemies, goal.word)
+            is MissionGoal.Servant -> context.getString(R.string.weekly_servant, goal.word)
+            MissionGoal.Drops -> context.getString(R.string.weekly_drops)
+            MissionGoal.All, null -> return context.getString(R.string.weekly_unknown)
+        }
+
+        return "$what ${mission.done}/${mission.wanted}"
     }
 
     private fun accountMessage(e: AiAccount.ExitException): String {
@@ -499,25 +612,20 @@ class ScriptManager @Inject constructor(
 
     private fun getEntryPoint(entryPoint: ScriptEntryPoint): EntryPoint = when (preferences.scriptMode) {
         ScriptModeEnum.Battle -> entryPoint.battle()
-
         ScriptModeEnum.AiBattle -> entryPoint.aiBattle()
-
         ScriptModeEnum.AiStory -> entryPoint.aiStory()
-
+        ScriptModeEnum.AiFreeQuests -> entryPoint.aiFreeQuests()
+        ScriptModeEnum.AiInterludes -> entryPoint.aiInterludes()
+        ScriptModeEnum.AiDaily -> entryPoint.aiDaily()
         ScriptModeEnum.AiAccount -> entryPoint.aiAccount()
-
         ScriptModeEnum.AiParty -> entryPoint.aiParty()
-
         ScriptModeEnum.FP -> entryPoint.fp()
-
         ScriptModeEnum.Lottery -> entryPoint.lottery()
-
         ScriptModeEnum.PresentBox -> entryPoint.giftBox()
-
         ScriptModeEnum.SupportImageMaker -> entryPoint.supportImageMaker()
-
-        ScriptModeEnum.CEBomb, ScriptModeEnum.ServantLevel, ScriptModeEnum.Skill ->
-            SafetyRules.forbidden("enhancing with ${preferences.scriptMode}")
+        ScriptModeEnum.ServantLevel -> entryPoint.servantLevel()
+        ScriptModeEnum.Skill -> entryPoint.skill()
+        ScriptModeEnum.CraftEssence -> entryPoint.craftEssence()
     }
 
     enum class PauseAction {
@@ -690,15 +798,6 @@ class ScriptManager @Inject constructor(
             return StartFailure(context.getString(R.string.unexpected_error), msg)
         }
 
-        if (detectedMode in SafetyRules.blockedModes) {
-            uiStateHolder.isPlayButtonEnabled = true
-
-            return StartFailure(
-                context.getString(R.string.safety_title),
-                context.getString(R.string.safety_enhancement),
-            )
-        }
-
         val skillUpgradeState = hiltEntryPoint.skillUpgradeState()
         val resp = scriptPicker(context, detectedMode, skillUpgradeState)
 
@@ -773,35 +872,31 @@ class ScriptManager @Inject constructor(
         entryPoint.run()
     }
 
-    private suspend fun scriptPicker(
-        context: Context,
-        detectedMode: ScriptModeEnum,
-        skillUpgradeState: SkillUpgradeState,
-    ) = withContext(Dispatchers.Main) {
-        suspendCancellableCoroutine { continuation ->
+    private suspend fun scriptPicker(context: Context, detectedMode: ScriptModeEnum, skills: SkillUpgradeState) =
+        withContext(Dispatchers.Main) {
+            suspendCancellableCoroutine { continuation ->
 
-            var dialog: DialogInterface? = null
+                var dialog: DialogInterface? = null
 
-            val composeView = FakedComposeView(context) {
-                ScriptLauncher(
-                    scriptMode = detectedMode,
-                    onResponse = {
-                        continuation.resume(it)
-                        dialog?.dismiss()
-                    },
-                    prefs = preferences,
-                    prefsCore = prefsCore,
-                    skillUpgradeState = skillUpgradeState,
-                    aiFiles = aiFiles,
-                    accountFiles = accountFiles,
-                    mock = mock,
-                )
-            }
+                val composeView = FakedComposeView(context) {
+                    WithMotion(prefsCore) {
+                        LaplaceLauncher(
+                            scriptMode = detectedMode,
+                            onResponse = {
+                                continuation.resume(it)
+                                dialog?.dismiss()
+                            },
+                            prefs = preferences,
+                            aiFiles = aiFiles,
+                            accountFiles = accountFiles,
+                            mock = mock,
+                            skills = skills,
+                            updates = updates,
+                        )
+                    }
+                }
 
-            dialog = showOverlayDialog(context) {
-                setView(composeView.view)
-
-                setOnDismissListener {
+                dialog = showOverlaySheet(context, composeView.view) {
                     uiStateHolder.isPlayButtonEnabled = true
                     composeView.close()
                     try {
@@ -812,7 +907,6 @@ class ScriptManager @Inject constructor(
                 }
             }
         }
-    }
 
     fun showStatus(status: Exception) {
         if (status is AutoBattle.ExitException) {

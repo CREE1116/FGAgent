@@ -32,6 +32,7 @@ from .roster_scanner import (
     bootstrap_from_config, format_roster, load_roster, parse_servant_spec, remember_party_limit, save_roster, upsert_servant,
 )
 from .state import BattleState, skill_cooldowns
+from .story_party import remember_party
 from .story_run import StoryRun
 from .vision import (
     Box, DigitReader, Frame, draw_boxes, locations_for, party_dot, read_enemy_gauge, screen_name,
@@ -322,6 +323,8 @@ def _place_party(cfg: Config, args, walk: PartyWalk | None, members: list[Member
     finally:
         if walk.seen_limit:  # the next recommendation keeps to it
             remember_party_limit(_party_roster(cfg, args), walk.seen_limit)
+    if party == usual:  # otherwise the story mode would put the one from before in again
+        remember_party(_party_roster(cfg, args), members)
     print(f"[저장] 파티 {party + 1}, 코스트 {done['cost']}/{done['limit']}")
     return 0
 

@@ -48,7 +48,7 @@ def _areas(loc: Locations) -> list[Region]:
         areas += [loc.ally_hp(slot), loc.ally_np(slot), loc.enemy_hp(slot), gauges]
         areas += [loc.skill_frame(slot, skill) for skill in range(3)]
     # The small cards and the Attack button in the middle of them
-    attack = loc.attack
+    attack = loc.attack_button
     return [*areas, Region(attack.x - 460, attack.y - 440, 760, 500)]
 
 

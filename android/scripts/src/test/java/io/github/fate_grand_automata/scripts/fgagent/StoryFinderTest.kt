@@ -120,6 +120,55 @@ class StoryFinderTest {
         assertEquals(listOf(other), finder.look(2, 2, other.waves[1].onScreen())?.battles)
     }
 
+    @Test
+    fun battlesKnowHowMuchOfTheirChapterIsOver() {
+        val places = bundled.associate { it.key to it.place!! }
+
+        assertEquals(StoryBattle.Place("오를레앙", 0.0), places["1000101/1"])
+        // 11 of the 50 battles of this chapter are in the quests before this one
+        assertEquals(StoryBattle.Place("오를레앙", 15 / 50.0), places["1000106/5"])
+        assertEquals(StoryBattle.Place("오를레앙", 49 / 50.0), places["1000115/3"])
+        for (chapter in bundled.groupBy { it.place!!.chapter }.values) {
+            val shares = chapter.sortedWith(compareBy({ it.key.substringBefore('/').toInt() }, { it.phase }))
+                .map { it.place!!.share }
+            assertTrue(shares.zipWithNext().all { (before, after) -> before < after })
+            assertTrue(shares.all { it >= 0 && it < 1 })
+        }
+        assertEquals(23, places.values.distinctBy { it.chapter }.size)
+    }
+
+    @Test
+    fun theStoryGoesOnAfterABattleThatWasWon() {
+        val progress = StoryProgress(bundled.shuffled(kotlin.random.Random(1)))
+        fun place(key: String) = bundled.first { it.key == key }.place!!
+
+        assertEquals(StoryBattle.Place("오를레앙", 1 / 50.0), progress.after(place("1000101/1")))
+        // From the last battle of a quest to the first one of the next
+        assertEquals(place("1000115/1"), progress.after(place("1000114/4")))
+        assertEquals(place("1000115/1"), progress.goOn(place("1000115/1")))
+        // The last battle of a chapter: it is all over, and then the next one begins
+        val end = progress.after(place("1000115/3"))
+        assertEquals(StoryBattle.Place("오를레앙", 1.0), end)
+        assertEquals(StoryBattle.Place("세프템", 0.0), progress.goOn(end))
+        // After the first part nobody knows where the player goes on
+        val solomon = bundled.last { it.place?.chapter == "솔로몬" }.place!!.copy(share = 1.0)
+        assertEquals(solomon, progress.goOn(solomon))
+        assertEquals("트라움", progress.goOn(StoryBattle.Place("아발론・르・페이", 1.0)).chapter)
+        for (chapter in bundled.map { it.place!!.chapter }.distinct()) {
+            assertEquals(0.0, progress.goOn(StoryBattle.Place(chapter, 1.0)).share % 1, chapter)
+        }
+        val unknown = StoryBattle.Place("Somebody's own", .5)
+        assertEquals(1.0, progress.after(unknown).share)
+        assertEquals(unknown.copy(share = 1.0), progress.goOn(unknown.copy(share = 1.0)))
+    }
+
+    @Test
+    fun filesWithoutANameHaveNoPlace() {
+        val battle = """{"key":"1/1","name":"Somebody's own","field":[],"waves":[]}"""
+
+        assertEquals(null, StoryBattle.parse("""{"war":1,"battles":[$battle]}""").single().place)
+    }
+
     companion object {
         /** The battles that come with the app */
         val bundled by lazy {

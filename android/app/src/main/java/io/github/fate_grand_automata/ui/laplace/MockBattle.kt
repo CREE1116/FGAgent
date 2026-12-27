@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.laplace
 
+import io.github.fate_grand_automata.data.GameData
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.fgagent.account.CardInfo
 import io.github.fate_grand_automata.scripts.fgagent.decks.DECK_SIZE
@@ -47,6 +48,7 @@ class MockBattle @Inject constructor(
     private val files: AndroidAiFiles,
     private val accounts: AndroidAccountFiles,
     private val prefs: PrefsCore,
+    data: GameData,
 ) : PartyRequest {
     private class Result(val quest: String, val plan: JsonObject, val deck: Deck, val changes: Int)
 
@@ -54,7 +56,7 @@ class MockBattle @Inject constructor(
     private var last: Result? = null
         get() = field?.takeIf { it.changes == accounts.changes }
 
-    private val costs by lazy { PartyCosts(accounts.catalog) }
+    private val costs by data.made { PartyCosts(accounts.catalog) }
 
     /** The quest whose party the user wants to have in the game */
     private var asked = ""

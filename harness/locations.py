@@ -7,7 +7,7 @@ from .geometry import Geometry, Point, Region
 STORY_TABS = ("recommended", "all", "saber", "archer", "lancer", "rider", "caster", "assassin", "berserker", "extra",
               "mix")
 STORY_TAB_SCALE = 0.9  # size of their icons compared to the usual ten
-# The five cards that are fanned out over the Attack button, from the left: middle of the card relative to `attack`,
+# The five cards that are fanned out over the Attack button, from the left: middle of the card relative to `attack_button`,
 # and its angle in degrees, clockwise. Not in FGA; measured on Korean 1920x1080 screenshots.
 MINI_CARDS = ((-289, -110, -64.8), (-213, -215, -41.1), (-113, -267, -18.2), (7, -275, 7.6), (127, -241, 28.3))
 MINI_CARD_SCALE = 0.5  # compared to the card screen
@@ -55,6 +55,19 @@ class Locations:
         b = self.geo.bottom
         return self._pr(-460, b - 230) if self.wide else self._pr(-260, b - 240)
 
+    # FGA's points are there to be tapped. On wide screens they are not on the same part of a button or icon as on 16:9 ones, so
+    # what is measured from them needs these two. Measured on Korean screenshots of 2340x1080 and 1544x720.
+    @property
+    def attack_button(self) -> Point:
+        """The part of the button that `attack` taps on a 16:9 screen."""
+        p = self.attack
+        return Point(p.x + 30, p.y - 10) if self.wide else p
+
+    def skill_place(self, servant: int, skill: int) -> Point:
+        """The part of the icon that `skill` taps on a 16:9 screen."""
+        p = self.skill(servant, skill)
+        return Point(p.x - 8, p.y - 2.5) if self.wide else p
+
     @property
     def attack_back(self) -> Point:
         return self._pr(-325, 1310) if self.wide else self._pr(-160, 1370)
@@ -64,12 +77,12 @@ class Locations:
         return Point(x + (108 if self.wide else 0), 1117 if self.wide else 1158)
 
     def skill_icon(self, servant: int, skill: int) -> Region:
-        p = self.skill(servant, skill)
+        p = self.skill_place(servant, skill)
         return Region(p.x + 22, p.y + 28, 30, 30)
 
     def skill_frame(self, servant: int, skill: int) -> Region:
         """The whole icon with its frame, and a little more on each side."""
-        p = self.skill(servant, skill)
+        p = self.skill_place(servant, skill)
         return Region(p.x - 73, p.y - 72, 146, 146)
 
     def servant_present(self, slot: int) -> Region:
@@ -118,10 +131,10 @@ class Locations:
 
     # Numbers for `battle_ocr`, which expects exactly these sizes. Not in FGA; measured on Korean 1920x1080 screenshots.
     # Each is placed next to something FGA locates on wide screens too. What differs there comes from FGA's only wide
-    # Korean picture (1544x720, `docs/reference-images/Kr/battle`).
+    # Korean picture (1544x720, `docs/reference-images/Kr/battle`), and reads the same at 2340x1080.
     def _status(self, slot: int, x: float, y: float, w: float, h: float) -> Region:
-        p = self.skill(slot, 0)
-        return Region(p.x + x - (8 if self.wide else 0), p.y + y - (2.5 if self.wide else 0), w, h)
+        p = self.skill_place(slot, 0)
+        return Region(p.x + x, p.y + y, w, h)
 
     def ally_hp(self, slot: int) -> Region:
         """Six digits, right-aligned."""
@@ -217,15 +230,15 @@ class Locations:
 
     # -- cards over the Attack button ----------------------------------------------------------
     def mini_card(self, idx: int) -> tuple[Point, float]:
-        """(middle, angle in degrees). They sway by about 5 units. Not checked on a wide screen."""
+        """(middle, angle in degrees). They sway by about 5 units."""
         x, y, angle = MINI_CARDS[idx]
-        p = self.attack
+        p = self.attack_button
         return Point(p.x + x, p.y + y), angle
 
     @property
     def attack_face(self) -> Region:
         """An even part of the Attack button above its text."""
-        p = self.attack
+        p = self.attack_button
         return Region(p.x - 100, p.y - 104, 147, 67)
 
     # -- attack screen -------------------------------------------------------------------------
@@ -517,8 +530,8 @@ class Locations:
 
     @property
     def help_close(self) -> Region:
-        """The X of an explanation, which most screens show the first time they are opened."""
-        return self._rr(-400, 20, 390, 95)
+        """The X of an explanation, which most screens show the first time they are opened. Wide ones have it further inside."""
+        return self._rr(-460, 20, 450, 95)
 
     @property
     def start_question(self) -> Region:
@@ -702,8 +715,8 @@ class Locations:
 
     @property
     def summon_pickup_page(self) -> Point:
-        """Which of the servants who are picked up the account has. The wide-screen place is a guess from `back_button`."""
-        return Point(200 + self._header_x, 1391)
+        """Which of the servants who are picked up the account has. Measured at 1920x1080 and 2340x1080."""
+        return Point(200 + self._header_x, 1339 if self.wide else 1391)
 
     @property
     def summon_pickup_close(self) -> Point:

@@ -41,8 +41,9 @@ class Window:
 # On 19 cards of 12 servants the portrait was at (-17 to 11, 20 to 45) with a scale of 1.40 to 1.65. The right servant scored
 # 0.83 or more, others at most 0.78, and at least 0.10 less than the right one.
 CARD = Window((-26, 22), (12, 54), (1.35, 1.45, 1.55, 1.65), 0.80, 0.06)
-# From where the first skill is tapped. The battlefield is behind the figure, so the sides do not count. On 170 battles, a
-# wrong servant never led by more than 0.06. Some figures have another pose than all portraits, and nobody is sure then.
+# From `Locations.skill_place` of the first skill. The battlefield is behind the figure, so the sides do not count. On 170
+# battles, a wrong servant never led by more than 0.06. Some figures have another pose than all portraits, and nobody is
+# sure then.
 BATTLE = Window((0, 48), (-189, -153), (1.05, 1.15, 1.25), 0.65, 0.08, (5, 35))
 
 

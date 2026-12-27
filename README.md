@@ -1,7 +1,7 @@
 # FGAgent (Laplace)
 
 FGO(Fate/Grand Order) 전투를 시뮬레이션하고, 강화학습·지도학습 모델이 실제 게임 화면을 보며 **전투·파티 편성·프렌드 선택·서번트 육성**까지 스스로 수행하는 프로젝트입니다.  
-PC 하네스(ADB)뿐 아니라 PC·인터넷 연결 없이 스마트폰에서 단독 실행되는 **안드로이드 앱(Laplace)** 온디바이스 ONNX 추론까지 지원합니다.
+PC 하네스(ADB)뿐 아니라 PC·인터넷 연결 없이 스마트폰에서 단독 실행되는 **안드로이드 앱(Laplace)** 온디바이스 ONNX 추론까지 지원합니다. (인터넷은 새 게임 데이터를 확인하고 받을 때만 씁니다. 한국 서버 전용)
 
 **처음 왔다면**
 
@@ -18,13 +18,13 @@ PC 하네스(ADB)뿐 아니라 PC·인터넷 연결 없이 스마트폰에서 �
 | **칼데아스 (CHALDEAS)** | FGO 전투 규칙·서번트 효과·메인 스토리 1,195+ 전투를 순수 Python+NumPy로 재현하는 시뮬레이터 | `simulator/`, `data/` |
 | **라플라스 (LAPLACE)** | 매 턴 스킬·보구·커맨드 카드 선택을 결정하는 전투 모델 (및 단독 실행 안드로이드 앱 이름) | `models/fgo_sim_token_v1_best.onnx` (1,611d Attention), `laplace/token_policy.py`, `laplace/train.py`, `laplace/lookahead.py` |
 | **시바 (SHEBA)** | 보유 계정으로 전투별 최적 파티와 프렌드 서포트를 평가·추천하는 편성/모의전 모델 | `models/deck_net.onnx` (`sheba_mlp_v2`, 445d MLP), `sheba/deck_net.py`, `sheba/deck_builder.py`, `sheba/sheba_token.py` |
-| **트리스메기스투스 (TRISMEGISTUS)** | 현재 계정과 목표 전투를 보고 출전(`FIGHT`)·레벨업·스킬업·파밍을 결정하는 육성 모델 | `models/trismegistus_mlp_v1.onnx` (212d → 28a), `trismegistus/trismegistus.py`, `trismegistus/orchestrator.py` |
+| **트리스메기스투스 (TRISMEGISTUS)** | 현재 계정과 목표 전투를 보고 출전(`FIGHT`)·레벨업·스킬업·파밍을 결정하는 육성 모델 | `models/trismegistus_mlp_v2.onnx` (242d → 42a), `trismegistus/trismegistus_v2.py`, `trismegistus/orchestrator.py` |
 | **하네스 / 앱** | 화면 인식·조작, 계정 스캔, 스토리 자동 진행 및 파티 자동 편성 | `harness/` (PC ADB), `android/` (Laplace 앱, 휴대폰 단독 실행) |
 
 ```text
 [PC 하네스 모드]
 게임 화면 ⇄ harness/ ── HTTP(JSON) ──> server/bridge_server.py ──> 라플라스 ONNX (+ Lookahead) ──> 칼데아스(simulator/)
-                     └── 시바(deck_net.onnx) · 트리스메기스투스(trismegistus_mlp_v1.onnx)
+                     └── 시바(deck_net.onnx) · 트리스메기스투스(trismegistus_mlp_v2.onnx)
 
 [안드로이드 단독 앱 모드 (Laplace)]
 게임 화면 ⇄ 온디바이스 계정 스캔 → 시바 ONNX(프렌드·파티) → 트리스메기스투스 ONNX(육성 판단) → 라플라스 ONNX(전투)
@@ -38,7 +38,7 @@ PC 하네스(ADB)뿐 아니라 PC·인터넷 연결 없이 스마트폰에서 �
 | **라플라스 (전투, 기본)** | `models/fgo_sim_token_v1_best.onnx` (1,611d Attention, 56행동) — 12종 스토리 보스 **33/60 (55.0%)**, 초반 스토리 Lv.1~55 100전투 **50.0%** (`v9` 46.0% 대비 +4%p), 안드로이드 온디바이스 패리티 **12/12 (100%)** (`max_diff 2.38e-7`) |
 | **라플라스 (경량 338d)** | `models/fgo_sim_ppo_v9_best.onnx` (338d MLP, 653.8 KB, CPU < 0.1 ms) — 미학습 서번트 63명 50판 승률 **100%** |
 | **시바 (편성·프렌드)** | `models/deck_net.onnx` (`sheba_mlp_v3` 보정, 445d MLP, 447 KB) — Spearman **0.903**, Pairwise **70.8%**, 2부 선택 파티 예상-실제 오차 **+18.9%p → +2.2%p**, PC-앱 패리티 **183/183** 통과 *(실험 모델: `models/sheba_token_v3.onnx` 9-토큰 Attention, 736 KB)* |
-| **트리스메기스투스 (육성)** | `models/trismegistus_mlp_v1.onnx` (212d 슬롯 공유 MLP, 107 KB) — 검증 정확도 **91.7%**, 합법 행동률 **100%**, PC-앱 52개 계정 패리티 **100%** 일치 |
+| **트리스메기스투스 (육성)** | `models/trismegistus_mlp_v2.onnx` (242d → 42a, 강화학습, 224 KB) — 앱과 같은 조건(강화퀘·소환 제외)에서 다섯 전투짜리 캠페인 120회 클리어율 **56%** (v1 18%), PC-앱 52개 계정 패리티 **100%** 일치 |
 | **스토리 자동 편성** | 퀘스트 자동 인식 → 서포트 목록 스캔 → 시바 프렌드+파티 동시 선택(기존 파티 유지 히스테리시스 포함) → 파티 15 자동 배치 및 출격 |
 
 측정 방법과 모델별 상세 비교는 [`docs/MODEL_DEV_GUIDE.md`](docs/MODEL_DEV_GUIDE.md)와 [`docs/GOAL_AND_REQUIREMENTS.md`](docs/GOAL_AND_REQUIREMENTS.md)에 있습니다. 99.21%는 Atlas Academy 효과를 시뮬레이터로 불러온 비율이며, 실제 게임과 수치를 대조한 비율은 아닙니다.
@@ -179,6 +179,7 @@ FGAgent/
 |---|---|
 | [`docs/GOAL_AND_REQUIREMENTS.md`](docs/GOAL_AND_REQUIREMENTS.md) | 프로젝트 목표, 4대 모듈 명명, 에이전트 간 협업 기록 |
 | [`docs/MODEL_DEV_GUIDE.md`](docs/MODEL_DEV_GUIDE.md) | 모델 학습, 텐서 규격, 벤치마크, 배포, 구조 제안 |
+| [`docs/GAME_UPDATE.md`](docs/GAME_UPDATE.md) | 새 서번트나 특이점이 나왔을 때 할 일: 데이터, 재학습, 배포 |
 | [`docs/FGA_BRIDGE_API.md`](docs/FGA_BRIDGE_API.md) | 브리지 요청과 응답 형식 |
 | [`harness/README.md`](harness/README.md) | 하네스 설정과 명령 |
 | [`simulator/README.md`](simulator/README.md) | 시뮬레이터 API |

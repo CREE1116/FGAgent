@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="78" height="110" viewBox="0 0 78 110">
+<defs><linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="0" y1="85" x2="0" y2="110"><stop offset="0" stop-color="#15559F"/><stop offset="1" stop-color="#0A2750"/></linearGradient><linearGradient id="g1" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="78" y2="110"><stop offset="0" stop-color="#EBD8C8"/><stop offset="0.4" stop-color="#A98770"/><stop offset="0.6" stop-color="#DCC3B1"/><stop offset="1" stop-color="#77594A"/></linearGradient><linearGradient id="g2" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="78" y2="110"><stop offset="0" stop-color="#EBD8C8"/><stop offset="0.4" stop-color="#A98770"/><stop offset="0.6" stop-color="#DCC3B1"/><stop offset="1" stop-color="#77594A"/></linearGradient></defs>
+<path d="M3.5 85H74.5V100A7 7 0 0 0 68 106.5H10A7 7 0 0 0 3.5 100Z" fill="url(#g0)"/>
+<path d="M3 85H27.0l5 -4h14l5 4H75" fill="none" stroke="url(#g1)" stroke-width="1.6"/>
+<path d="M12 5H66A7 7 0 0 0 73 12V98A7 7 0 0 0 66 105H12A7 7 0 0 0 5 98V12A7 7 0 0 0 12 5Z" fill="none" stroke="url(#g2)" stroke-width="0.7" opacity="0.75"/>
+</svg>

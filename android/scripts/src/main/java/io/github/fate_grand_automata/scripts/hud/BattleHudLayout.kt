@@ -6,17 +6,35 @@ import io.github.lib_automata.Location
  * Where the numbers and gauges of the battle screen are, in script coordinates. Measured on Korean 1080p screenshots.
  *
  * Each number is placed next to something that has known coordinates on wide screens too. What differs there comes
- * from the only wide Korean screenshot in `docs/reference-images`. [NumberReader] expects exactly the sizes given here.
+ * from the only wide Korean screenshot in `docs/reference-images`, and reads the same at 2340x1080. [NumberReader]
+ * expects exactly the sizes given here.
  *
- * @param firstSkills the first skill of each ally
+ * @param firstSkills where a tap uses the first skill of each ally
+ * @param attack where a tap hits the Attack button
  * @param stageCountX left end of the wave counter
  */
 class BattleHudLayout(
     private val isWide: Boolean,
-    internal val firstSkills: List<Location>,
-    internal val attack: Location,
+    private val firstSkills: List<Location>,
+    attack: Location,
     private val stageCountX: Int,
 ) {
+    /**
+     * The part of the Attack button that a tap hits on a 16:9 screen. On wide ones it hits another part, so everything that is
+     * measured from the button has to use this instead.
+     */
+    val attackButton = attack + if (isWide) Location(30, -10) else Location()
+
+    /** The part of the icon of the first skill that a tap hits on a 16:9 screen, like [attackButton] */
+    fun firstSkill(slot: Int): Pair<Double, Double> {
+        val (x, y) = firstSkills[slot]
+
+        return if (isWide) Pair(x - 8.0, y - 2.5) else Pair(x.toDouble(), y.toDouble())
+    }
+
+    /** The whole icon with its frame, and a little more on each side */
+    fun skillIcon(slot: Int, skill: Int) = status(slot, 176.0 * skill - 73, -72.0, 146.0, 146.0)
+
     /** Six digits, right-aligned */
     fun allyHp(slot: Int) = status(slot, 263.6, 82.7, 180.0, 52.0)
 
@@ -39,17 +57,15 @@ class BattleHudLayout(
     fun enemyChargePip(slot: Int, pip: Int) = enemy(slot, 342 + 33.2 * pip, 148.0, 12.0, 16.0)
 
     /** The number in brackets above "TOTAL", centered */
-    val stars = if (isWide) {
-        HudArea(attack.x - 139.7, attack.y + 107.1, 74.7, 35.2)
-    } else {
-        HudArea(attack.x - 169.7, attack.y + 157.1, 74.7, 35.2)
-    }
+    val stars = HudArea(attackButton.x - 169.7, attackButton.y + if (isWide) 117.1 else 157.1, 74.7, 35.2)
 
     /** The "1/3" next to "BATTLE", centered on the slash */
     val wave = HudArea(stageCountX + (if (isWide) 1.1 else 8.1), 22.5, 102.4, 52.8)
 
-    private fun status(slot: Int, x: Double, y: Double, width: Double, height: Double) = firstSkills[slot].let {
-        HudArea(it.x + x - (if (isWide) 8.0 else 0.0), it.y + y - (if (isWide) 2.5 else 0.0), width, height)
+    private fun status(slot: Int, x: Double, y: Double, width: Double, height: Double): HudArea {
+        val (left, top) = firstSkill(slot)
+
+        return HudArea(left + x, top + y, width, height)
     }
 
     private fun enemy(slot: Int, x: Double, y: Double, width: Double, height: Double) =

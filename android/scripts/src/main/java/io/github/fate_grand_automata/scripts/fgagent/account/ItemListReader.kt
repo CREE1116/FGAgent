@@ -204,17 +204,19 @@ class ItemListReader(private val pictures: Map<String, Pixels>, label: Pixels, d
     }
 
     /** The QP on the screen for skills, before a servant is chosen */
-    fun qp(picture: MenuPicture): Int? {
+    fun qp(picture: MenuPicture) = qp(picture, QP_Y, WIDE_QP_Y)
+
+    /** What the skill or the ascension on the screen takes, above that */
+    fun neededQp(picture: MenuPicture) = qp(picture, NEEDED_QP_Y, WIDE_NEEDED_QP_Y)
+
+    private fun qp(picture: MenuPicture, y: Int, wideY: Int): Int? {
         val width = picture.stage.width
-        if (!picture.stage.isWide) return count(picture, QP_X, QP_Y, QP_SCALE)
+        if (!picture.stage.isWide) return count(picture, QP_X, y, QP_SCALE)
 
         // It was only seen on one long screen, so it isn't known whether it belongs to the right side or to the middle
         return listOf(width - WIDE_QP_FROM_RIGHT, width / 2 + WIDE_QP_FROM_MIDDLE)
-            .firstNotNullOfOrNull { count(picture, it, WIDE_QP_Y, QP_SCALE) }
+            .firstNotNullOfOrNull { count(picture, it, wideY, QP_SCALE) }
     }
-
-    /** What the skill or the ascension on the screen takes, above that. Only known on a screen of 16:9 */
-    fun neededQp(picture: MenuPicture) = count(picture, QP_X, NEEDED_QP_Y, QP_SCALE)
 
     /**
      * The number like "1,316" in the font of item counts.
@@ -298,5 +300,6 @@ class ItemListReader(private val pictures: Map<String, Pixels>, label: Pixels, d
         const val WIDE_QP_FROM_RIGHT = 546
         const val WIDE_QP_FROM_MIDDLE = 624
         const val WIDE_QP_Y = 993
+        const val WIDE_NEEDED_QP_Y = 927
     }
 }

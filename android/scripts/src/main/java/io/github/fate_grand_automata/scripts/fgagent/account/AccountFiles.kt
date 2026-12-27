@@ -32,6 +32,6 @@ interface AccountFiles {
     /** How much a party may cost now. It says nothing about what the account has. */
     fun setPartyLimit(limit: Int)
 
-    /** The own servants that the next story battle starts from. This is no news about the account either. */
+    /** The own servants who are in the party of the game now. This is no news about the account either. */
     fun setStoryParty(members: List<PartyMember>)
 }

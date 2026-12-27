@@ -15,9 +15,13 @@ class AutoDetect @Inject constructor(
     private val autoSkillSetup: AutoSkillSetup,
     private val enhancementScreen: EnhancementScreen,
     private val questStart: QuestStart,
+    private val essences: AutoCraftEssence,
 ) : IFgoAutomataApi by api {
     fun get(): ScriptModeEnum {
-        val mode = useSameSnapIn { detectMode() }
+        val seen = useSameSnapIn { detectMode() }
+        // It has the same buttons as the one for servants
+        val mayBeEssences = seen == ScriptModeEnum.ServantLevel || seen == ScriptModeEnum.Battle
+        val mode = if (mayBeEssences && essences.isHere()) ScriptModeEnum.CraftEssence else seen
 
         if (mode == ScriptModeEnum.Skill) {
             autoSkillSetup.readSkillScreen()
@@ -44,8 +48,9 @@ class AutoDetect @Inject constructor(
                 images[Images.FriendSummon] in locations.fp.initialSummonCheck ->
                 ScriptModeEnum.FP
 
-            images[Images.LotteryBoxFinished] in locations.lottery.checkRegion ||
-                images[Images.LotteryBoxFinished] in locations.lottery.finishedRegion ->
+            // The picture is only a 1. As sure as in the lottery itself, because letters of other screens reach 0.80
+            listOf(locations.lottery.checkRegion, locations.lottery.finishedRegion)
+                .any { it.exists(images[Images.LotteryBoxFinished], similarity = 0.85) } ->
                 ScriptModeEnum.Lottery
 
             listOf(images[Images.GoldXP], images[Images.SilverXP], images[Images.Gold5StarXP]) in emberSearchRegion ->
@@ -66,9 +71,6 @@ class AutoDetect @Inject constructor(
                 images[Images.ServantAscensionBanner] to locations.enhancementBannerRegion,
             ).exists() ->
                 ScriptModeEnum.ServantLevel
-
-            enhancementScreen.isNothingSelected() ->
-                ScriptModeEnum.CEBomb
 
             else -> ScriptModeEnum.Battle
         }

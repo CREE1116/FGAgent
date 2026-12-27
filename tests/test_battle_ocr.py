@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import time
+from functools import partial
 from pathlib import Path
 
 import cv2
@@ -155,8 +156,9 @@ def test_regions_follow_the_wide_layout():
     wide, flat = Locations(geo), Locations(Geometry(1920, 1080))
     assert wide.wide and not flat.wide
     for slot in range(3):
-        for name in ("ally_hp", "ally_np"):
-            a, b = getattr(wide, name)(slot), getattr(flat, name)(slot)
+        for area in (Locations.ally_hp, Locations.ally_np, *(partial(f, skill=k) for k in range(3)
+                                                             for f in (Locations.skill_frame, Locations.skill_icon))):
+            a, b = area(wide, slot), area(flat, slot)
             assert (a.x - b.x, a.y - b.y) == pytest.approx((100, -43.5))
         assert wide.enemy_hp(slot).x - flat.enemy_hp(slot).x == 156
     for r in (*map(wide.ally_hp, range(3)), wide.star_total, wide.wave_counter):

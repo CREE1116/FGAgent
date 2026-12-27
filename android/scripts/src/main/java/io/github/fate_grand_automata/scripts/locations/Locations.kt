@@ -27,11 +27,14 @@ class Locations @Inject constructor(
     /** The only button of a notice over the Terminal, e.g. for a login bonus. Only measured on the Korean server. */
     val noticeCloseRegion = Region(-270, 1050, 540, 190).xFromCenter()
 
+    /** The same button of a larger window, which says what a quest wants of the party */
+    val rulesCloseRegion = Region(-270, 1110, 540, 230).xFromCenter()
+
     /** The black X of the news, which open by themselves once a day. Only measured on the Korean server. */
     val newsCloseRegion = Region(-520, 0, 500, 200).xFromRight()
 
-    /** The X of an explanation, which most screens show the first time they are opened */
-    val helpCloseRegion = Region(-400, 20, 390, 95).xFromRight()
+    /** The X of an explanation, which most screens show the first time they are opened. Wide screens have it further inside. */
+    val helpCloseRegion = Region(-460, 20, 450, 95).xFromRight()
 
     /**
      * Where the game asks whether to start a quest whose party is only chosen right before its battle. What it says about that
@@ -39,6 +42,14 @@ class Locations @Inject constructor(
      */
     val startQuestionRegion = Region(-460, 600, 920, 320).xFromCenter()
     val startYesRegion = Region(130, 1050, 540, 160).xFromCenter()
+
+    /** Whether the game may put together a party for a quest that has rules for it. The button on the right does that. */
+    val autoPartyRegion = Region(-360, 60, 720, 180).xFromCenter()
+    val autoPartyClick = Location(573, 1205).xFromCenter()
+
+    /** Whether to leave a quest after its first scene, before the battle */
+    val stopQuestionRegion = Region(-560, 480, 1120, 200).xFromCenter()
+    val stopYesClick = Location(400, 1096).xFromCenter()
 
     /** Where the game asks for a tap anywhere: on its title, and when a servant got something new in the story */
     val touchScreenRegion = Region(-200, 1270, 640, 150).xFromCenter()
@@ -153,8 +164,6 @@ class Locations @Inject constructor(
         true -> Region(-1100, 600, 400, 400).xFromCenter()
         false -> Region(200, 600, 400, 400)
     }
-    val ceEnhanceClick = Location(200, 600)
-    val levelOneCERegion = Region(160, 380, 1840, 900)
 
     val npStartedRegion = Region(-400, 500, 800, 400).xFromCenter()
 

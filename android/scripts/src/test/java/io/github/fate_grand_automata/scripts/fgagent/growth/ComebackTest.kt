@@ -92,7 +92,7 @@ class ComebackTest {
         var quartz: Int? = 0
         var rated = mapOf(listOf(316, 335) to .02, listOf(415) to .05)
 
-        override fun openSummons() {
+        override fun openSummons(kind: SummonKind) {
             done += "summons"
         }
 

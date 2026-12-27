@@ -3,7 +3,6 @@ package io.github.fate_grand_automata.scripts.fgagent
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
-import io.github.fate_grand_automata.scripts.entrypoints.isInSupport
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountScanner
@@ -47,13 +46,17 @@ class StoryComeback @Inject constructor(
     private val decks: DeckFiles,
     private val parties: StoryParties,
     private val menu: StoryMenu,
-    private val button: RunButton,
+    private val help: QuestHelp,
 ) : IFgoAutomataApi by api,
     ComebackGame {
     private val comeback by lazy { Comeback(rules(), this) }
     private val withdrawal by lazy {
         WithdrawWalk(screen, images[Images.Withdraw].pixels()) { useSameSnapIn { isLeft() } }
     }
+
+    /** From the missions, see [openSummons] */
+    val rewards get() = help.rewards
+
     private val dailyQuests by lazy { DailyQuestReader(images.loadPictures("daily").pixels()) }
 
     private val summons by lazy {
@@ -72,23 +75,15 @@ class StoryComeback @Inject constructor(
 
     val report get() = with(comeback) { AiScript.Comebacks(defeats, raised.size, farmed, summons, quartzSummons) }
 
-    private fun rules(): ComebackRules {
-        // These screens were not measured yet on longer ones
-        val isKnown = !screen.stage.isWide
-        if (!isKnown && (prefs.storyMaterials || prefs.storySummons || prefs.storyQuartzSummons)) {
-            log("Skills, ascensions and summons only work on a screen of 16:9, so they are left out")
-        }
-
-        return ComebackRules(
-            prefs.storyMaxDefeats,
-            mayRaise = prefs.storyRaises,
-            mayUseMaterials = isKnown && prefs.storyMaterials,
-            summons = listOfNotNull(
-                SummonKind.FriendPoints.takeIf { isKnown && prefs.storySummons },
-                SummonKind.SaintQuartz.takeIf { isKnown && prefs.storyQuartzSummons },
-            ),
-        )
-    }
+    private fun rules() = ComebackRules(
+        prefs.storyMaxDefeats,
+        mayRaise = prefs.storyRaises,
+        mayUseMaterials = prefs.storyMaterials,
+        summons = listOfNotNull(
+            SummonKind.FriendPoints.takeIf { prefs.storySummons },
+            SummonKind.SaintQuartz.takeIf { prefs.storyQuartzSummons },
+        ),
+    )
 
     /** @param seen the battle, by its enemies. See [Comeback.onDefeat] */
     fun onDefeat(seen: StoryBattle?): Comeback.End? {
@@ -103,16 +98,7 @@ class StoryComeback @Inject constructor(
     }
 
     /** See [Comeback.prepare]. */
-    fun prepare(): Comeback.End? {
-        // It would cover cards of the lists, and the button for their size
-        button.isAside = true
-
-        return try {
-            comeback.prepare()
-        } finally {
-            button.isAside = false
-        }
-    }
+    fun prepare() = comeback.prepare()
 
     private fun canComeBack(battle: StoryBattle): Boolean {
         val why = when {
@@ -215,13 +201,15 @@ class StoryComeback @Inject constructor(
 
     override fun openDaily(kind: DailyQuest.Kind, level: Int, classes: List<String>): DailyQuest? {
         toMenus()
-        val walk = DailyWalk(screen, scanner.readers.menus, dailyQuests) { useSameSnapIn { isQuestOpen() } }
+        val walk = DailyWalk(screen, scanner.readers.menus, dailyQuests) { help.isQuestOpen() }
 
         return classes.ifEmpty { listOf(null) }.firstNotNullOfOrNull { walk.open(kind, level, it) }
     }
 
-    override fun openSummons() {
+    /** The missions give Saint Quartz and fragments of it. */
+    override fun openSummons(kind: SummonKind) {
         toMenus()
+        if (kind == SummonKind.SaintQuartz) help.receiveRewards(quartz = kind.cost)
         TerminalWalk(screen, scanner.readers.menus).open()
         summons.open()
     }
@@ -237,10 +225,6 @@ class StoryComeback @Inject constructor(
 
         return summons.summonEleven(pickup)
     }
-
-    /** Or what the game shows instead: there is too little AP, or no space for new cards. */
-    private fun isQuestOpen() = isInSupport() || images[Images.Stamina] in locations.staminaScreenRegion ||
-        images[Images.InventoryFull] in locations.inventoryFullRegion
 
     override fun toStory() {
         if (isInMenus) TerminalWalk(screen, scanner.readers.menus).open()

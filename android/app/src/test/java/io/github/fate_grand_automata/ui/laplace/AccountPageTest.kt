@@ -27,7 +27,7 @@ class AccountPageTest {
         ),
     )
 
-    private fun shown(account: Account) = page.toJson(account) { it == 2 }
+    private fun shown(account: Account) = page.toJson(account)
     private fun json(text: String) = Json.parseToJsonElement(text)
     private fun JsonObject.first(list: String) = getValue(list).jsonArray[0].jsonObject
 
@@ -55,7 +55,7 @@ class AccountPageTest {
             json(
                 """{"collection_no": 2, "name": "알트리아", "rarity": 5, "face": "f_1002.webp", "class": "saber", "level": 80,
                 "max_level": 90, "np_level": 2, "skill_levels": [10, 1, 1], "locked_skills": [3], "append_skills": [0, 10, 0, 0, 0],
-                "cards": 3, "simulated": true}""",
+                "cards": 3}""",
             ),
         )
         assertThat(page.first("ces")).isEqualTo(
@@ -72,7 +72,6 @@ class AccountPageTest {
 
         assertThat(servant["name"]).isEqualTo(json("\"No.999\""))
         assertThat(servant["face"]).isEqualTo(json("null"))
-        assertThat(servant["simulated"]).isEqualTo(json("false"))
     }
 
     @Test

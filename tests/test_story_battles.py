@@ -233,7 +233,8 @@ def test_files_have_what_the_app_reads():
         "atk", "attribute", "np_mult", "max_actions", "crit_rate", "skill_count", "buffs"}
     assert all("atk" in e for e in enemies)
     data = json.loads((FOLDER / "war_100.json").read_text(encoding="utf-8"))
-    assert set(data) == {"war", "battles"} and {k for b in data["battles"] for k in b} == {"key", "name", "phases", "field", "waves"}
+    assert set(data) == {"war", "name", "battles"} and data["name"] == "후유키"
+    assert {k for b in data["battles"] for k in b} == {"key", "name", "phases", "field", "waves"}
     assert {k for b in data["battles"] for w in b["waves"] for k in w} == {"front", "reserve"}
 
 

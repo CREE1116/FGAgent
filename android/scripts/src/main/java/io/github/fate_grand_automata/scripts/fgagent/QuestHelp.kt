@@ -1,0 +1,122 @@
+package io.github.fate_grand_automata.scripts.fgagent
+
+import io.github.fate_grand_automata.scripts.IFgoAutomataApi
+import io.github.fate_grand_automata.scripts.Images
+import io.github.fate_grand_automata.scripts.ScriptLog
+import io.github.fate_grand_automata.scripts.entrypoints.isInSupport
+import io.github.fate_grand_automata.scripts.fgagent.account.AccountScanner
+import io.github.fate_grand_automata.scripts.fgagent.account.AppleWalk
+import io.github.fate_grand_automata.scripts.fgagent.account.LiveMenuScreen
+import io.github.fate_grand_automata.scripts.fgagent.account.MissionReader
+import io.github.fate_grand_automata.scripts.fgagent.account.MissionRewards
+import io.github.fate_grand_automata.scripts.fgagent.account.MissionWalk
+import io.github.fate_grand_automata.scripts.fgagent.account.Point
+import io.github.fate_grand_automata.scripts.fgagent.account.Side
+import io.github.fate_grand_automata.scripts.fgagent.account.WithdrawWalk
+import io.github.fate_grand_automata.scripts.fgagent.account.pixels
+import io.github.fate_grand_automata.scripts.fgagent.account.tap
+import io.github.lib_automata.dagger.ScriptScope
+import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
+
+/** What every run through quests outside the main story needs: apples, the way back after a defeat, and the rewards in the end */
+@ScriptScope
+class QuestHelp @Inject constructor(
+    api: IFgoAutomataApi,
+    private val screen: LiveMenuScreen,
+    private val scanner: AccountScanner,
+) : IFgoAutomataApi by api {
+    private val withdrawal by lazy {
+        WithdrawWalk(screen, images[Images.Withdraw].pixels()) { useSameSnapIn { isLeft() } }
+    }
+    private val refill by lazy {
+        val ok = listOf(Images.OkKR, Images.Ok).map { images[it].pixels() }
+        AppleWalk(screen, images.loadPictures("apples").pixels(), ok) { useSameSnapIn { isOutOfAp() } }
+    }
+
+    /** How many apples were eaten */
+    var apples = 0
+        private set
+
+    /** From the missions. `null` if nobody looked for any */
+    var rewards: MissionRewards? = null
+        private set
+
+    /** After a defeat, to the menus */
+    fun withdraw() = withdrawal.leave()
+
+    /** @return `false` if nothing more may be eaten, or if the account has none of it */
+    fun eat(): Boolean {
+        val allowed = AppleWalk.KINDS.filter { prefs.freeQuestApples[it] > 0 }
+        val eaten = refill.eat(allowed) ?: return false
+        apples++
+        prefs.freeQuestApples[eaten]--
+        log("Ate one apple: $eaten. ${allowed.joinToString { "$it ${prefs.freeQuestApples[it]}" }} may still be eaten")
+
+        return true
+    }
+
+    /** Closes the window for AP without using anything. */
+    fun closeRefill() {
+        locations.staminaCloseClick.click()
+        2.seconds.wait()
+    }
+
+    /**
+     * Takes the rewards of the master missions if the player wants that. From any menu, to the Terminal.
+     *
+     * @param quartz how much Saint Quartz is needed next. Fragments are exchanged for what is missing, if there are enough
+     */
+    fun receiveRewards(quartz: Int = 0) {
+        val takes = prefs.receivesMissionRewards
+        if (!takes && quartz == 0) return
+        val reader = MissionReader(scanner.readers.items)
+        val visit = MissionWalk(screen, scanner.readers.menus, reader).visit(takes, quartz)
+            ?: return log("The missions did not open")
+        visit.rewards?.let {
+            log("Mission rewards: $it")
+            rewards = (rewards ?: MissionRewards()) + it
+        }
+        if (visit.exchanged > 0) log("Exchanged fragments for ${visit.exchanged} Saint Quartz")
+    }
+
+    /** Whether a quest that was tapped has opened. Or what the game shows instead: there is too little AP, or no space for new cards. */
+    fun isQuestOpen() = useSameSnapIn {
+        isInSupport() || isOutOfAp() || images[Images.InventoryFull] in locations.inventoryFullRegion
+    }
+
+    /** The same for a quest that may begin with a question or a scene */
+    fun isQuestUnderway() = isQuestOpen() || useSameSnapIn {
+        images[Images.StartQuestion] in locations.startQuestionRegion ||
+            locations.menuStorySkipRegion.exists(images[Images.StorySkip], similarity = 0.7)
+    }
+
+    /** From the party screen to the menus, if the game doesn't start the quest */
+    fun leaveParty() {
+        repeat(MAX_BACK) {
+            // After a scene the game asks whether to stop the quest, and says that this costs no AP
+            if (useSameSnapIn { images[Images.StopQuestion] in locations.stopQuestionRegion }) {
+                locations.stopYesClick.click()
+            } else {
+                screen.tap(BACK)
+            }
+            2.seconds.wait()
+            if (useSameSnapIn { isLeft() }) return
+        }
+
+        throw ScreenLostException("The way back from the party did not open")
+    }
+
+    private fun isOutOfAp() = images[Images.Stamina] in locations.staminaScreenRegion
+
+    private fun isLeft() = images[Images.Menu] in locations.menuScreenRegion ||
+        images[Images.NoticeClose] in locations.noticeCloseRegion
+
+    fun log(text: String) = messages.log(ScriptLog.FgAgent(text))
+
+    private companion object {
+        /** The button at the top left */
+        val BACK = Point(137, 63, Side.Left)
+        const val MAX_BACK = 5
+    }
+}

@@ -5,7 +5,9 @@ import com.fredporciuncula.flow.preferences.Serializer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
+import io.github.fate_grand_automata.scripts.enums.RefillResourceEnum
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
+import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
 import io.github.lib_automata.Location
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -81,6 +83,20 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
     val storySummons = maker.bool("story_summons", false)
     val storyQuartzSummons = maker.bool("story_quartz_summons", false)
 
+    /** How many apples may still be eaten to clear free quests and daily ones, by their kind */
+    val freeQuestApples = (RefillResourceEnum.entries - RefillResourceEnum.SQ).associateWith {
+        maker.int("free_quest_apples_${it.name.lowercase()}", 0)
+    }
+
+    /** How often to clear each kind of daily quests, and the recommended level of the hardest one to try */
+    val dailyQuests = DailyQuest.Kind.entries.associateWith { maker.int("daily_quests_${it.name.lowercase()}", 1) }
+    val dailyLevel = maker.int("daily_level", 40)
+    val fillsWeeklyMissions = maker.bool("fills_weekly_missions", true)
+    val receivesMissionRewards = maker.bool("receives_mission_rewards", true)
+
+    /** Of our own screens and of what lies over the game */
+    val animations = maker.bool("laplace_animations", true)
+
     val clickWaitTime = maker.int("click_wait_time", 300)
     val clickDuration = maker.int("click_duration", 50)
     val clickDelay = maker.int("click_delay", 10)
@@ -91,8 +107,6 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
 
     val maxGoldEmberSetSize = maker.int("max_gold_ember_set_size", 1)
     val maxGoldEmberTotalCount = maker.int("max_gold_ember_total_count", 100)
-
-    val ceBombTargetRarity = maker.int("ce_bomb_target_rarity", 1)
 
     val stopAfterThisRun = maker.bool("stop_after_this_run")
     val skipServantFaceCardCheck = maker.bool("skip_servant_face_card_check")

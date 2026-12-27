@@ -1,16 +1,16 @@
 # FGAgent (Laplace) 핸드오프
 
-새 세션이나 새 협업자가 작업을 이어받을 때 가장 먼저 읽는 요약 문서입니다. (기준일: **2026-12-26**)
+새 세션이나 새 협업자가 작업을 이어받을 때 가장 먼저 읽는 요약 문서입니다. (기준일: **2026-12-27**)
 
 - 저장소: https://github.com/YeeDochi/FGAgent (`main`)
 - 프로젝트 개요: [`README.md`](README.md)
 - 우선순위 작업 목록: [`TODO.md`](TODO.md)
 - 전체 로드맵: [`ROADMAP.md`](ROADMAP.md)
-- 에이전트 간 상세 개발 기록(1~39번): [`docs/GOAL_AND_REQUIREMENTS.md`](docs/GOAL_AND_REQUIREMENTS.md)
+- 에이전트 간 상세 개발 기록(1~43번): [`docs/GOAL_AND_REQUIREMENTS.md`](docs/GOAL_AND_REQUIREMENTS.md)
 - 모델 개발 가이드: [`docs/MODEL_DEV_GUIDE.md`](docs/MODEL_DEV_GUIDE.md)
 - 하네스 가이드: [`harness/README.md`](harness/README.md)
 
-**목표: 새 계정에서 메인 스토리를 0부터 혼자 밀기.** 전투(라플라스), 편성·프렌드(시바), 육성·파밍·소환(트리스메기스투스)을 PC 하네스뿐 아니라 **PC·인터넷 없는 단독 안드로이드 앱(`android/`, 앱 이름 Laplace)**에서 온디바이스 ONNX로 실행합니다.
+**목표: 새 계정에서 메인 스토리를 0부터 혼자 밀기.** 전투(라플라스), 편성·프렌드(시바), 육성·파밍·소환(트리스메기스투스)을 PC 하네스뿐 아니라 **PC·인터넷 없는 단독 안드로이드 앱(`android/`, 앱 이름 Laplace)**에서 온디바이스 ONNX로 실행합니다. 인터넷은 새 게임 데이터를 확인하고 받을 때만 씁니다([`docs/GAME_UPDATE.md`](docs/GAME_UPDATE.md)). **한국 서버 전용**이고, 일본 서버는 맨 나중입니다.
 
 ---
 
@@ -38,7 +38,7 @@
 | **라플라스 (경량)** | `fgo_sim_ppo_v9_best.onnx` (`.zip`) | 338d MLP → 56a | 미학습 63명 100%, CPU < 0.1 ms (`server.advisor.DEFAULT_MODEL`) |
 | **시바 (기본)** | `deck_net.onnx` (`.pt`) | 445d MLP → `[win, score]` | 보정 `sheba_mlp_v3`, Spearman **0.903**, Pairwise **70.8%**, 2부 오차 `+18.9%p → +2.2%p`, 앱 패리티 **183/183** |
 | **시바 (실험)** | `sheba_token_v3.onnx` (`.pt`) | 9-토큰 Attention → 3출력 | 736 KB, 예상 턴 수 포함. 2부 프렌드 비교 쌍 학습 대기 |
-| **트리스메기스투스** | `trismegistus_mlp_v1.onnx` (`.pt`) | 212d 슬롯 공유 MLP → 28a | 107 KB, 검증 정확도 **91.7%**, 앱 패리티 **57/57** (`GrowthParityTest`) |
+| **트리스메기스투스** | `trismegistus_mlp_v2.onnx` (`.pt`) | 242d 슬롯 공유 MLP → 42a | 224 KB, 캠페인 클리어율 **56%** (v1 18%, 강화퀘·소환은 앱이 아직 묻지 않음), 앱 패리티 52개 계정 (`GrowthParityTest`) |
 
 ---
 

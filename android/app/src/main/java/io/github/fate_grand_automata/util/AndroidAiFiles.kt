@@ -3,20 +3,16 @@ package io.github.fate_grand_automata.util
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.data.GameData
+import io.github.fate_grand_automata.data.GameParts
 import io.github.fate_grand_automata.scripts.ai.OnnxBattlePolicy
-import io.github.fate_grand_automata.scripts.ai.ServantTables
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
 import io.github.fate_grand_automata.scripts.fgagent.BattleSetup
 import io.github.fate_grand_automata.scripts.fgagent.BattleSetupException
 import io.github.fate_grand_automata.scripts.fgagent.FaceBook
-import io.github.fate_grand_automata.scripts.fgagent.QuestLetters
 import io.github.fate_grand_automata.scripts.fgagent.StoryBattle
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckBook
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckFiles
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckNet
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckStories
-import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthCosts
-import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthNet
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
@@ -42,9 +38,12 @@ enum class AiModel(internal val file: String) {
  * - `story/war_*.json`: battles of new chapters, or other ones instead of the file with the same name in the app
  */
 @Singleton
-class AndroidAiFiles @Inject constructor(@param:ApplicationContext private val context: Context) :
-    AiFiles,
+class AndroidAiFiles @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val data: GameData,
+) : AiFiles,
     DeckFiles {
+    private val parts = GameParts(data)
     private val folder get() = File(context.getExternalFilesDir(null), "fgagent").apply { mkdirs() }
     private val setupFile get() = File(folder, "battle.json")
 
@@ -54,35 +53,36 @@ class AndroidAiFiles @Inject constructor(@param:ApplicationContext private val c
     private val userModel get() = userModel(AiModel.Battle)
     private fun userModel(model: AiModel) = File(folder, model.file).takeIf { it.isFile }
 
-    override val tables by lazy {
-        ServantTables.parse(context.assets.open(TABLES).use { it.readBytes().decodeToString() })
-    }
+    override val tables by data.made { parts.tables }
 
-    override val faces by lazy {
+    override val faces by data.made {
         val added = File(folder, "faces.bin").takeIf { it.isFile }
         try {
-            FaceBook(added?.readBytes() ?: context.assets.open(FACES).use { it.readBytes() })
+            added?.let { FaceBook(it.readBytes()) } ?: parts.faces
         } catch (e: IllegalArgumentException) {
-            throw BattleSetupException(context.getString(R.string.ai_battle_bad_faces, added?.name ?: FACES), e)
+            throw BattleSetupException(
+                context.getString(R.string.ai_battle_bad_faces, added?.name ?: GameParts.FACES),
+                e,
+            )
         }
     }
 
     override val modelName
         get() = userModel?.name ?: OnnxBattlePolicy.BUNDLED_MODEL.substringAfterLast('/')
 
-    override val questLetters by lazy { QuestLetters(asset(LETTERS)) }
+    override val questLetters by data.made { parts.questLetters }
 
-    override val deckBook by lazy { DeckBook.parse(asset("decks/decks.json").decodeToString()) }
+    override val missions by data.made { parts.missions }
 
-    override val deckStories by lazy { DeckStories.parse(asset("decks/story.json").decodeToString()) }
+    override val deckBook by data.made { parts.deckBook }
 
-    override val growthCosts by lazy { GrowthCosts.parse(asset("account/costs.json").decodeToString()) }
+    override val deckStories by data.made { parts.deckStories }
 
-    override fun openDeckNet() = DeckNet(userModel(AiModel.Parties)?.readBytes() ?: asset(DECK_MODEL))
+    override val growthCosts by data.made { parts.growthCosts }
 
-    override fun openGrowthNet() = GrowthNet(asset(GROWTH_MODEL))
+    override fun openDeckNet() = userModel(AiModel.Parties)?.let { DeckNet(it.readBytes()) } ?: parts.openDeckNet()
 
-    private fun asset(path: String) = context.assets.open(path).use { it.readBytes() }
+    override fun openGrowthNet() = parts.openGrowthNet()
 
     /** Whether the user has replaced this one */
     fun hasOwn(model: AiModel) = userModel(model) != null
@@ -96,7 +96,7 @@ class AndroidAiFiles @Inject constructor(@param:ApplicationContext private val c
         try {
             open().use { from -> new.outputStream().use { from.copyTo(it) } }
             val kind = try {
-                OnnxBattlePolicy.load(new.path) { context.assets.open(it) }.close()
+                OnnxBattlePolicy.load(new.path, data::open).close()
                 AiModel.Battle
             } catch (e: IllegalArgumentException) {
                 Timber.d(e, "Not a model for battles")
@@ -131,30 +131,18 @@ class AndroidAiFiles @Inject constructor(@param:ApplicationContext private val c
 
     override val storyBattles: List<StoryBattle>
         get() {
-            val bundled = context.assets.list(STORY).orEmpty()
-                .associateWith { name ->
-                    { context.assets.open("$STORY/$name").use { it.readBytes().decodeToString() } }
-                }
+            val known = data.names(GameParts.STORY).associateWith { name -> { parts.storyBattles(name) } }
             val added = storyFolder.listFiles { file -> file.extension == "json" }.orEmpty()
-                .associate { file -> file.name to { file.readText() } }
+                .associate { file -> file.name to { StoryBattle.parse(file.readText()) } }
 
-            return (bundled + added).toSortedMap().flatMap { (name, read) ->
+            return (known + added).toSortedMap().flatMap { (name, read) ->
                 try {
-                    StoryBattle.parse(read())
+                    read()
                 } catch (e: IllegalArgumentException) {
                     throw BattleSetupException(context.getString(R.string.ai_battle_bad_story_file, name), e)
                 }
             }
         }
 
-    override fun openPolicy() = OnnxBattlePolicy.load(userModel?.path) { context.assets.open(it) }
-
-    private companion object {
-        const val DECK_MODEL = "ai/deck_net.onnx"
-        const val GROWTH_MODEL = "ai/trismegistus_mlp_v1.onnx"
-        const val TABLES = "ai/fgo_android_tables.json"
-        const val STORY = "story"
-        const val LETTERS = "quests/letters.bin"
-        const val FACES = "faces/faces.bin"
-    }
+    override fun openPolicy() = OnnxBattlePolicy.load(userModel?.path, data::open)
 }

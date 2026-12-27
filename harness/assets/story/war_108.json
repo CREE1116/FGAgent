@@ -1,4 +1,4 @@
-{"war":108,"battles":[
+{"war":108,"name":"솔로몬","battles":[
 {"key":"1000801/1","name":"짐승의 주역","field":[],"waves":[{"front":{"2":{"name":"Demon God Flauros","class_name":"demonGodPillar","max_hp":550000,"charge_max":4,"np_aoe":true,"atk":5575,"attribute":"sky","skill_count":3,"np_mult":4.0,"max_actions":3,"crit_rate":0.2}}}]},
 {"key":"1000802/1","name":"Ⅰ / 용광로 나베리우스","phases":4,"field":[],"waves":[{"front":{"2":{"name":"Melting Furnace Naberius","class_name":"saber","max_hp":480000,"charge_max":4,"np_aoe":true,"atk":6013,"attribute":"sky","skill_count":3,"np_mult":4.0,"max_actions":3,"crit_rate":0.2}}}]},
 {"key":"1000802/2","name":"Ⅰ / 용광로 나베리우스","phases":4,"field":[],"waves":[{"front":{"2":{"name":"Melting Furnace Naberius","class_name":"saber","max_hp":500000,"charge_max":4,"np_aoe":true,"atk":6013,"attribute":"sky","skill_count":3,"np_mult":4.0,"max_actions":3,"crit_rate":0.2}}}]},

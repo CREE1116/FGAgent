@@ -61,7 +61,7 @@ CURRENCIES = summons.FRIEND_POINTS, summons.QUARTZ
 FOLDERS = "account", "list_badges", "list_digits", "item_digits", "card_digits", "items", "daily"
 # Screens longer than 16:9: what belongs to the left or right side keeps away this much more from it
 INSET = 128
-SIDES = {"sort_dialog": "middle", "notice_close": "middle", "cancel_party": "middle", "party_cancel": "left",
+SIDES = {"sort_dialog": "middle", "material_dialog": "middle", "notice_close": "middle", "cancel_party": "middle", "party_cancel": "left",
          "to_terminal": "left", "close_list": "left"}
 LAYOUTS = {"spirit": sl.SPIRIT_LIST, "skill": sl.SKILL_LIST, "append": sl.APPEND_LIST}
 PARTY_LAYOUTS = {"title_choose_servant": ("servants", SERVANTS, 7), "title_choose_ce": ("ces", CES, 3)}  # and how far off the middle

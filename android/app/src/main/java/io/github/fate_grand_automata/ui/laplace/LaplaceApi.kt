@@ -1,5 +1,8 @@
 package io.github.fate_grand_automata.ui.laplace
 
+import io.github.fate_grand_automata.data.GameData
+import io.github.fate_grand_automata.data.GameDataOffer
+import io.github.fate_grand_automata.data.GameDataUpdates
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.runner.OverlayButton
 import io.github.fate_grand_automata.scripts.fgagent.BattleSetupException
@@ -19,6 +22,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import timber.log.Timber
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
@@ -57,8 +61,15 @@ class LaplaceApi @Inject constructor(
     private val accounts: AndroidAccountFiles,
     private val mock: MockBattle,
     private val button: OverlayButton,
+    private val data: GameData,
+    private val updates: GameDataUpdates,
 ) {
-    private val accountPage by lazy { AccountPage(accounts.catalog) }
+    private val accountPage by data.made { AccountPage(accounts.catalog) }
+
+    /** For what the first page needs, while the browser is still starting */
+    suspend fun warmUp() {
+        withContext(Dispatchers.IO) { accountPage }
+    }
 
     /** @return what the page gets. If something is wrong, that is an `error` for the user. */
     suspend fun answer(path: String, body: JsonObject?, phone: Phone): JsonObject = try {
@@ -88,7 +99,10 @@ class LaplaceApi @Inject constructor(
 
     private suspend fun answerOrThrow(path: String, body: JsonObject?, phone: Phone): JsonObject {
         when (path) {
-            "state" -> Unit
+            "state" -> updates.look()
+
+            // Only the button of the page asks for it
+            "data" -> updates.download()
 
             "start" -> onMain {
                 phone.steps.firstOrNull { !it.isDone }?.let { throw LaplaceException("먼저 ‘${it.label}’부터 해 주세요") }
@@ -101,7 +115,7 @@ class LaplaceApi @Inject constructor(
 
             "action" -> return doAction(body.text("key"), phone)
 
-            "account" -> return accountPage.toJson(accounts.account(), files.deckBook::knows)
+            "account" -> return accountPage.toJson(accounts.account())
 
             // The button over the game reads it, because it needs the screen
             "scan" -> {
@@ -122,6 +136,12 @@ class LaplaceApi @Inject constructor(
             }
 
             "mock/battles" -> return mock.battles()
+
+            // Apart from the account, which would have to wait for the book
+            "mock/unknown" -> return buildJsonObject {
+                val servants = accounts.account().servants.map { it.number }
+                putNumbers("servants", servants.filterNot(files.deckBook::knows))
+            }
 
             "mock/party" -> {
                 mock.ask()
@@ -149,6 +169,7 @@ class LaplaceApi @Inject constructor(
                 if (accounts.isReading) button.scan?.text().orEmpty() else null,
             )
             put("asked", accounts.isAsked)
+            put("data", news())
             put("read", accounts.changes)
             putJsonArray("steps") {
                 phone.steps.forEach {
@@ -164,7 +185,34 @@ class LaplaceApi @Inject constructor(
         }
     }
 
-    /** `done` = there is something new to show already */
+    /** What there is to say about newer game data */
+    private fun news() = buildJsonObject {
+        put("version", data.version)
+        fun offer(state: String, offer: GameDataOffer) {
+            put("state", state)
+            put("summary", offer.summary)
+            put("size", offer.size)
+        }
+        when (val now = updates.state) {
+            GameDataUpdates.State.Current, is GameDataUpdates.State.Done -> put("state", "current")
+
+            GameDataUpdates.State.NeedsApp -> put("state", "needsApp")
+
+            is GameDataUpdates.State.Offered -> {
+                offer("offered", now.offer)
+                put("problem", now.problem?.name)
+            }
+
+            is GameDataUpdates.State.Loading -> {
+                offer("loading", now.offer)
+                put("percent", now.percent)
+            }
+
+            is GameDataUpdates.State.Waiting -> offer("waiting", now.offer)
+        }
+    }
+
+    /** `done` = there is something new to show already, and `say` = what to tell the user */
     private suspend fun doAction(key: String, phone: Phone): JsonObject {
         when (key) {
             BUNDLED_MODEL -> files.useBundledModel(AiModel.Battle)
@@ -172,6 +220,26 @@ class LaplaceApi @Inject constructor(
             BUNDLED_DECK_MODEL -> files.useBundledModel(AiModel.Parties)
 
             FORGET_ACCOUNT -> accounts.delete()
+
+            CHECK_DATA -> {
+                try {
+                    updates.check(isAsked = true)
+                } catch (e: IOException) {
+                    throw LaplaceException("확인하지 못했습니다. 인터넷 연결을 확인하세요", e)
+                }
+                return buildJsonObject {
+                    put("done", true)
+                    put(
+                        "say",
+                        when (updates.state) {
+                            is GameDataUpdates.State.Offered -> "새 게임 데이터가 있습니다. ‘내 계정’에서 받을 수 있습니다"
+                            GameDataUpdates.State.NeedsApp -> "새 게임 데이터는 새 버전의 앱이 있어야 쓸 수 있습니다"
+                            is GameDataUpdates.State.Loading, is GameDataUpdates.State.Waiting -> "새 게임 데이터를 받는 중입니다"
+                            else -> "지금 데이터가 가장 새것입니다"
+                        },
+                    )
+                }
+            }
 
             else -> {
                 onMain { phone.doAction(key) }
@@ -206,7 +274,20 @@ class LaplaceApi @Inject constructor(
                 },
             ),
         ),
+        SettingGroup(
+            "게임 데이터",
+            "app",
+            listOf(
+                ActionSetting(
+                    CHECK_DATA,
+                    "서번트와 퀘스트 정보",
+                    "${versionText(data.version)}. 새 데이터가 나오면 ‘내 계정’과 게임 위의 창에서 알려 줍니다. 버튼을 눌러야만 받습니다",
+                    "확인",
+                ),
+            ),
+        ),
         SettingGroup("진행", "app", partySettings(prefs)),
+        SettingGroup("화면", "app", lookSettings(prefs)),
         SettingGroup(
             "이 폰",
             "app",
@@ -233,7 +314,7 @@ class LaplaceApi @Inject constructor(
     )
 
     private fun change(changes: JsonObject) {
-        val known = (partySettings(prefs) + delaySettings(prefs)).associateBy { it.key }
+        val known = (partySettings(prefs) + lookSettings(prefs) + delaySettings(prefs)).associateBy { it.key }
         changes.forEach { (key, value) ->
             (known[key] ?: throw LaplaceException("앱에서 바꿀 수 없는 설정입니다: $key")).change(value)
         }
@@ -244,12 +325,20 @@ class LaplaceApi @Inject constructor(
         const val BUNDLED_MODEL = "model_reset"
         const val BUNDLED_DECK_MODEL = "deck_model_reset"
         const val FORGET_ACCOUNT = "forget_account"
+        const val CHECK_DATA = "check_data"
         const val FGA_SETTINGS = "fga_settings"
         const val FGA_SCRIPTS = "fga_scripts"
         const val FGA_HELP = "fga_help"
 
         /** As in `harness/app.py`. `SafetyRules` and the scripts see to it. */
-        val LOCKED = listOf("성정석 소비", "과금", "서번트·예장 매각", "성배", "전승결정", "컨티뉴")
+        val LOCKED = listOf("소환이 아닌 곳에 성정석 쓰기", "과금", "서번트·예장 매각", "성배", "전승결정", "컨티뉴")
+
+        /** 2026122701 is the first one of 27 December 2026 */
+        private fun versionText(version: Int) = if (version == 0) {
+            "앱에 든 데이터"
+        } else {
+            "${version / 1_000_000}년 ${version / 10_000 % 100}월 ${version / 100 % 100}일 데이터"
+        }
 
         private val DONE = buildJsonObject { put("done", true) }
         private val PICTURE = Regex("""(face|item)/([\w-]+)\.(?:webp|png)""")

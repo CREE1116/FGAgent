@@ -47,9 +47,11 @@ def _sample(name: str) -> np.ndarray:
 
 
 def _best(look: np.ndarray, names: list[str], least: float, lead: float) -> str | None:
-    """The sample that fits best. The list may stop between two pixels, so half a pixel is tried too."""
-    half = cv2.warpAffine(look, np.float32([[1, 0, 0], [0, 1, 0.5]]), look.shape[::-1], borderMode=cv2.BORDER_REPLICATE)
-    scores = [max(float(cv2.matchTemplate(i, _sample(n), cv2.TM_CCOEFF_NORMED).max()) for i in (look, half)) for n in names]
+    """The sample that fits best. The list may stop between two pixels, and on a longer screen it always is between two of them
+    from the left, so half a pixel is tried too."""
+    looks = [cv2.warpAffine(look, np.float32([[1, 0, dx], [0, 1, dy]]), look.shape[::-1], borderMode=cv2.BORDER_REPLICATE)
+             for dx in (0, 0.5) for dy in (0, 0.5)]
+    scores = [max(float(cv2.matchTemplate(i, _sample(n), cv2.TM_CCOEFF_NORMED).max()) for i in looks) for n in names]
     second, first = np.argsort(scores)[-2:]
     return names[first] if scores[first] >= least and scores[first] - scores[second] >= lead else None
 
@@ -104,10 +106,11 @@ class DailyWalk(MenuWalk):
             self._wait_for(title)
 
     def _find(self, kind: str, class_name: str | None, level: int | None, or_easier: bool = False) -> Quest:
-        """Scroll until the quest is in view. In each group they are listed from the easiest to the hardest. Those for QP are
-        the last group, and on some days there are fifty others before them, so the search for them begins at the end."""
+        """Scroll until the quest is in view. In each group they are listed from the easiest to the hardest. The groups are
+        those for embers, the training grounds and those for QP. On some days there are fifty for embers, so the search for all
+        others begins at the end."""
         self._wait_for("title_daily")
-        up = kind == "qp"
+        up = kind != "embers"
         self._tap(LIST_END if up else LIST_TOP)
         self._sleep(1.0)
         before: list[Quest] | None = None

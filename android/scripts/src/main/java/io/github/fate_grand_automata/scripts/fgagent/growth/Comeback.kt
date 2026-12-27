@@ -322,7 +322,7 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
     }
 
     private companion object {
-        /** A battle that is won at least this often is tried again even if nobody can be raised for it. */
+        /** Sheba is too hopeful there, but the only other way is to give up. `harness/story_run.py` has the numbers. */
         const val RETRY_WIN = 0.5
         const val MAX_STEPS = 12
     }

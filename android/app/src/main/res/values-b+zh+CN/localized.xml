@@ -94,7 +94,6 @@
 
 如果您的FGO版本无法识别，或在应用分身中运行，请在 %1$s &gt; %2$s &gt; %3$s 中手动选择服务器。"</string>
     <string name="error_no_screenshot_received">"屏幕截取未传回任何图像。请重启Laplace并重新授予屏幕截取权限。"</string>
-    <string name="error_no_suitable_target_ce_found">"未找到合适的目标礼装"</string>
     <string name="error_no_virtual_display">"无法设置屏幕截取。请重启Laplace并重新授予屏幕截取权限。"</string>
     <string name="error_screen_capture_stopped">"屏幕截取已停止。当系统或其他应用接管屏幕截取，或显示屏发生变化时会出现这种情况。请重启Laplace并重新授予屏幕截取权限。"</string>
     <string name="error_shizuku_connection_lost">"Laplace与Shizuku服务的连接已断开。

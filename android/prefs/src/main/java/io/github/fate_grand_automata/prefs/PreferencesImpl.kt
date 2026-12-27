@@ -5,7 +5,11 @@ import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.prefs.core.map
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
+import io.github.fate_grand_automata.scripts.enums.RefillResourceEnum
+import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
+import io.github.fate_grand_automata.scripts.prefs.IAppleAllowance
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
+import io.github.fate_grand_automata.scripts.prefs.IDailyPreferences
 import io.github.fate_grand_automata.scripts.prefs.IGesturesPreferences
 import io.github.fate_grand_automata.scripts.prefs.IPerServerConfigPrefs
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
@@ -100,6 +104,23 @@ class PreferencesImpl @Inject constructor(val prefs: PrefsCore, private val comp
     override val storySummons by prefs.storySummons
     override val storyQuartzSummons by prefs.storyQuartzSummons
 
+    override val freeQuestApples = object : IAppleAllowance {
+        override fun get(kind: RefillResourceEnum) = prefs.freeQuestApples[kind]?.get() ?: 0
+
+        override fun set(kind: RefillResourceEnum, count: Int) {
+            prefs.freeQuestApples[kind]?.set(count.coerceAtLeast(0))
+        }
+    }
+
+    override val daily = object : IDailyPreferences {
+        override fun get(kind: DailyQuest.Kind) = prefs.dailyQuests.getValue(kind).get()
+        override fun set(kind: DailyQuest.Kind, times: Int) = prefs.dailyQuests.getValue(kind).set(times)
+        override var level by prefs.dailyLevel
+        override var fillsWeekly by prefs.fillsWeeklyMissions
+    }
+
+    override var receivesMissionRewards by prefs.receivesMissionRewards
+
     override val waitBeforeTurn by prefs.waitBeforeTurn.map { it.milliseconds }
 
     override val waitBeforeCards by prefs.waitBeforeCards.map { it.milliseconds }
@@ -115,8 +136,6 @@ class PreferencesImpl @Inject constructor(val prefs: PrefsCore, private val comp
     override var maxGoldEmberStackSize by prefs.maxGoldEmberSetSize
 
     override var maxGoldEmberTotalCount by prefs.maxGoldEmberTotalCount
-
-    override var ceBombTargetRarity by prefs.ceBombTargetRarity
 
     override var stopAfterThisRun by prefs.stopAfterThisRun
 

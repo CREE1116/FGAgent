@@ -280,6 +280,7 @@ class Config:
     choice_skills: dict[str, dict[str, int | ChoiceSkill]] = field(default_factory=dict)  # name -> "s1".."s3"
     support: SupportConfig = field(default_factory=SupportConfig)
     recommended_party: int = 15  # 1 to 15: where the party goes that the AI chose. That one is overwritten without asking
+    animations: bool = True  # whether things move on the pages of app.py
     read_party_on_confirm: bool = False  # take NP and append levels from the party screen before starting the quest
     party_read: PartyReadConfig = field(default_factory=PartyReadConfig)
     roster_path: str = ""  # save the own servants there whenever the party screen is read, "" = off
@@ -313,6 +314,7 @@ class Config:
             raise ConfigError(f"roster_path must be a file name, \"\" for none: {self.roster_path!r}")
         _flag("mini_card_peek", self.mini_card_peek)
         _flag("read_party_on_confirm", self.read_party_on_confirm)
+        _flag("animations", self.animations)
         _count("recommended_party", self.recommended_party, 1)
         if self.recommended_party > PARTY_COUNT:
             raise ConfigError(f"recommended_party must be at most {PARTY_COUNT}: {self.recommended_party}")

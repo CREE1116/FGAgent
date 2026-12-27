@@ -1,10 +1,13 @@
 package io.github.fate_grand_automata.scripts.hud
 
+import io.github.fate_grand_automata.scripts.fgagent.RunActivity
+import io.github.fate_grand_automata.scripts.fgagent.RunLine
 import io.github.lib_automata.Location
 import io.github.lib_automata.Pixels
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.io.File
 import javax.imageio.ImageIO
+import kotlin.math.abs
 
 /**
  * Pictures of battles with what FGAgent reads from them (`python -m harness.port_samples`).
@@ -24,7 +27,8 @@ object BattleSamples {
         val isSameWave = columns[6] == "same"
         val battle = columns[7]
 
-        val picture by lazy { load(folder.resolve(file)) }
+        private val uncovered by lazy { load(folder.resolve(file)) }
+        val picture get() = uncovered.covered(RunActivity.Battle)
 
         override fun toString() = file
     }
@@ -55,6 +59,34 @@ object BattleSamples {
         assumeTrue(file.parentFile.isDirectory) { "${file.parentFile} is not on this PC" }
 
         return file
+    }
+
+    /** The shape of our line over the game on the pictures of whole screens, which show none without it */
+    var cover: ((during: RunActivity) -> RunLine.Shape)? = null
+
+    /** @param during when a run sees such a screen */
+    fun screen(file: File, during: RunActivity) = load(file).covered(during)
+
+    private fun Pixels.covered(during: RunActivity): Pixels {
+        val shape = cover?.invoke(during) ?: return this
+        val unit = height.toFloat() / RunLine.UNITS
+        val line = RunLine(width / unit)
+        val center = line.center(shape)
+        val columns = line.left(shape)..line.right(shape, hasWins = true)
+        val data = data.copyOf()
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val (right, down) = x / unit to y / unit
+                val isButton = shape.isRound && abs(right - center) <= RunLine.RADIUS &&
+                    down <= RunLine.MIDDLE + RunLine.RADIUS
+                if (!isButton && (right !in columns || down > shape.height)) continue
+                // As much like letters as anything can be
+                val color = if (x / 3 % 2 == 0 && y in 8..24) 255 else 20
+                for (c in 0..2) data[(y * width + x) * 3 + c] = color.toByte()
+            }
+        }
+
+        return Pixels(width, height, data)
     }
 
     fun load(file: File, channels: Int = 3): Pixels {

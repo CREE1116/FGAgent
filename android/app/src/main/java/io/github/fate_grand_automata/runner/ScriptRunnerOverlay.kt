@@ -3,18 +3,19 @@ package io.github.fate_grand_automata.runner
 import android.annotation.SuppressLint
 import android.app.Service
 import android.graphics.PixelFormat
+import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.ComposeView
 import dagger.hilt.android.scopes.ServiceScoped
 import io.github.fate_grand_automata.di.script.ScriptComponentBuilder
 import io.github.fate_grand_automata.prefs.core.CompletedRunsHolder
 import io.github.fate_grand_automata.prefs.core.PrefsCore
-import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
-import io.github.fate_grand_automata.scripts.fgagent.RunButton
+import io.github.fate_grand_automata.scripts.fgagent.RunLine
 import io.github.fate_grand_automata.ui.highlight.HighlightManager
+import io.github.fate_grand_automata.ui.runner.RunLineState
 import io.github.fate_grand_automata.ui.runner.ScriptRunnerUI
 import io.github.fate_grand_automata.ui.runner.ScriptRunnerUIAction
 import io.github.fate_grand_automata.ui.runner.ScriptRunnerUIState
@@ -59,26 +60,29 @@ class ScriptRunnerOverlay @Inject constructor(
         windowAnimations = android.R.style.Animation_Toast
     }
 
+    private val usualInsets =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) scriptCtrlBtnLayoutParams.fitInsetsTypes else 0
+
     init {
         require(service is ScriptRunnerService)
 
         layout = FakedComposeView(service) {
-            // The button would cover the cards of the lists
-            val isListMode = prefsCore.scriptMode.get() in listOf(ScriptModeEnum.AiAccount, ScriptModeEnum.AiParty)
-            val isReading = (isListMode || button.isAside) && uiStateHolder.uiState != ScriptRunnerUIState.Idle
-            LaunchedEffect(isReading) { if (isReading) stepAside() else stepBack() }
+            val state = uiStateHolder.uiState
+            val line = button.status?.takeIf { state != ScriptRunnerUIState.Idle }
+                ?.let { RunLineState(runLine, it, button.scan, state) }
+            // In the same frame, so that nobody sees the line at the place of the button
+            SideEffect { if (line != null) hang(line) else stepBack() }
 
             ScriptRunnerUI(
-                state = uiStateHolder.uiState,
+                state = state,
                 prefsCore = prefsCore,
                 completedRuns = completedRunsHolder.completedRuns,
                 updateState = { act(it) },
                 isRecording = uiStateHolder.isRecording,
                 enabled = uiStateHolder.isPlayButtonEnabled,
                 onDrag = { x, y -> onDrag(x, y) },
-                scan = button.scan,
-                isLongScreen = isLongScreen,
-                pixel = screenHeight / 1080f,
+                line = line,
+                unit = unit,
             )
         }.view
 
@@ -103,27 +107,71 @@ class ScriptRunnerOverlay @Inject constructor(
         windowManager.updateViewLayout(layout, scriptCtrlBtnLayoutParams)
     }
 
-    /** Where the user had the button before [stepAside] */
+    /** Where the user had the button before [hang] */
     private var home: Location? = null
 
-    /** The game has a button at the usual place, and the lists would be covered there. At the top, there is only a hint. */
-    private fun stepAside() {
-        home = Location(scriptCtrlBtnLayoutParams.x, scriptCtrlBtnLayoutParams.y)
-        moveButton(Location(screenHeight * RunButton.asideX(isLongScreen) / 1080, 0))
-    }
+    /** In pixels, see [RunLine] */
+    private val unit get() = display.metrics.let { minOf(it.widthPixels, it.heightPixels) } / RunLine.UNITS.toFloat()
+    private val screenWidth get() = display.metrics.let { maxOf(it.widthPixels, it.heightPixels) }
+    private val runLine get() = RunLine(screenWidth / unit)
 
-    private val screenHeight get() = display.metrics.let { minOf(it.widthPixels, it.heightPixels) }
-    private val isLongScreen
-        get() = display.metrics.let { maxOf(it.widthPixels, it.heightPixels) } * 9 > screenHeight * 16
+    /**
+     * What the run reads from the screen would be covered at the usual place, and the game has a button there. So during a run of
+     * the model everything is on one line at the upper edge. Its right end is what stays when it changes its length.
+     *
+     * The window gets the size of the line, because Android gives those that wrap their content no more than 320 dp at first, and
+     * Compose takes that.
+     */
+    private fun hang(line: RunLineState) {
+        val x = (screenWidth - line.right * unit).roundToInt()
+        val width = ((line.right - line.left) * unit).roundToInt()
+        val height = (line.height * unit).roundToInt()
+        val isThere = scriptCtrlBtnLayoutParams.let { it.x == x && it.width == width && it.height == height }
+        if (home != null && isThere) return
+
+        home = home ?: Location(scriptCtrlBtnLayoutParams.x, scriptCtrlBtnLayoutParams.y)
+        scriptCtrlBtnLayoutParams.run {
+            this.width = width
+            this.height = height
+            @SuppressLint("RtlHardcoded")
+            gravity = Gravity.RIGHT or Gravity.TOP
+            this.x = x
+            y = 0
+            flags = flags or WHOLE_SCREEN
+        }
+        fitInsets(false)
+        if (shown) windowManager.updateViewLayout(layout, scriptCtrlBtnLayoutParams)
+    }
 
     private fun stepBack() {
-        home?.let(::moveButton)
-        home = null
+        val home = home ?: return
+        this.home = null
+
+        scriptCtrlBtnLayoutParams.run {
+            width = WindowManager.LayoutParams.WRAP_CONTENT
+            height = WindowManager.LayoutParams.WRAP_CONTENT
+            @SuppressLint("RtlHardcoded")
+            gravity = Gravity.LEFT or Gravity.TOP
+            x = home.x
+            y = home.y
+            flags = flags and WHOLE_SCREEN.inv()
+        }
+        fitInsets(true)
+        if (shown) windowManager.updateViewLayout(layout, scriptCtrlBtnLayoutParams)
     }
 
-    private fun moveButton(to: Location) {
-        setPlayBtnLocation(to.x, to.y)
-        if (shown) windowManager.updateViewLayout(layout, scriptCtrlBtnLayoutParams)
+    /** The line has a place on the picture of the screen, which also shows what is behind a camera or a bar of the system. */
+    private fun fitInsets(isOn: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            scriptCtrlBtnLayoutParams.layoutInDisplayCutoutMode = if (isOn) {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+            } else {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            scriptCtrlBtnLayoutParams.fitInsetsTypes = if (isOn) usualInsets else 0
+        }
     }
 
     private fun restorePlayButtonLocation() {
@@ -237,5 +285,10 @@ class ScriptRunnerOverlay @Inject constructor(
                 scriptManager.showStatus(action.status)
             }
         }
+    }
+
+    private companion object {
+        const val WHOLE_SCREEN =
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
     }
 }

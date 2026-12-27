@@ -66,7 +66,6 @@ Vui lòng bật khả năng truy cập cho ứng dụng này từ cài đặt H�
 
 Nếu phiên bản FGO của bạn không được nhận diện hoặc chạy trong ứng dụng nhân bản, hãy chọn máy chủ của bạn tại %1$s &gt; %2$s &gt; %3$s."</string>
     <string name="error_no_screenshot_received">"Chức năng chụp màn hình không trả về hình ảnh nào. Hãy khởi động lại Laplace và cấp lại quyền chụp màn hình."</string>
-    <string name="error_no_suitable_target_ce_found">"Không tìm thấy CE mục tiêu phù hợp"</string>
     <string name="error_no_virtual_display">"Không thể thiết lập chụp màn hình. Hãy khởi động lại Laplace và cấp lại quyền chụp màn hình."</string>
     <string name="error_screen_capture_stopped">"Chức năng chụp màn hình đã bị dừng. Điều này xảy ra khi hệ thống hoặc một ứng dụng khác chiếm quyền chụp màn hình, hoặc khi màn hình hiển thị thay đổi. Hãy khởi động lại Laplace và cấp lại quyền chụp màn hình."</string>
     <string name="error_shizuku_connection_lost">"Laplace đã mất kết nối với Dịch vụ Shizuku.

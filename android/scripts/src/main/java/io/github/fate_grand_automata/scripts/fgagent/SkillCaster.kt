@@ -3,12 +3,14 @@ package io.github.fate_grand_automata.scripts.fgagent
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
+import io.github.fate_grand_automata.scripts.hud.BattleHudLayout
 import io.github.fate_grand_automata.scripts.hud.GrayImage
 import io.github.fate_grand_automata.scripts.hud.mean
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.OrderChangeMember
 import io.github.fate_grand_automata.scripts.models.ServantTarget
 import io.github.fate_grand_automata.scripts.models.Skill
+import io.github.fate_grand_automata.scripts.modules.BattleHudReader
 import io.github.lib_automata.Location
 import io.github.lib_automata.Region
 import io.github.lib_automata.dagger.ScriptScope
@@ -26,7 +28,11 @@ import kotlin.time.TimeSource
  * This is a port of `Executor` in `harness/executor.py` in FGAgent. Command Spells are not in here, and never will be.
  */
 @ScriptScope
-class SkillCaster @Inject constructor(api: IFgoAutomataApi, private val frontLine: FrontLine) : IFgoAutomataApi by api {
+class SkillCaster @Inject constructor(
+    api: IFgoAutomataApi,
+    private val frontLine: FrontLine,
+    private val hud: BattleHudReader,
+) : IFgoAutomataApi by api {
     /** Dialogs that a skill can open. The Attack button can stay visible behind them. */
     private enum class Dialog {
         /** Allies or NP cards */
@@ -238,7 +244,7 @@ class SkillCaster @Inject constructor(api: IFgoAutomataApi, private val frontLin
         }
     }
 
-    private fun attackButtonBrightness() = (ATTACK_FACE + locations.battle.attackClick)
+    private fun attackButtonBrightness() = (ATTACK_FACE + hud.layout.attackButton)
         .getPattern("Attack button")
         .use { GrayImage.of(it.pixels()).mean() }
 
@@ -259,7 +265,7 @@ class SkillCaster @Inject constructor(api: IFgoAutomataApi, private val frontLin
 
         const val SETTLE_LOOKS = 10
 
-        /** An even part of the Attack button above its text, from where it is tapped */
+        /** An even part of the Attack button above its text, from [BattleHudLayout.attackButton] */
         val ATTACK_FACE = Region(-100, -104, 147, 67)
 
         // From the middle of the screen

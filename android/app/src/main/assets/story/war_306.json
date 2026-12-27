@@ -1,4 +1,4 @@
-{"war":306,"battles":[
+{"war":306,"name":"올림포스","battles":[
 {"key":"3000602/1","name":"올림포스의 환대(전편)","phases":3,"limited":true,"field":[],"waves":[{"front":{"1":{"name":"Olympus Soldier","class_name":"lancer","max_hp":199577,"charge_max":4,"break_bars":[239492],"atk":9287,"attribute":"human","skill_count":1,"np_mult":5.0,"max_actions":3,"crit_rate":0.1}}}]},
 {"key":"3000602/2","name":"올림포스의 환대(전편)","phases":3,"limited":true,"field":[],"waves":[{"front":{"1":{"name":"Olympus Soldier","class_name":"lancer","max_hp":199577,"charge_max":4,"break_bars":[243483],"atk":9287,"attribute":"human","skill_count":1,"np_mult":5.0,"max_actions":3,"crit_rate":0.1}}}]},
 {"key":"3000602/3","name":"올림포스의 환대(전편)","phases":3,"field":[],"waves":[{"front":{"0":{"name":"Large-Scale Annihilator","class_name":"lancer","max_hp":272659,"charge_max":4,"atk":8877,"attribute":"sky","skill_count":1,"np_mult":5.0,"max_actions":3,"crit_rate":0.1},"2":{"name":"Olympus Soldier","class_name":"lancer","max_hp":185476,"charge_max":4,"atk":6089,"attribute":"human","skill_count":1,"np_mult":5.0,"max_actions":3,"crit_rate":0.1}}}]},

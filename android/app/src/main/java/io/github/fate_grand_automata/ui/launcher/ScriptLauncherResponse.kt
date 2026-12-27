@@ -9,15 +9,19 @@ sealed class ScriptLauncherResponse {
 
     data class GiftBox(val maxGoldEmberStackSize: Int, val maxGoldEmberTotalCount: Int) : ScriptLauncherResponse()
 
-    data class CEBomb(val targetRarity: Int) : ScriptLauncherResponse()
     data object SupportImageMaker : ScriptLauncherResponse()
     data object Battle : ScriptLauncherResponse()
     data object AiBattle : ScriptLauncherResponse()
     data object AiStory : ScriptLauncherResponse()
+    data object AiFreeQuests : ScriptLauncherResponse()
+    data object AiInterludes : ScriptLauncherResponse()
+    data object AiDaily : ScriptLauncherResponse()
     data class AiAccount(val scan: AccountScan) : ScriptLauncherResponse()
     data object AiParty : ScriptLauncherResponse()
 
-    data object ServantEnhancement : ScriptLauncherResponse()
+    /** @param ascends whether it goes on with an ascension at the highest level */
+    data class ServantLevel(val ascends: Boolean) : ScriptLauncherResponse()
+    data object CraftEssence : ScriptLauncherResponse()
 
     /**
      * Starts the skill upgrade with the levels chosen in the launcher.

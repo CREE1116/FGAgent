@@ -94,6 +94,8 @@ fun LaplaceWeb(page: LaplacePage, phone: Phone, api: LaplaceApi, onLeave: () -> 
     // The system can end the process that draws the pages
     var restarts by remember { mutableIntStateOf(0) }
 
+    LaunchedEffect(api) { api.warmUp() }
+
     val edges = systemEdges()
     LaunchedEffect(edges) { page.moveEdges(edges) }
 
@@ -155,6 +157,7 @@ private fun webView(context: Context, client: WebViewClient, bridge: Bridge) = W
     settings.javaScriptEnabled = true
     settings.allowFileAccess = false
     settings.allowContentAccess = false
+    settings.blockNetworkLoads = true
     webViewClient = client
     addJavascriptInterface(bridge, "Laplace")
     // `systemEdges` says it, as not every version knows what to do with these
@@ -191,7 +194,11 @@ private class PagesClient(
         val path = request.url.path.orEmpty().removePrefix("/").ifEmpty { "index.html" }
         val content = (if (request.url.host == HOST && request.method == "GET") read(path) else null)
             ?: return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), "".byteInputStream())
-        val headers = mapOf("Content-Security-Policy" to POLICY, "Cache-Control" to "no-cache")
+        // Pictures never change
+        val headers = mapOf(
+            "Content-Security-Policy" to POLICY,
+            "Cache-Control" to if (path.startsWith(API)) "private, max-age=604800" else "no-cache",
+        )
 
         return WebResourceResponse(typeOf(path), "utf-8", 200, "OK", headers, content.inputStream())
     }
@@ -225,6 +232,8 @@ private class PagesClient(
         "js" -> "text/javascript"
         "png" -> "image/png"
         "webp" -> "image/webp"
+        "svg" -> "image/svg+xml"
+        "ttf" -> "font/ttf"
         else -> "application/octet-stream"
     }
 
@@ -252,6 +261,6 @@ private const val HOST = "appassets.androidplatform.net"
 private const val HOME = "https://$HOST/"
 private const val POLICY = "default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
 
-/** `--bg` of `app.css`, for before the page is there */
-private val DARK = Color.parseColor("#001f25")
-private val LIGHT = Color.parseColor("#e6f0f4")
+/** `--ground-top` of `app.css`, for before the page is there */
+private val DARK = Color.parseColor("#2f80cf")
+private val LIGHT = Color.parseColor("#eaf2f7")

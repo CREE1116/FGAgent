@@ -178,14 +178,14 @@ fun partySettings(prefs: PrefsCore) = listOf(
     SwitchSetting(
         "story.materials",
         "AI가 강화 재료 쓰기",
-        "졌을 때 스킬 강화와 영기재림에 재료와 QP를 씁니다. 모자라면 수련장을 돌아 모읍니다. 전승결정과 성배는 쓰지 않습니다. 16:9 화면에서만 됩니다",
+        "졌을 때 스킬 강화와 영기재림에 재료와 QP를 씁니다. 모자라면 수련장을 돌아 모읍니다. 전승결정과 성배는 쓰지 않습니다",
         prefs.storyMaterials::get,
         prefs.storyMaterials::set,
     ),
     SwitchSetting(
         "story.summon",
         "AI가 프렌드 포인트로 소환",
-        "키울 방법이 더 없을 때 한 번에 최대 50회, 전투마다 세 번까지 소환합니다. 16:9 화면에서만 됩니다",
+        "키울 방법이 더 없을 때 한 번에 최대 50회, 전투마다 세 번까지 소환합니다",
         prefs.storySummons::get,
         prefs.storySummons::set,
     ),
@@ -193,9 +193,20 @@ fun partySettings(prefs: PrefsCore) = listOf(
         "story.summon_quartz",
         "AI가 성정석으로 소환",
         "키울 방법이 더 없고, 이 전투에 도움이 되는 서번트가 픽업 중일 때만 30개로 11회 소환합니다. " +
-            "성정석은 다른 데에는 쓰지 않습니다. 16:9 화면에서만 됩니다",
+            "30개가 안 되면 모자란 만큼 성정편을 교환합니다. 성정석은 다른 데에는 쓰지 않습니다",
         prefs.storyQuartzSummons::get,
         prefs.storyQuartzSummons::set,
+    ),
+)
+
+/** How everything looks. The page goes by the first one too. */
+fun lookSettings(prefs: PrefsCore) = listOf(
+    SwitchSetting(
+        "animations",
+        "애니메이션 연출",
+        "끄면 앱과 게임 위 창이 움직임 없이 바로 바뀌고, 진행 중 표시도 돌지 않습니다",
+        prefs.animations::get,
+        prefs.animations::set,
     ),
 )
 

@@ -25,6 +25,8 @@ Crops of screenshots, most of them from FGA's `docs/reference-images` (MIT, `../
 - `ally_hp_armor.png`: not from FGA. The HP of the first servant (x = 204, y = 618 at 1280x720), as the app sees it, with the armor of
   Gilgamesh behind it, which looks like half a digit
 - `battle_hud_wide_kr.png`: the numbers and gauges of the wide Korean battle screen (`Kr/battle`), everything else black
+- `battle_phone_*.png`: not from FGA. Two battle screens of a phone with 2340x1080, as big as the app sees them (1560x720), everything
+  black that is not read
 - `quest_row_*`, `quest_list_*`: not from FGA. Rows of the quest list on the second account: a new quest, one that is done, and
   the list while the NEXT mark over the row is at its highest and lowest place (it swings)
 - `party_ribbon_wide.png`, `party_status_wide.png`: not from FGA. The class ribbon (from y = 234) and the numbers (from y = 570)

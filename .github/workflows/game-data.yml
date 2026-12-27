@@ -1,0 +1,45 @@
+name: Look for new game data
+
+# Only looks. The data itself is made on a PC with `python -m harness.game_data update`, see docs/GAME_UPDATE.md.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 9 * * *"  # 18:30 in Korea, after the maintenance
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: "새 게임 데이터가 나왔습니다"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Compare with Atlas Academy
+        id: look
+        run: |
+          python -m harness.game_data status | tee status.txt
+          if grep -q "There is something new" status.txt; then echo "new=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Open an issue, if there is none yet
+        if: steps.look.outputs.new == 'true'
+        run: |
+          open=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq length)
+          if [ "$open" != "0" ]; then echo "There is one already"; exit 0; fi
+          {
+            echo "Atlas Academy의 자료가 앱에 든 것보다 새것입니다. 순서는 docs/GAME_UPDATE.md에 있습니다."
+            echo
+            echo '```'
+            cat status.txt
+            echo '```'
+          } > body.md
+          gh issue create --title "$TITLE" --body-file body.md

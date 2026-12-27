@@ -129,16 +129,16 @@ def _menu_text(frame: Frame, loc: Locations) -> str:
 
 
 def _battle_areas(frame: Frame, loc: Locations) -> list[Region]:
-    return [_figure_area(*loc.skill(slot, 0), figures.BATTLE) for slot in range(3)]
+    return [_figure_area(*loc.skill_place(slot, 0), figures.BATTLE) for slot in range(3)]
 
 
 def _battle_text(frame: Frame, loc: Locations) -> str:
     """Where the first skills are, and the servants behind them."""
-    skills, names = [loc.skill(slot, 0) for slot in range(3)], []
+    skills, names = [loc.skill_place(slot, 0) for slot in range(3)], []
     for skill in skills:
         seen = figures.find(sl.default_matcher(), frame.colour, skill.x * SCRIPT_TO_IMAGE, skill.y * SCRIPT_TO_IMAGE, figures.BATTLE)
         names.append(seen.face.spec if seen.sure(figures.BATTLE) else "?")
-    return f"{' '.join(f'{p.x:.0f} {p.y:.0f}' for p in skills)}\t{' '.join(names)}"
+    return f"{' '.join(f'{p.x:g} {p.y:g}' for p in skills)}\t{' '.join(names)}"
 
 
 SCREENS = {"support": (_support_areas, _support_text), "party": (_party_areas, _party_text),

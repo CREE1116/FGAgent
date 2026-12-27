@@ -21,6 +21,9 @@ interface AiFiles {
     /** To read which story quest is the next one */
     val questLetters: QuestLetters
 
+    /** For the weekly missions: what they say, and which quests have the enemies that they ask for */
+    val missions: MissionFiles
+
     /** For showing which model plays */
     val modelName: String
 

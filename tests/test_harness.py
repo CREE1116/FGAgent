@@ -22,7 +22,7 @@ from server.advisor import PolicyRunner, build_env_from_state_dict, resolve_defa
 from server.bridge_server import _normalize_request, decide, make_handler
 from harness import battle_ocr, device, logging_fmt
 from harness.__main__ import main
-from harness.battle_ocr import read_apples_left
+from harness.battle_ocr import BattleHud, read_apples_left, read_battle_hud
 from harness.choices import resolve_choices
 from harness.client import (
     BridgeClient, BridgeError, CardChain, CardPick, MasterSkill, OrderChange, ServantSkill, SetTarget, parse_action,
@@ -42,11 +42,11 @@ from harness.party_reader import (
     parse_skill_bar_text, party_support_slot, read_party_from_frames, support_tab,
 )
 from harness.recorder import FrameRecorder
-from harness.state import CARD_TEMPLATES, NEVER_READY, BattleState, Hand, HandCard
+from harness.state import CARD_TEMPLATES, MINI_FACE_SIMILARITY, NEVER_READY, BattleState, Hand, HandCard
 from harness.story_menu import BELOW
 from harness.vision import (
     ASSETS, DigitReader, Frame, dialog_kind, has_recommended_support_tab, is_apple, is_loading, load_template,
-    party_dot, read_enemy_gauge, read_mini_hand_colors, screen_name, skill_look, support_tabs_shown,
+    mini_card_owner, party_dot, read_enemy_gauge, read_mini_hand_colors, screen_name, skill_look, support_tabs_shown,
 )
 from sheba.servant_lookup import find_servant
 from simulator import MYSTIC_CODES, BattleEngine, CardChoice, Enemy
@@ -1665,11 +1665,73 @@ class WindowWorld(FakeWorld):
 
 @pytest.mark.parametrize("size", [(1920, 1080), (2340, 1080)])
 @pytest.mark.parametrize("template, x, y, tap", [
-    ("news_close", -259, 96, None), ("help_close", -68, 68, None), ("touch_screen", 107, 1348, 720)])
+    ("news_close", -259, 96, None), ("help_close", -68, 68, None), ("help_close", -408, 76, None),
+    ("touch_screen", 107, 1348, 720)])
 def test_what_is_in_front_of_the_quest_is_tapped_away(size, template, x, y, tap):
     world = WindowWorld(template, x, y, tap, size=size, after=("results",))
     assert navigate(world, farm={"runs": 1}).run().outcome == "done"
     assert world.closed and world.log.count("battle") == 1
+
+
+@pytest.mark.parametrize("size", [(1280, 720), (1920, 1080), (2340, 1080)])
+@pytest.mark.parametrize("left, right", [
+    ((255, 255, 255), (255, 255, 255)), ((90, 190, 60), (245, 250, 255)), ((250, 245, 240), (30, 25, 30))])
+def test_words_that_ask_for_a_tap_are_read_over_a_bright_picture(size, left, right):
+    """What a servant got at the end of a chapter comes with a picture. The words are white, with a blue light around them."""
+    geo, words = Geometry(*size), load_template("touch_screen", "Kr").astype(np.float32)
+    width = round(geo.right / 2)
+    picture = np.empty((720, width, 3), np.float32)
+    picture[:, : width // 2 + 40], picture[:, width // 2 + 40 :] = left, right
+    picture += np.random.default_rng(1).integers(-6, 7, picture.shape)
+    ink = np.zeros((720, width), np.float32)
+    ink[657 : 657 + words.shape[0], width // 2 - 49 : width // 2 - 49 + words.shape[1]] = np.clip((words - 60) / 160, 0, 1)
+    light = np.clip(.6 - .1 * cv2.distanceTransform((ink < .5).astype(np.uint8), cv2.DIST_L2, 5), 0, 1)
+
+    def screen(image):
+        return Frame(cv2.resize(np.clip(image, 0, 255).astype(np.uint8), size, interpolation=cv2.INTER_CUBIC), "Kr")
+
+    lit = picture * (1 - light[..., None]) + np.float32((255, 190, 90)) * light[..., None]
+    lit = lit * (1 - ink[..., None]) + 255 * ink[..., None]
+    assert screen_name(screen(picture), Locations(geo)) is None
+    assert screen_name(screen(lit), Locations(geo)) == "touch"
+
+
+class ExplainedWorld(FakeWorld):
+    """An explanation comes up over the support list, which can still be seen next to it: at once, or right before a tap."""
+
+    def __init__(self, taps_before, **kw):
+        super().__init__(server="Kr", story_bar=True, **kw)
+        self.taps_before, self.closed = taps_before, 0
+        self.at = Point(self.geo.right - 408, 76)
+
+    @property
+    def covered(self):
+        return self.mode == "support" and self.taps_before == 0
+
+    def screenshot(self):
+        if not self.covered:
+            return super().screenshot()
+        img = self.bg.copy()
+        self._center(img, "support_screen", self.loc.support_screen)
+        self._center(img, "help_close", Region(self.at.x - 50, self.at.y - 50, 100, 100))
+        return self._to_device(img)
+
+    def tap(self, x, y):
+        if self.mode == "support" and self.taps_before == 1:  # it takes this one
+            self.taps_before = 0
+        elif self.covered:
+            assert self._hit(x, y, self.at)
+            self.taps_before, self.closed = -1, self.closed + 1
+        else:
+            super().tap(x, y)
+
+
+@pytest.mark.parametrize("size", [(1920, 1080), (2340, 1080)])
+@pytest.mark.parametrize("taps_before", [0, 1])
+def test_an_explanation_over_the_support_list_is_closed(size, taps_before):
+    world = ExplainedWorld(taps_before, size=size, after=("results",))
+    assert navigate(world, farm={"runs": 1}, support={"class_tab": "saber"}).run().outcome == "done"
+    assert world.closed == 1 and world.tab == "saber" and world.log.count("battle") == 1
 
 
 class QuestionWorld(FakeWorld):
@@ -2009,9 +2071,10 @@ def test_story_closes_the_repeat_dialog_and_notices_free_quests():
 def test_story_looks_for_the_next_quest():
     world = FakeWorld(mode="menu")
     world.marked = False
-    world.swipe = lambda *a, **k: world.log.append("swipe")
+    world.swipe = lambda x, y, to_x, to_y, *a: world.log.append("up" if to_y > y else "down")
     assert navigate(world, "story").run().outcome == "no_story_quest"
-    assert world.log == ["swipe"] * 8  # after some looks, and there is no button that leads back
+    # After some looks, and there is no button that leads back. The quest can be above the place where the list opens
+    assert world.log == ["up"] * 5 + ["down"] * 14
     world.log.clear()
 
     def appear(*a, **k):
@@ -3371,6 +3434,15 @@ def mini_screen(sample, size=(1920, 1080)):
     return real_screen(f"mini_hand_{sample}", 1440, 600, size)
 
 
+def on_wide_screen(img, size, x, y):
+    """What a 1920x1080 screenshot shows would be at another place on a wide screen: (x, y) in pixels at height 1080."""
+    width = round(size[0] * 1080 / size[1])
+    out = np.zeros((1080, width, 3), np.uint8)
+    part = img[max(-y, 0) : 1080 - max(y, 0), : min(1920, width - x)]
+    out[max(y, 0) : max(y, 0) + part.shape[0], x : x + part.shape[1]] = part
+    return out if size[1] == 1080 else cv2.resize(out, size, interpolation=cv2.INTER_AREA)
+
+
 def real_faces():
     """Artoria's slot gets Arcueid's face, the next Waver's, the third Koyanskaya's."""
     faces = sample_picture("mini_hand_faces.png", cv2.IMREAD_GRAYSCALE)
@@ -3384,6 +3456,50 @@ def test_mini_card_colours_on_real_screens(size):
         img = mini_screen(hand, size)
         assert read_mini_hand_colors(img, loc) == list(hand) == read_mini_hand_colors(Frame(img, "Kr"), loc)
     assert read_mini_hand_colors(mini_screen("dealing", size), loc) is None  # the last card is still on its way
+
+
+WIDE_SIZES = [(1544, 720), (2220, 1080), (2340, 1080), (2400, 1080), (3088, 1440)]
+
+
+@pytest.mark.parametrize("size", WIDE_SIZES)
+def test_mini_cards_on_wide_screens(size):
+    """Measured on phones: the Attack button is 128 pixels further from the right edge than on 16:9, and as high."""
+    def owners(img, loc):
+        return [mini_card_owner(Frame(img, "Kr"), loc, i, dict(enumerate(real_faces())), 2, MINI_FACE_SIMILARITY) for i in range(5)]
+
+    loc = Locations(Geometry(*size))
+    assert loc.wide
+    x = round(size[0] * 1080 / size[1]) - 1920 - 128
+    for hand in MINI_HANDS:
+        img = on_wide_screen(mini_screen(hand), size, x, 0)
+        assert read_mini_hand_colors(img, loc) == list(hand)
+        assert owners(img, loc) == owners(mini_screen(hand), Locations(Geometry(1920, 1080)))
+
+
+@pytest.mark.parametrize("size", WIDE_SIZES)
+def test_skill_icons_on_wide_screens(size):
+    """Measured on phones: they are 75 pixels further from the left edge than on 16:9, and 33 higher."""
+    img = np.zeros((1080, 1920, 3), np.uint8)
+    img[800:930, 20:1420] = np.vsplit(sample_picture("skill_icons.png"), 2)[1]
+    frame, loc = Frame(on_wide_screen(img, size, 75, -33), "Kr"), Locations(Geometry(*size))
+    assert ([skill_look(frame, loc, s, k) for s in range(3) for k in range(3)]
+            == ["ready", None, None, "ready", "cooldown", *["ready"] * 4])
+
+
+@pytest.mark.parametrize("name,hand,looks,hud", [
+    ("forest", "BAAQQ", [["ready"] * 3, ["ready", "ready", None], ["ready", "ready", "cooldown"]],
+     ([14175, 7575, 19382], [80, 0, 20], [1672, 2225, 1672], 9, (2, 3))),
+    ("fuyuki", "ABQQB", [["ready", None, None], ["ready"] * 3, ["ready"] * 3],
+     ([7575, 14175, 19382], [80, 0, 70], [2207, 1004, 1807], 0, (1, 1))),
+])
+def test_battle_screens_of_a_phone(name, hand, looks, hud):
+    """Real screenshots of 2340x1080, where the app opened the card screen every turn because it looked beside the cards."""
+    frame = Frame(sample_picture(f"battle_phone_{name}.png"), "Kr")
+    loc = Locations(frame.geo, "Kr")
+    assert loc.wide
+    assert read_mini_hand_colors(frame, loc) == list(hand)
+    assert [[skill_look(frame, loc, s, k) for k in range(3)] for s in range(3)] == looks
+    assert read_battle_hud(frame, loc) == BattleHud(*hud)
 
 
 def test_unclear_mini_cards_read_as_none():

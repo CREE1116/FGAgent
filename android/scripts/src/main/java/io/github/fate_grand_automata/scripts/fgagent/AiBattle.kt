@@ -15,8 +15,25 @@ class AiBattle @Inject constructor(exitManager: ExitManager, api: IFgoAutomataAp
         exitManager,
         api,
         parts,
-        setOf(Screen.Battle, Screen.Defeated, Screen.Results, Screen.SupportList, Screen.Party, Screen.Story),
+        setOf(
+            Screen.Battle,
+            Screen.Defeated,
+            Screen.Results,
+            Screen.SupportList,
+            Screen.PartyRules,
+            Screen.AutoParty,
+            Screen.AutoPartyDone,
+            Screen.Party,
+            Screen.Story,
+        ),
     ) {
-    /** Only [Screen.Results] are left. */
-    override fun on(screen: Screen) = ExitReason.Won
+    override fun on(screen: Screen): ExitReason? = when (screen) {
+        Screen.Results -> ExitReason.Won
+
+        // What the game says about the party
+        else -> {
+            pass(screen)
+            null
+        }
+    }
 }

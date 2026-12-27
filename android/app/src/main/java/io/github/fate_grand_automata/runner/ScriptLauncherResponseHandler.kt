@@ -45,11 +45,7 @@ class ScriptLauncherResponseHandler @Inject constructor(
 
             ScriptLauncherResponse.SupportImageMaker -> ScriptModeEnum.SupportImageMaker
 
-            is ScriptLauncherResponse.CEBomb -> {
-                prefs.ceBombTargetRarity = resp.targetRarity
-
-                ScriptModeEnum.CEBomb
-            }
+            ScriptLauncherResponse.CraftEssence -> ScriptModeEnum.CraftEssence
 
             is ScriptLauncherResponse.Battle -> {
                 ScriptModeEnum.Battle
@@ -59,6 +55,12 @@ class ScriptLauncherResponseHandler @Inject constructor(
 
             ScriptLauncherResponse.AiStory -> ScriptModeEnum.AiStory
 
+            ScriptLauncherResponse.AiFreeQuests -> ScriptModeEnum.AiFreeQuests
+
+            ScriptLauncherResponse.AiInterludes -> ScriptModeEnum.AiInterludes
+
+            ScriptLauncherResponse.AiDaily -> ScriptModeEnum.AiDaily
+
             is ScriptLauncherResponse.AiAccount -> {
                 accountFiles.scan = resp.scan
 
@@ -67,7 +69,10 @@ class ScriptLauncherResponseHandler @Inject constructor(
 
             ScriptLauncherResponse.AiParty -> ScriptModeEnum.AiParty
 
-            is ScriptLauncherResponse.ServantEnhancement -> {
+            is ScriptLauncherResponse.ServantLevel -> {
+                prefs.servant.shouldRedirectAscension = resp.ascends
+                prefs.servant.shouldPerformAscension = resp.ascends
+
                 ScriptModeEnum.ServantLevel
             }
 

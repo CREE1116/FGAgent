@@ -15,8 +15,8 @@ data class StoryFriend(val servant: Int, val level: Int) {
  *
  * @param members the own servants, two for the front line first
  * @param friends the strength with each, the best first
- * @param before the chance to win with the party of the last battle, `null` = there is none
- * @param after and with the best one, which may be another
+ * @param before what the model expects of the party that is in the game, `null` = there is none
+ * @param after and of the best one, which may be another
  * @param isKept whether it is still that party
  */
 class StoryParty(
@@ -25,8 +25,8 @@ class StoryParty(
     val members: List<PartyMember>,
     val forecast: DeckForecast,
     val friends: List<Pair<StoryFriend, Float>> = emptyList(),
-    val before: Float? = null,
-    val after: Float? = null,
+    val before: DeckForecast? = null,
+    val after: DeckForecast? = null,
     val isKept: Boolean = false,
 ) {
     /**
@@ -48,7 +48,8 @@ class StoryParty(
         val party = if (before == null || after == null) {
             "파티: 이 전투에 맞춰 새로 짬"
         } else {
-            "파티: ${if (isKept) "그대로 둠" else "바꿈"}. 예상 승률이 지금 파티로는 ${percent(before)}, 새로 짜면 ${percent(after)}"
+            "파티: ${if (isKept) "그대로 둠" else "바꿈"}. 지금 파티는 ${percent(before.win)}에 ${points(before.strength)}, " +
+                "새로 짜면 ${percent(after.win)}에 ${points(after.strength)}"
         }
 
         return listOf(why, party)
@@ -103,6 +104,7 @@ class StoryPlanner(
     private val book: DeckBook,
     private val rating: DeckRating,
     private val keepWithin: Double = KEEP_WITHIN,
+    private val keepWithinStrength: Double = KEEP_WITHIN_STRENGTH,
 ) {
     /**
      * Whom the model would borrow for this battle if everybody was in the support list
@@ -127,8 +129,8 @@ class StoryPlanner(
 
     /**
      * @param limit what the own servants may cost, if that is known
-     * @param current the own servants of the last battle. They stay if they are about as likely to win, because it takes the
-     * game more than a minute to change them
+     * @param current the own servants who are in the game now. They stay if they are about as good, because it takes the game
+     * more than a minute to change them
      * @param maxParties only tries the first ones, which is quicker
      * @throws IllegalArgumentException if there is no such party
      */
@@ -161,7 +163,8 @@ class StoryPlanner(
         val new = options.indices.maxWith(order)
         // With each friend, it is the first one
         val old = same?.let { options.indices.step(parties.size).maxWith(order) }
-        val isKept = old != null && forecasts[old].win.toDouble() >= forecasts[new].win - keepWithin
+        val isKept = old != null && forecasts[old].win.toDouble() >= forecasts[new].win - keepWithin &&
+            forecasts[old].strength.toDouble() >= forecasts[new].strength - keepWithinStrength
         val best = if (isKept) old else new
         val (friend, party, _) = options[best]
         // Of each friend with this party, or the best one for that friend
@@ -178,8 +181,8 @@ class StoryPlanner(
             members,
             forecasts[best],
             friends = each.sortedWith(order.reversed()).map { options[it].first to forecasts[it].strength },
-            before = old?.let { forecasts[it].win },
-            after = old?.let { forecasts[new].win },
+            before = old?.let { forecasts[it] },
+            after = old?.let { forecasts[new] },
             isKept = isKept,
         )
     }
@@ -210,8 +213,9 @@ class StoryPlanner(
 /** In the front line, from 0. The model rates every place in it the same. */
 private const val FRIEND_PLACE = 2
 
-/** How much less likely to win the party of the last battle may be if it stays. `harness/story_party.py` says why. */
+/** How much less likely to win the party of the game may be if it stays, and how much weaker. `harness/story_party.py` says why. */
 private const val KEEP_WITHIN = .1
+private const val KEEP_WITHIN_STRENGTH = .05
 
 /** The level that most friends have */
 private const val WISH_LEVEL = 90

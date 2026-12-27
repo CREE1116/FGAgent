@@ -62,16 +62,21 @@ class StoryPlannerTest {
         val best = planner.plan(account, quest, friends)
         val other = listOf(PartyMember(15, 1), PartyMember(64, 1), PartyMember(17, 1))
         fun with(within: Double, party: List<PartyMember> = other) =
-            StoryPlanner(Decks.book, Decks.net, within).plan(account, quest, friends, current = party)
+            StoryPlanner(Decks.book, Decks.net, within, within).plan(account, quest, friends, current = party)
 
         assertNull(best.before)
         val kept = with(1.0)
-        assertTrue(kept.isKept && kept.before == kept.forecast.win)
+        assertTrue(kept.isKept && kept.before == kept.forecast)
         assertEquals(listOf(15 to 50, 64 to 50, 17 to 50), kept.members.map { it.servant to it.level })
         val new = with(-1.0)
         assertFalse(new.isKept)
         assertEquals(kept.before, new.before)
         assertEquals(best.members to best.friend, new.members to new.friend)
+        // Even if it wins as often, it goes if it is much weaker
+        assertTrue(kept.before!!.strength < best.forecast.strength)
+        assertFalse(
+            StoryPlanner(Decks.book, Decks.net, 1.0, 0.0).plan(account, quest, friends, current = other).isKept,
+        )
         // The account does not have these any more
         assertNull(with(1.0, other + PartyMember(2, 1)).before)
         assertNull(with(1.0, listOf(PartyMember(15, 1), PartyMember(64, 1, craftEssence = 34))).before)

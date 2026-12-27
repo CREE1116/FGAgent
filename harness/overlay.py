@@ -26,9 +26,9 @@ import numpy as np
 Rect = tuple[int, int, int, int]  # left, top, right, bottom
 
 # The dark colours of ui/app.css, as FGA's overlay is always dark
-SURFACE, RAISED, LINE, TEXT, MUTED = "#062b33", "#123c46", "#2b6370", "#dcf3f8", "#93b5bd"
-PRIMARY, ON_PRIMARY, GO, ON_GO, STOP, ON_STOP, BAD = "#8fcdff", "#00304b", "#56dbc5", "#00302a", "#cf6679", "#ffffff", "#ffb4ab"
-CLEAR = "#04222a"  # not drawn at all; close to the surface, so that soft edges do not get a bright rim
+SURFACE, RAISED, LINE, TEXT, MUTED = "#0a2750", "#123a70", "#3c659c", "#eaf4fb", "#a3bfd8"
+PRIMARY, ON_PRIMARY, GO, ON_GO, STOP, ON_STOP, BAD = "#8fd0f5", "#06224a", "#1f6fd0", "#ffffff", "#b8485c", "#ffffff", "#ffb4ab"
+CLEAR = "#081f42"  # not drawn at all; close to the surface, so that soft edges do not get a bright rim
 FONT = "Malgun Gothic"
 
 BUTTON, PILL, STOP_W, MARGIN, PANEL_W = 56, 116, 104, 12, 396  # at 100% scaling

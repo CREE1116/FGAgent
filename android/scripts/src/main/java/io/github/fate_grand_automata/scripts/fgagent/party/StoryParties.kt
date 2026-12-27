@@ -11,7 +11,6 @@ import io.github.fate_grand_automata.scripts.fgagent.NextQuest
 import io.github.fate_grand_automata.scripts.fgagent.PartyCards
 import io.github.fate_grand_automata.scripts.fgagent.PartyFinder
 import io.github.fate_grand_automata.scripts.fgagent.QuestRowReader
-import io.github.fate_grand_automata.scripts.fgagent.RunButton
 import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.StoryBattle
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
@@ -50,7 +49,6 @@ class StoryParties @Inject constructor(
     private val scanner: AccountScanner,
     private val finder: PartyFinder,
     private val shown: ShownPartyReader,
-    private val button: RunButton,
 ) : IFgoAutomataApi by api {
     private val quests by lazy { QuestRowReader(files.questLetters, files.storyBattles) }
     private val costs by lazy { PartyCosts(accounts.catalog) }
@@ -66,6 +64,10 @@ class StoryParties @Inject constructor(
 
     /** What the quest list said last. `null` if that isn't a quest of the story. */
     private var quest: NextQuest? = null
+
+    /** Of the quest that was read from the quest list. `null` if that isn't one of those that are known. */
+    var place: StoryBattle.Place? = null
+        private set
 
     /** For the battle that is about to start */
     private var plan: StoryParty? = null
@@ -88,21 +90,32 @@ class StoryParties @Inject constructor(
         if (!isOn) return true
 
         quest = quests.read(screen, at)
-        quest?.let { log("Next quest: $it") }
+        quest?.let {
+            place = it.place
+            log("Next quest: $it")
+        }
 
         return quest != null
     }
 
     /**
-     * The party of the last battle stays if it is about as good as the best one. Not where it was lost: there the best one goes,
-     * or somebody who was raised for this battle could be left out.
+     * The party of the game stays if it is about as good as the best one. Not after a servant has become stronger, or where it
+     * has lost: there the best one goes, or somebody who was raised could be left out.
      */
     fun onLost(battle: String) {
         lost += battle
     }
 
+    /** What was read is about a battle that is over */
+    fun forgetPlace() {
+        place = null
+    }
+
     /** After [note] has failed for good */
-    fun warnOfUnknown() = log("The next quest is not one of those that are known, so no party is chosen for it")
+    fun warnOfUnknown() {
+        place = null
+        log("The next quest is not one of those that are known, so no party is chosen for it")
+    }
 
     // -- choosing ---------------------------------------------------------------------------------
 
@@ -172,8 +185,13 @@ class StoryParties @Inject constructor(
         get() = waves.sumOf { wave -> (wave.front.values + wave.reserve).sumOf { it.maxHp + it.breakBars.sum() } }
 
     /** @throws IllegalArgumentException if there is no such party */
-    private fun plan(battle: DeckStoryBattle, friends: List<StoryFriend>, limit: Int?) = withPlanner {
-        plan(roster(), decks.deckStories.quest(battle), friends, limit?.let(::costLimit), partyToKeep(battle))
+    private fun plan(
+        battle: DeckStoryBattle,
+        friends: List<StoryFriend>,
+        limit: Int?,
+        keep: List<PartyMember> = partyToKeep(battle),
+    ) = withPlanner {
+        plan(roster(), decks.deckStories.quest(battle), friends, limit?.let(::costLimit), keep)
     }
 
     /** @throws IllegalArgumentException if there is no party for this battle */
@@ -189,7 +207,7 @@ class StoryParties @Inject constructor(
     private fun roster() = DeckRoster.of(accounts.account(), decks.deckBook)
 
     private fun partyToKeep(battle: DeckStoryBattle) =
-        if (battle.key in lost) emptyList() else accounts.account().storyParty
+        accounts.account().run { if (battle.key in lost || isPartyOutdated) emptyList() else storyParty }
 
     /** What a party may cost, and what the servants and Craft Essences do */
     fun costLimit(limit: Int) = DeckLimit(limit) { servant, ce -> costs.of(servant.number, ce?.number) }
@@ -205,30 +223,48 @@ class StoryParties @Inject constructor(
         // The next battle is another one
         started = quest?.hardest
         quest = null
-        val plan = plan ?: return
+        var plan = plan ?: return
         this.plan = null
         val party = prefs.recommendedParty
         var before: Int? = null
         try {
             before = walk.number()
             walk.show(party)
-            val known = accounts.account().storyParty
-            if (isThere(plan, known)) {
+            val account = accounts.account()
+            val known = account.storyParty
+            val battle = decks.deckStories.battle(plan.battle)!!
+            var keep = partyToKeep(battle)
+            val there = insteadOf(plan, known)
+            if (there == null) {
                 log("Party $party is the right one already")
                 accounts.setStoryParty(plan.members)
                 return
             }
+            // Only what is in the game is a reason not to change it, whatever was put in before
+            val changed = there.support?.takeIf {
+                battle.key !in lost
+            }?.let { there.party.changedFrom(known, it, account) }
+            if (changed != null && (changed.isNotEmpty() || plan.isKept)) {
+                log("Somebody has changed party $party, so that one counts as the party of now")
+                keep = changed
+                val new = tryFor(battle) { plan(battle, listOf(plan.friend), account.partyLimit, changed) }
+                if (new != null) {
+                    log(new.reasons(::nameOf).last())
+                    if (new.isKept) {
+                        accounts.setStoryParty(new.members)
+                        return
+                    }
+                    plan = new
+                }
+            }
             log("Putting the chosen party into party $party: ${plan.members.joinToString { "No.${it.servant}" }}")
             var put = plan.members
-            button.isAside = true
-            walk.putHere(party, known) { limit -> members(plan, limit).also { put = it } }
+            walk.putHere(party, known) { limit -> members(plan, limit, keep).also { put = it } }
             accounts.setStoryParty(put)
         } catch (e: PartyException) {
             keep(before ?: party, e)
         } catch (e: ScreenLostException) {
             keep(before ?: party, e)
-        } finally {
-            button.isAside = false
         }
     }
 
@@ -239,27 +275,35 @@ class StoryParties @Inject constructor(
     }
 
     /** @param limit what the game allows. It grows with the level of the Master */
-    private fun members(plan: StoryParty, limit: Int): List<PartyMember> {
+    private fun members(plan: StoryParty, limit: Int, keep: List<PartyMember>): List<PartyMember> {
         if (limit == accounts.account().partyLimit) return plan.members
         accounts.setPartyLimit(limit)
 
         return try {
-            plan(decks.deckStories.battle(plan.battle)!!, listOf(plan.friend), limit).members
+            plan(decks.deckStories.battle(plan.battle)!!, listOf(plan.friend), limit, keep).members
         } catch (_: IllegalArgumentException) {
             throw PartyException(PartyProblem.TooExpensive)
         }
     }
 
-    /**
-     * Whether the party on the screen has the same servants and Craft Essences. If it seems to be another one, the pictures may
-     * still be loading: a second look costs much less than to put somebody in again.
-     */
-    private fun isThere(plan: StoryParty, known: List<PartyMember>) = (0 until LOOKS).any { look ->
-        if (look > 0) 1.seconds.wait()
-        val picture = hud.screenshot()
+    /** @param support its place, `null` if that isn't clear */
+    private class Seen(val party: ShownParty, val support: Int?)
 
-        finder.partyScreen.supportPlace(picture, centerX = picture.width)
-            ?.let { plan.members.areIn(shown.read(picture), it, known) } == true
+    /**
+     * What is on the screen instead of the party of the plan, `null` if it has the same servants and Craft Essences. If it seems
+     * to be another one, the pictures may still be loading: a second look costs much less than to put somebody in again.
+     */
+    private fun insteadOf(plan: StoryParty, known: List<PartyMember>): Seen? {
+        var seen: Seen? = null
+        repeat(LOOKS) { look ->
+            if (look > 0) 1.seconds.wait()
+            val picture = hud.screenshot()
+            val now = Seen(shown.read(picture), finder.partyScreen.supportPlace(picture, centerX = picture.width))
+            if (now.support != null && plan.members.areIn(now.party, now.support, known)) return null
+            seen = now
+        }
+
+        return seen
     }
 
     private fun log(text: String) = messages.log(ScriptLog.FgAgent(text))

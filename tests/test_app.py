@@ -454,7 +454,7 @@ def test_account(app):
     account = app.account()
     mash, other = account["servants"]
     assert (mash["collection_no"], mash["name"], mash["level"], mash["skill_levels"]) == (1, "마슈", 80, [10, 9, 9])
-    assert mash["simulated"] and not other["simulated"] and other["collection_no"] == 434
+    assert app.unknown() == {"servants": [434]} and other["collection_no"] == 434
     assert not account["updatable"]  # these were entered by hand
     assert account["materials"] == {"embers": {"5*/ALL": 3}, "ce_exp": {"4*": 11}} and account["updated"]
     assert account["ces"] == [{"collection_no": 34, "name": "컬", "face": None}]  # no pictures were downloaded

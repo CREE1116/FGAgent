@@ -46,7 +46,7 @@ UI = Path(__file__).with_name("ui")
 MAX_BODY = 64 * 1024
 FACE_FILE = re.compile(r"f_\d+\.png")
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml",
-         ".png": "image/png", ".webmanifest": "application/manifest+json"}
+         ".png": "image/png", ".webp": "image/webp", ".ttf": "font/ttf", ".webmanifest": "application/manifest+json"}
 
 
 class AppError(ValueError):
@@ -151,6 +151,8 @@ SETTINGS: list[dict[str, Any]] = [
         _switch("farm.decline_friend_request", "친구 신청 거절"),
         _counts("policy.keep_apples", "남겨 둘 사과", {k: v for k, v in APPLE_NAMES.items() if k != "none"},
                 "남은 수가 여기에 닿으면 더 먹지 않고 멈춥니다")]},
+    {"id": "look", "title": "화면", "place": "app", "items": [
+        _switch("animations", "애니메이션 연출", "끄면 화면이 움직임 없이 바로 바뀝니다")]},
     {"id": "delays", "title": "딜레이", "place": "advanced", "items": [
         _delay("multiplier", "딜레이 배율", "아래 값을 포함한 모든 대기 시간에 곱합니다. 높이면 느려지고, 낮추면 빨라지는 대신 화면을 잘못 읽을 수 있습니다",
                0.5, 2, "배"),
@@ -331,9 +333,9 @@ class App:
         from sheba.servant_lookup import find_servant
 
         roster, faces = load_roster(self.roster_path), self._faces()
-        out = [self._servant(e, _collection_no(e["name"]), find_servant(e["name"]).class_name, faces, True)
+        out = [self._servant(e, _collection_no(e["name"]), find_servant(e["name"]).class_name, faces)
                for e in roster["servants"]]
-        out += [self._servant(e, e["collection_no"], e["class"], faces, False)
+        out += [self._servant(e, e["collection_no"], e["class"], faces)
                 for e in roster.get("_unsupported_servants", ())]
         return {"exists": True, "servants": out, "ces": self._ces(roster),
                 "materials": {**roster.get("_materials", {}), "ce_exp": roster.get("_ce_exp", {})},
@@ -341,13 +343,13 @@ class App:
                 "updated": self.roster_path.stat().st_mtime}
 
     @staticmethod
-    def _servant(e: dict[str, Any], number: int, class_name: str, faces: dict[int, Any], known: bool) -> dict[str, Any]:
+    def _servant(e: dict[str, Any], number: int, class_name: str, faces: dict[int, Any]) -> dict[str, Any]:
         face = faces.get(number)
         return {"collection_no": number, "name": e.get("_name_kr") or (face.name if face else e.get("name", f"No.{number}")),
                 "class": class_name.lower(), "rarity": face.rarity if face else None, "level": e.get("level"), "max_level": e.get("_max_level"),
                 "np_level": e.get("np_level"), "skill_levels": e.get("skill_levels"),
                 "locked_skills": e.get("_locked_skills", []), "append_skills": e.get("_append_skills"),
-                "cards": e.get("_cards", 1), "face": face.file if face else None, "simulated": known}
+                "cards": e.get("_cards", 1), "face": face.file if face else None}
 
     def _ces(self, roster: dict[str, Any]) -> list[dict[str, Any]]:
         faces = self._faces("ces")
@@ -456,6 +458,11 @@ class App:
         """Every battle of the main story. Apart from `mock`, which the page asks for again and again."""
         return {"wars": story_battles()}
 
+    def unknown(self) -> dict[str, Any]:
+        """Servants of the account that no mock battle can use yet"""
+        roster = load_roster(self.roster_path)
+        return {"servants": [e["collection_no"] for e in roster.get("_unsupported_servants", ())]}
+
     def stop_mock(self) -> dict[str, Any]:
         self.planner.stop()
         self._quest = ""
@@ -519,7 +526,7 @@ class App:
             faces = self._faces("ces") if item["value"] else {}
             item["chosen"] = [self._named_ce(faces[n]) if n in faces else {"collection_no": n, "name": f"No.{n}"}
                               for n in item["value"]]
-        return {"groups": groups, "locked": LOCKED, "about": "바꾸면 바로 저장되고, 다음 실행부터 적용됩니다. 반복 횟수와 사과는 게임 위의 시작 버튼에서 정합니다"}
+        return {"groups": groups, "locked": LOCKED, "about": "바꾸면 바로 저장되고, 다음 실행부터 적용됩니다. 반복 횟수와 사과는 시작 버튼에서 정합니다"}
 
     def change_settings(self, changes: Any) -> dict[str, Any]:
         """{"farm.runs": 3, ...}. Everything else in the file stays as it is. Nothing is saved if one value is wrong."""
@@ -551,7 +558,7 @@ class App:
 def make_handler(app: App, key: str = ""):
     """`key`: needed for every call, for when other devices can reach this server. The pages themselves are public."""
     gets = {"/api/state": app.state, "/api/account": app.account, "/api/settings": app.settings, "/api/mock": app.mock, "/api/mock/battles": app.mock_battles,
-            "/api/ces": app.all_ces}
+            "/api/mock/unknown": app.unknown, "/api/ces": app.all_ces}
     posts = {"/api/run": lambda body: app.run(body.get("mode")), "/api/stop": lambda body: app.stop(),
              "/api/settings": lambda body: app.change_settings(body.get("changes")),
              "/api/mock": lambda body: app.start_mock(body.get("quest"), body.get("effort", "normal")),

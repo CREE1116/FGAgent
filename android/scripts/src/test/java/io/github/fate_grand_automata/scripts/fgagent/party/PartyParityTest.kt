@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.scripts.fgagent.party
 
 import io.github.fate_grand_automata.scripts.fgagent.PartyScreenReader
+import io.github.fate_grand_automata.scripts.fgagent.RunActivity
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountSamples
 import io.github.fate_grand_automata.scripts.fgagent.account.ListLayout
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark
@@ -11,12 +12,12 @@ import org.junit.jupiter.api.TestFactory
 import kotlin.test.assertEquals
 
 /** The party screen has to read the same here as in FGAgent (`python -m harness.port_account party`). */
-class PartyParityTest {
+open class PartyParityTest {
     private val readers by lazy { PartyReaders.of(AccountSamples.readers, AccountSamples.pictures("item_digits")) }
 
     @TestFactory
     fun parties() = AccountSamples.each("parties") { (file, number, cancel, words) ->
-        val picture = AccountSamples.picture(file)
+        val picture = AccountSamples.picture(file, RunActivity.Party)
         val seen = listOf(
             "select" to MenuWord.Select,
             "support" to MenuWord.Support,
@@ -40,7 +41,7 @@ class PartyParityTest {
 
         return shown.map { (name, isShown) ->
             DynamicTest.dynamicTest(name) {
-                val picture = AccountSamples.picture("battle_party_$name.png")
+                val picture = AccountSamples.picture("battle_party_$name.png", RunActivity.Party)
 
                 assertEquals(isShown, reader.isShown(picture))
                 assertEquals(!isShown, readers.menus.find(picture, MenuMark.CancelChanges) != null)
@@ -50,14 +51,14 @@ class PartyParityTest {
         } + AccountSamples.lines("parties").map { it.substringBefore('\t') }.map { file ->
             // One of them is from before a battle too
             DynamicTest.dynamicTest(file) {
-                assertEquals(file == "parties-01.png", reader.isShown(AccountSamples.picture(file)))
+                assertEquals(file == "parties-01.png", reader.isShown(AccountSamples.picture(file, RunActivity.Party)))
             }
         }
     }
 
     @TestFactory
     fun lists() = AccountSamples.each("party_lists") { (file, kind, cost, tiles) ->
-        val picture = AccountSamples.picture(file)
+        val picture = AccountSamples.picture(file, RunActivity.Party)
         val layout = if (kind == "ces") ListLayout.PartyCraftEssences else ListLayout.PartyServants
 
         assertEquals(cost.split("/").map { it.toInt() }, readers.cost(picture)?.let { listOf(it.used, it.limit) })

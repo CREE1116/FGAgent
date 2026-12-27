@@ -4,6 +4,9 @@ import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
+import io.github.fate_grand_automata.scripts.fgagent.RunActivity
+import io.github.fate_grand_automata.scripts.fgagent.RunButton
+import io.github.fate_grand_automata.scripts.fgagent.RunStatus
 import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
 import io.github.fate_grand_automata.scripts.fgagent.account.LiveMenuScreen
@@ -25,6 +28,7 @@ class AiParty @Inject constructor(
     private val aiFiles: AiFiles,
     private val request: PartyRequest,
     private val shown: ShownPartyReader,
+    private val button: RunButton,
 ) : EntryPoint(exitManager),
     IFgoAutomataApi by api {
     sealed class ExitReason(val cause: Exception? = null) {
@@ -45,9 +49,16 @@ class AiParty @Inject constructor(
 
     override fun script(): Nothing {
         val party = request.number
+        button.status = RunStatus(RunActivity.Party)
         val reason = try {
             if (prefs.gameServer is GameServer.Kr) {
-                ExitReason.Done(walk().put(party) { request.members(it) ?: throw PartyException(PartyProblem.NoParty) })
+                var members = emptyList<PartyMember>()
+                val cost = walk().put(party) { limit ->
+                    (request.members(limit) ?: throw PartyException(PartyProblem.NoParty)).also { members = it }
+                }
+                // Otherwise the story would take the one from before for the party of now, and put that in again
+                files.setStoryParty(members)
+                ExitReason.Done(cost)
             } else {
                 ExitReason.OtherServer
             }
@@ -59,6 +70,8 @@ class AiParty @Inject constructor(
             ExitReason.ScreenLost(e)
         } catch (e: Exception) {
             ExitReason.Unexpected(e)
+        } finally {
+            button.status = null
         }
 
         throw ExitException(reason, party)

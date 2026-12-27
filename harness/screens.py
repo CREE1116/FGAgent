@@ -19,7 +19,7 @@ from .party_setup import servant_number
 from .spirit_list import APPEND_LIST, SKILL_LIST, TILE_H, TILE_W, Layout, Tile, find_tiles, read_page, tile_view
 
 # To choose a servant for enhancement or ascension. A bonus of the day is written over the portrait
-LEVEL_LIST = replace(SKILL_LIST, skills=0, covered=(60, 114))
+LEVEL_LIST = replace(SKILL_LIST, skills=0, covered=(74, 124))
 
 
 @dataclass(frozen=True)

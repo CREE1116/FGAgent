@@ -1,4 +1,4 @@
-{"war":100,"battles":[
+{"war":100,"name":"후유키","battles":[
 {"key":"1000000/1","name":"프롤로그","field":["fieldSunlight"],"waves":[{"front":{"2":{"name":"Training Golem","class_name":"berserker","max_hp":100000,"charge_max":0,"atk":900,"attribute":"sky","np_mult":0.0,"max_actions":2}}}]},
 {"key":"1000001/1","name":"불타는 거리","field":["fieldBurning","fieldCity"],"waves":[{"front":{"1":{"name":"Skeleton B","class_name":"saber","max_hp":920,"charge_max":0,"atk":404,"attribute":"human","np_mult":0.0,"crit_rate":0.1},"2":{"name":"Skeleton A","class_name":"saber","max_hp":920,"charge_max":0,"atk":404,"attribute":"human","np_mult":0.0,"crit_rate":0.1}}}]},
 {"key":"1000002/1","name":"영맥지로","field":["fieldBurning","fieldCity"],"waves":[{"front":{"2":{"name":"Skeleton","class_name":"saber","max_hp":986,"charge_max":0,"atk":513,"attribute":"human","np_mult":0.0,"crit_rate":0.1}}},{"front":{"1":{"name":"Skeleton B","class_name":"saber","max_hp":986,"charge_max":0,"atk":513,"attribute":"human","np_mult":0.0,"crit_rate":0.1},"2":{"name":"Skeleton A","class_name":"saber","max_hp":920,"charge_max":0,"atk":404,"attribute":"human","np_mult":0.0,"crit_rate":0.1}}}]},

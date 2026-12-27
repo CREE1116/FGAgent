@@ -54,8 +54,11 @@ data class GrowthCandidate(
 }
 
 /**
- * All that Trismegistus gets to see: `GrowthState` of `trismegistus.py` in FGAgent. [observation] and [mask] have to give the
- * same numbers as `encode_growth_state` there, because the model has only learned from those.
+ * All that Trismegistus gets to see: `GrowthStateV2` of `trismegistus_v2.py` in FGAgent. [observation] and [mask] have to give
+ * the same numbers as `encode_growth_state_v2` there, because the model has only learned from those.
+ *
+ * It also knows quests that make a servant stronger, and summons. They are never offered to it, and what it would see of them
+ * says so. `harness/growth.py` says why.
  *
  * @param candidates at most [SLOTS] of them count
  */
@@ -103,6 +106,13 @@ data class GrowthState(
             needsQp.number,
             needsMaterials.number,
             losses / 3.0,
+            // Saint Quartz, tickets, Friend Points, and somebody who is picked up. None of it is known
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            gain(0.0),
+            0.0,
         ).forEachIndexed { i, value -> out[i] = value.share }
 
         slots.forEachIndexed { slot, it ->
@@ -123,6 +133,9 @@ data class GrowthState(
                 it.canAscend.number,
                 it.canSkill.number,
                 it.isSupport.number,
+                // Quests that make it stronger
+                0.0,
+                gain(0.0),
             ).forEachIndexed { i, value -> out[GLOBALS + slot * SLOT_SIZE + i] = value.share }
         }
 
@@ -136,9 +149,13 @@ data class GrowthState(
             out[LEVEL_UP + slot] = it.canRaiseLevel
             out[SKILL_UP + slot] = it.canRaiseSkill
         }
-        for (farm in FARM until ACTIONS) out[farm] = ap >= FARM_AP || apples > 0
-        // After three losses something has to change first, if anything can
-        out[0] = losses < MAX_LOSSES || out.none { it }
+        val canFarm = ap >= FARM_AP || apples > 0
+        for (farm in FARM until FARM + FARMS) out[farm] = canFarm
+        // After three losses something has to change first, if anything can that helps
+        val helps = slots.any {
+            (it.canRaiseLevel && it.levelWin >= MIN_GAIN) || (it.canRaiseSkill && it.skillWin >= MIN_GAIN)
+        } || (canFarm && (needsEmbers || needsQp || needsMaterials || partyLevel < GROWN))
+        out[0] = losses < MAX_LOSSES || !helps || win >= SAFE_WIN
 
         return out
     }
@@ -156,16 +173,20 @@ data class GrowthState(
 
     companion object {
         const val SLOTS = 12
-        const val OBS_SIZE = 212
-        const val ACTIONS = 28
+        const val OBS_SIZE = 242
+        const val ACTIONS = 42
 
-        private const val GLOBALS = 20
-        private const val SLOT_SIZE = 16
+        private const val GLOBALS = 26
+        private const val SLOT_SIZE = 18
         private const val LEVEL_UP = 1
         private const val SKILL_UP = LEVEL_UP + SLOTS
         private const val FARM = SKILL_UP + SLOTS
+        private const val FARMS = 3
         private const val FARM_AP = 10
         private const val MAX_LOSSES = 3
+        private const val MIN_GAIN = .01
+        private const val GROWN = .95
+        private const val SAFE_WIN = .85
 
         private val Boolean.number get() = if (this) 1.0 else 0.0
         private val Double.share get() = coerceIn(0.0, 1.0).toFloat()

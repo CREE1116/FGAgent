@@ -16,7 +16,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** All screens before and between battles have to mean the same here as in FGAgent (`python -m harness.port_menus samples`). */
-class MenuParityTest {
+open class MenuParityTest {
     private val tables = ServantTables.parse(File("../app/src/main/assets/ai/fgo_android_tables.json").readText())
     private val faces by lazy {
         FaceBook(BattleSamples.local(File("../app/src/main/assets/faces/faces.bin")).readBytes())
@@ -59,7 +59,7 @@ class MenuParityTest {
 
     @TestFactory
     fun supportLists() = samples("support") { (file, places, bar, tabs, rows) ->
-        val screen = BattleSamples.load(folder.resolve(file))
+        val screen = BattleSamples.screen(folder.resolve(file), RunActivity.Support)
         val (left, headerLeft) = places.split(' ').map { it.toInt() }
         val layout = SupportListLayout(left, headerLeft)
         val seenBar = when {
@@ -85,7 +85,7 @@ class MenuParityTest {
     fun parties() = samples("party") { columns ->
         val (file, center, places, support, levels) = columns
         val (who, mysticCode) = columns.drop(5)
-        val screen = BattleSamples.load(folder.resolve(file))
+        val screen = BattleSamples.screen(folder.resolve(file), RunActivity.Party)
         val party = parties.read(screen, center.toInt())
         val seen = cards.read(screen, center.toInt(), party.places)
 
@@ -98,15 +98,15 @@ class MenuParityTest {
 
     @TestFactory
     fun servantsInBattles() = samples("battle") { (file, _, skills, names) ->
-        val screen = BattleSamples.load(folder.resolve(file))
-        val seen = skills.split(' ').map { it.toInt() / 2.0 }.chunked(2) { (x, y) -> figures.find(screen, x, y) }
+        val screen = BattleSamples.screen(folder.resolve(file), RunActivity.Battle)
+        val seen = skills.split(' ').map { it.toDouble() / 2 }.chunked(2) { (x, y) -> figures.find(screen, x, y) }
 
         assertEquals(names, seen.joinToString(" ") { if (it.isSure) it.name else "?" })
     }
 
     @TestFactory
     fun wayToTheNextQuest() = samples("menu") { (file, _, place, wayBack, quest) ->
-        val screen = BattleSamples.load(folder.resolve(file))
+        val screen = BattleSamples.screen(folder.resolve(file), RunActivity.NextQuest)
         val seen = story.nextQuest(screen)
         val back = story.wayBack(screen)
 
@@ -123,7 +123,7 @@ class MenuParityTest {
             .filter { it.last() != "none" }
         assertTrue(rows.isNotEmpty())
         for ((file, _, place) in rows) {
-            val screen = BattleSamples.load(folder.resolve(file))
+            val screen = BattleSamples.screen(folder.resolve(file), RunActivity.NextQuest)
             val (x, y) = place.split(' ').map { it.toInt() }
             val row = checkNotNull(quests.steady(screen, Location(x, y))).y
 
@@ -133,6 +133,22 @@ class MenuParityTest {
             }
             assertNull(quests.read(screen, Location(x, row + 300)))
         }
+    }
+
+    @Test
+    fun `a phase without a battle is where the last battle was`() {
+        fun battle(phase: Int, chapter: String = "Fuyuki") = StoryBattle(
+            "1/$phase",
+            "Quest",
+            emptySet(),
+            emptyList(),
+            5,
+            place = StoryBattle.Place(chapter, phase / 10.0),
+        )
+        val battles = listOf(battle(2), battle(4))
+
+        assertEquals(listOf(.2, .2, .2, .4, .4), (1..5).map { quests.place(battles, it)?.share })
+        assertNull(quests.place(battles + battle(1, "Orleans"), 1))
     }
 
     @Test

@@ -59,7 +59,8 @@ enum class AccountPart { Servants, CraftEssences, Items }
  * What the player has, as it was read from the game.
  *
  * @param partyLimit how much a party may cost. It grows with the level of the Master
- * @param storyParty the own servants of the last story battle, two for the front line first
+ * @param storyParty the own servants who were put into the party of the game last, two for the front line first
+ * @param isPartyOutdated whether a servant is new or stronger since then, so that the party has to be chosen again
  * @param newest collection numbers of the newest cards, to know the next time which ones came after them
  * @param readAt when each part was read, in seconds since 1970
  */
@@ -72,6 +73,7 @@ data class Account(
     val materials: OwnedMaterials = OwnedMaterials(),
     val partyLimit: Int? = null,
     val storyParty: List<PartyMember> = emptyList(),
+    val isPartyOutdated: Boolean = false,
     val newest: List<Int> = emptyList(),
     val readAt: Map<AccountPart, Long> = emptyMap(),
 ) {
@@ -80,6 +82,19 @@ data class Account(
 
     /** What the party screen shows of an own servant, `null` if the account doesn't have it */
     fun levels(servant: Int) = servants.firstOrNull { it.number == servant }?.let { ServantLevels(it.skills, it.np) }
+
+    /** Whether there is a servant who is new, or has something higher than [before] */
+    fun isStrongerThan(before: Account): Boolean {
+        val known = before.servants.associateBy { it.number }
+
+        return servants.any { new ->
+            val old = known[new.number] ?: return@any true
+
+            new.level > old.level || new.np > old.np || new.lockedSkills.size < old.lockedSkills.size ||
+                new.skills.zip(old.skills).any { (now, then) -> now > then } ||
+                new.appends.zip(old.appends).any { (now, then) -> now > then }
+        }
+    }
 
     fun toJson() = json.encodeToString(serializer(), this)
 

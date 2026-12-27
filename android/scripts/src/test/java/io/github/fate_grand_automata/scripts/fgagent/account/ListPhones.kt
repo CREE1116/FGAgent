@@ -10,15 +10,28 @@ import kotlin.math.sign
 import kotlin.random.Random
 import kotlin.time.Duration
 
-/** A picture of 1920x1080 to draw on */
-class Drawing(private val background: IntArray) {
-    private val data = ByteArray(WIDTH * HEIGHT * 3) { background[it % 3].toByte() }
+/** A picture to draw on, which is 1080 pixels high. All places are those of a screen of 1920x1080. */
+class Drawing(private val background: IntArray, private val stage: MenuStage = MenuStage(WIDTH)) {
+    private val width = stage.width
+    private val data = ByteArray(width * HEIGHT * 3) { background[it % 3].toByte() }
+
+    /** Where everything goes on a longer screen that is drawn now */
+    private var shift = 0
+
+    fun on(side: Side, draw: Drawing.() -> Unit) {
+        val before = shift
+        shift = stage.shift(side)
+        draw()
+        shift = before
+    }
+
+    fun paste(picture: Pixels, at: Point) = on(at.side) { paste(picture, at.x, at.y) }
 
     fun fill(xs: IntRange, ys: IntRange, vararg color: Int) {
         for (y in max(ys.first, 0)..min(ys.last, HEIGHT - 1)) {
             for (x in xs) {
                 for (c in 0..2) {
-                    data[(y * WIDTH + x) * 3 + c] = color[if (color.size == 1) 0 else c].toByte()
+                    data[(y * width + x + shift) * 3 + c] = color[if (color.size == 1) 0 else c].toByte()
                 }
             }
         }
@@ -41,7 +54,7 @@ class Drawing(private val background: IntArray) {
                             c
                         },
                     )
-                    if (!isStencil || value > 0) data[((top + y) * WIDTH + left + x) * 3 + c] = value.toByte()
+                    if (!isStencil || value > 0) data[((top + y) * width + left + x + shift) * 3 + c] = value.toByte()
                 }
             }
         }
@@ -72,7 +85,7 @@ class Drawing(private val background: IntArray) {
         )
     }
 
-    fun toPicture() = MenuPicture(Pixels(WIDTH, HEIGHT, data))
+    fun toPicture() = MenuPicture(Pixels(width, HEIGHT, data))
 
     companion object {
         const val WIDTH = 1920

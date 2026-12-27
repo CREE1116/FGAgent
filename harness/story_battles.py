@@ -9,6 +9,7 @@ screen shows (`EnemyConfig.source`), but the model in the app has nobody to ask.
 """
 from __future__ import annotations
 
+import gzip
 import json
 import sys
 from collections.abc import Sequence
@@ -193,8 +194,18 @@ def _waves(battle: dict[str, Any]) -> list[dict[str, Any]]:
     return waves
 
 
+def _chapter(war: int) -> str:
+    """What players call it: the last line of its title without its first word, e.g. 오를레앙 of 사룡백년전쟁 오를레앙."""
+    from simulator import story_db
+
+    with gzip.open(story_db.war_path(war), "rt", encoding="utf-8") as f:
+        return json.load(f)["name_kr"].split("\n")[-1].split(" ", 1)[-1]
+
+
 def export(folder: Path = FOLDER) -> int:
-    """Write one file for each war of the story database, and return the number of battles."""
+    """Write one file for each war of the story database, and return the number of battles.
+
+    A battle with something that the simulator does not know is left out. It is played like one that is not in the files."""
     from simulator import story_db
     from simulator.quests import load_quest_field
 
@@ -207,13 +218,18 @@ def export(folder: Path = FOLDER) -> int:
         lines = []
         for meta in story_db.list_battles(war_id=war):
             battle = story_db.get_battle(meta["quest_id"], meta["phase"])
+            try:
+                waves = _waves(battle)
+            except ValueError as error:
+                print(f"{meta['key']} is left out: {error}")
+                continue
             entry = {"key": meta["key"], "name": meta["kr_name"] or meta["en_name"]}
             if (meta["total_phases"] or 1) > 1:
                 entry["phases"] = meta["total_phases"]
             if _is_limited(battle):
                 entry["limited"] = True
-            lines.append(line(entry | {"field": load_quest_field(battle), "waves": _waves(battle)}))
-        text = '{"war":%d,"battles":[\n%s\n]}\n' % (war, ",\n".join(lines))
+            lines.append(line(entry | {"field": load_quest_field(battle), "waves": waves}))
+        text = '{"war":%d,"name":%s,"battles":[\n%s\n]}\n' % (war, line(_chapter(war)), ",\n".join(lines))
         (folder / f"war_{war}.json").write_text(text, encoding="utf-8", newline="\n")
         total += len(lines)
     return total

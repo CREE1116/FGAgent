@@ -24,6 +24,12 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
     TitleAppends(1300, listOf(14..75, 89..159, 166..240, 269..343, 353..416, 452..527, 528..602)),
     TitleLevels(1430, listOf(23..86, 106..166, 183..256, 291..365, 370..448)),
     TitleAscension(1530, listOf(25..83, 113..173, 203..267, 295..355)),
+
+    /** To raise a Craft Essence */
+    TitleEssences(
+        1370,
+        listOf(12..65, 70..121, 129..183, 185..247, 257..316, 317..370, 371..417, 419..470, 474..539),
+    ),
     TitleMyRoom(1610, listOf(9..86, 109..170, 191..274), y = 8),
     TitleTerminal(1650, listOf(7..67, 99..160, 191..252), y = 8),
     TitleItems(1270, listOf(8..83, 92..154, 198..273, 281..341, 361..423, 464..539, 544..619)),
@@ -31,6 +37,8 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
     /** The Chaldea Gate, and its daily quests */
     TitleGate(1405, listOf(10..84, 89..152, 166..240, 271..334, 350..410, 424..497)),
     TitleDaily(1490, listOf(4..78, 89..151, 192..254, 265..338, 344..412)),
+    TitleInterludes(1470, listOf(6..81, 84..141, 144..208, 230..290, 298..366, 370..428)),
+    TitleRankUps(1475, listOf(11..87, 89..168, 194..260, 270..345, 348..422)),
     TitleParty(1490, listOf(8..84, 102..162, 232..297, 319..383), y = 12),
     TitleChooseServant(1460, listOf(18..80, 99..158, 182..246, 277..340, 358..419)),
     TitleChooseCraftEssence(1370, listOf(14..77, 94..154, 176..240, 255..325, 361..424, 442..503)),
@@ -43,6 +51,9 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
     HighestOriginFirst(Point(1828, 142, Side.Right)),
     NewestFirst(Point(1828, 142, Side.Right)),
     SortDialog(Point(700, 65)),
+
+    /** Which Craft Essences the game may choose to raise another one */
+    EssenceDialog(Point(816, 64)),
     CloseHelp(Point(1845, 27, Side.Right)),
 
     /** The news open by themselves once a day */
@@ -60,6 +71,9 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
     ToTerminal(Point(37, 28, Side.Left)),
     CloseList(Point(37, 28, Side.Left)),
 
+    /** The button below [CloseList] if an interlude led to this place. It goes straight back to the list of them. */
+    ToInterludes(Point(75, 180, Side.Left)),
+
     EntrySkills,
     EntryAppends,
     EntryItems,
@@ -67,6 +81,8 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
     EntryAscension,
     EntryGate,
     EntryDaily,
+    EntryInterludes,
+    EntryRankUps,
     ;
 
     constructor(x: Int, letters: List<IntRange>, y: Int = 5) : this(Point(x, y, Side.Right), letters)
@@ -83,11 +99,14 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
             TitleAppends -> "title_append"
             TitleLevels -> "title_level"
             TitleAscension -> "title_ascension"
+            TitleEssences -> "title_ce"
             TitleMyRoom -> "title_my_room"
             TitleTerminal -> "title_terminal"
             TitleItems -> "title_items"
             TitleGate -> "title_gate"
             TitleDaily -> "title_daily"
+            TitleInterludes -> "title_interludes"
+            TitleRankUps -> "title_rank_ups"
             TitleParty -> "title_party"
             TitleChooseServant -> "title_choose_servant"
             TitleChooseCraftEssence -> "title_choose_ce"
@@ -97,6 +116,7 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
             HighestOriginFirst -> "order_down_card"
             NewestFirst -> "order_newest"
             SortDialog -> "sort_dialog"
+            EssenceDialog -> "material_dialog"
             CloseHelp -> "help_close"
             CloseNews -> "news_close"
             CloseNotice -> "notice_close"
@@ -105,6 +125,7 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
             ConfirmCancel -> "cancel_party"
             ToTerminal -> "to_terminal"
             CloseList -> "close_list"
+            ToInterludes -> "to_interludes"
             EntrySkills -> "entry_skill"
             EntryAppends -> "entry_append"
             EntryItems -> "entry_items"
@@ -112,6 +133,8 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
             EntryAscension -> "entry_ascension"
             EntryGate -> "entry_gate"
             EntryDaily -> "entry_daily"
+            EntryInterludes -> "entry_interludes"
+            EntryRankUps -> "entry_rank_ups"
         }
 
     companion object {
@@ -138,6 +161,12 @@ enum class MenuWord(internal val file: String) {
 
     /** The button of an explanation with several pages. Only the last one has an X. */
     NextPage("help_next"),
+
+    /** The button that takes the rewards which a window has listed */
+    Receive("receive"),
+
+    /** What the shop says about Saint Quartz: seven fragments for one */
+    FragmentOffer("fragment_offer"),
 }
 
 /**
@@ -189,7 +218,13 @@ class MenuFinder(pictures: Map<String, Pixels>) {
         nextButtons.firstNotNullOfOrNull {
             it.findSurely(right)
         }?.let { return Point(middle + NEXT_X + it.x, NEXT_Y + it.y, Side.Left) }
-        if (!withButton) return null
+
+        return if (withButton) findCloseButton(picture) else null
+    }
+
+    /** The button of a window that says 닫기. Not the one that leaves a menu */
+    fun findCloseButton(picture: MenuPicture): Point? {
+        val middle = picture.stage.width / 2
         val below = picture.crop(middle - BUTTON_X, BUTTON_Y.first, 2 * BUTTON_X, BUTTON_Y.last - BUTTON_Y.first)
 
         return samples.getValue(MenuMark.CloseNotice).findSurely(below)
@@ -264,7 +299,8 @@ class MenuFinder(pictures: Map<String, Pixels>) {
         }
         val match = sample.findFast(area, if (mark.at == null) 2 else 0) ?: return null
         val seen = area.part(match.x, match.y, sample.width, sample.height)
-        if (match.score < MIN_LOOK || seen.mean() < MIN_SHARE_BRIGHT * sample.mean()) return null
+        val min = if (mark == MenuMark.CloseList) MIN_CLOSE_LIST else MIN_LOOK
+        if (match.score < min || seen.mean() < MIN_SHARE_BRIGHT * sample.mean()) return null
 
         return Point(left + match.x + sample.width / 2, top + match.y + sample.height / 2, Side.Left)
     }
@@ -301,13 +337,18 @@ class MenuFinder(pictures: Map<String, Pixels>) {
         return Point((left + start + mark.letters.last().last) / 2, at.y + samples.getValue(mark).height / 2, Side.Left)
     }
 
-    /** White strokes with a dark outline. Bright parts of the background fade out slowly. */
+    /**
+     * White strokes with a dark outline. Bright parts of the background fade out slowly.
+     *
+     * The letters are not equally white everywhere, and on a long screen darker parts of them are in here. With 200, words had
+     * 261 or more such pixels and screens without one up to 104. With 228, a word had only 15.
+     */
     private fun GrayImage.hasText(): Boolean {
         var count = 0
         for (y in 0 until height) {
             for (x in 0 until width) {
                 val value = this[x, y]
-                if (value < 228) continue
+                if (value < 200) continue
                 var dark = value
                 for (y2 in maxOf(y - 4, 0)..minOf(y + 4, height - 1)) {
                     for (x2 in maxOf(x - 4, 0)..minOf(x + 4, width - 1)) dark = minOf(dark, this[x2, y2])
@@ -316,12 +357,15 @@ class MenuFinder(pictures: Map<String, Pixels>) {
             }
         }
 
-        return count > 80
+        return count > 180
     }
 
     private companion object {
         // What is there scores 0.95 or more, others up to 0.42
         const val MIN_LOOK = 0.85
+
+        /** 0.99 or more, but the button for the news on the Terminal has 0.86: only the word on it differs. */
+        const val MIN_CLOSE_LIST = 0.93
 
         /** Of the contrast of a sample. An X has 0.94 or more, what looks a little like one up to 0.2. */
         const val MIN_SHARE_CONTRAST = 0.6
