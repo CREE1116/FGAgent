@@ -137,13 +137,21 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
             EntryRankUps -> "entry_rank_ups"
         }
 
+    /** Where the upper end of it can be, if a longer screen has it further up */
+    internal val rows get() = if (this == CancelChanges) 940..1040 else null
+
     companion object {
         val titles = entries.filter { it.isTitle }
     }
 }
 
-/** What can stand in more than one place. @param file the name of its picture */
-enum class MenuWord(internal val file: String) {
+/**
+ * What can stand in more than one place.
+ *
+ * @param file the name of its picture
+ * @param sizes in which it is looked for, the usual ones first
+ */
+enum class MenuWord(internal val file: String, internal val sizes: List<Double> = listOf(1.0)) {
     /** A place of a party without a servant */
     Select("slot_select"),
 
@@ -153,8 +161,25 @@ enum class MenuWord(internal val file: String) {
     /** The button on the card that is in the place now */
     TakeOut("take_out"),
 
-    /** The button at the bottom left of a list, while it shows six cards in a row */
+    /** The button at the bottom left of a list, while it shows six cards in a row or five beside a servant, seven, or eight */
     SixInRow("grid_six"),
+    SevenInRow("grid_seven"),
+    EightInRow("grid_eight"),
+
+    /** On the button that saves a party, also before a battle. The one that starts the battle says something else. */
+    PartyOk("party_ok"),
+
+    /** At the lower end of the card of everybody in a party */
+    PartyCost("party_cost"),
+
+    /** The notepad on the Terminal that opens the missions. It is beside the present box. */
+    Missions("missions_button"),
+
+    /** In front of the price of a summon */
+    SummonPrice("summon_price"),
+
+    /** On the button for the page about the servants who are picked up */
+    SummonOwned("summon_owned"),
 
     /** The plus where the servant to raise will be */
     NoServant("no_servant"),
@@ -167,6 +192,19 @@ enum class MenuWord(internal val file: String) {
 
     /** What the shop says about Saint Quartz: seven fragments for one */
     FragmentOffer("fragment_offer"),
+
+    /** On the button that raises a servant, a skill or a Craft Essence. It grows and shrinks as long as the button can be tapped. */
+    Enhance("enhance", listOf(0.91, 1.0, 0.97, 0.94)),
+
+    /** On the button that puts in the embers or Craft Essences that the game recommends */
+    Recommended("recommended"),
+
+    /** Above the three skills of a servant */
+    OwnedSkills("owned_skills"),
+
+    /** In front of the two numbers at the bottom of these screens: what the account has, and what is taken from it */
+    OwnedQp("owned_qp"),
+    NeededQp("needed_qp"),
 }
 
 /**
@@ -176,7 +214,10 @@ enum class MenuWord(internal val file: String) {
  */
 class MenuFinder(pictures: Map<String, Pixels>) {
     private val samples = MenuMark.entries.associateWith { GrayImage.of(pictures.getValue(it.file)) }
-    private val words = MenuWord.entries.associateWith { GrayImage.of(pictures.getValue(it.file)) }
+    private val words = MenuWord.entries.associateWith { word ->
+        val sample = GrayImage.of(pictures.getValue(word.file))
+        word.sizes.map { sample.resizeCubic((sample.width * it).roundToInt(), (sample.height * it).roundToInt()) }
+    }
     private val letters = MenuMark.titles.associateWith { mark ->
         val sample = samples.getValue(mark)
         mark.letters.map {
@@ -194,7 +235,8 @@ class MenuFinder(pictures: Map<String, Pixels>) {
 
         mark.isTitle -> findTitle(picture, mark)
 
-        mark == MenuMark.CloseHelp && picture.stage.isWide -> Side.entries.firstNotNullOfOrNull {
+        // A window can go with any side of the screen
+        mark == MenuMark.CloseHelp -> Side.entries.distinctBy(picture.stage::shift).firstNotNullOfOrNull {
             findAt(picture, mark, it)
         }
 
@@ -241,7 +283,7 @@ class MenuFinder(pictures: Map<String, Pixels>) {
     }
 
     private val nextButtons by lazy {
-        val sample = words.getValue(MenuWord.NextPage)
+        val sample = words.getValue(MenuWord.NextPage).first()
         NEXT_SCALES.map { sample.resizeCubic((sample.width * it).roundToInt(), (sample.height * it).roundToInt()) }
     }
 
@@ -265,7 +307,7 @@ class MenuFinder(pictures: Map<String, Pixels>) {
 
     /** @param x and [y] where the middle of it should be, from the left end of the screen */
     fun isAt(picture: MenuPicture, word: MenuWord, x: Int, y: Int): Boolean {
-        val sample = words.getValue(word)
+        val sample = words.getValue(word).first()
         val area = picture.crop(
             x - sample.width / 2 - WORD_SLACK,
             y - sample.height / 2 - WORD_SLACK,
@@ -276,28 +318,43 @@ class MenuFinder(pictures: Map<String, Pixels>) {
         return (sample.findFast(area, 1)?.score ?: 0.0) >= MIN_WORD
     }
 
-    /** The middle of it, anywhere in these rows of the screen. `null` if it isn't there. */
-    fun find(picture: MenuPicture, word: MenuWord, rows: IntRange): Point? {
-        val sample = words.getValue(word)
-        val match = sample.findFast(picture.crop(0, rows.first, picture.stage.width, rows.last - rows.first), 2)
-            ?.takeIf { it.score >= MIN_WORD } ?: return null
+    /** The button that changes how many cards a list has in a row */
+    fun findGrid(picture: MenuPicture) = listOf(MenuWord.SixInRow, MenuWord.SevenInRow, MenuWord.EightInRow)
+        .firstNotNullOfOrNull { find(picture, it, GRID_ROWS, 0..picture.stage.width / 4) }
 
-        return Point(match.x + sample.width / 2, rows.first + match.y + sample.height / 2, Side.Left)
+    /** The middle of it, anywhere in this part of the screen. `null` if it isn't there. */
+    fun find(
+        picture: MenuPicture,
+        word: MenuWord,
+        rows: IntRange,
+        columns: IntRange = 0..picture.stage.width,
+    ): Point? {
+        val left = maxOf(columns.first, 0)
+        val area = picture.crop(left, rows.first, columns.last - left, rows.last - rows.first)
+        var least = MIN_WORD
+        var middle: Point? = null
+        for (sample in words.getValue(word)) {
+            val match = sample.findFast(area, 2)?.takeIf { it.score >= least } ?: continue
+            least = match.score
+            middle = Point(left + match.x + sample.width / 2, rows.first + match.y + sample.height / 2, Side.Left)
+            if (match.score >= SURE_WORD) break
+        }
+
+        return middle
     }
 
     private fun findAt(picture: MenuPicture, mark: MenuMark, side: Side): Point? {
         val sample = samples.getValue(mark)
         val shift = picture.stage.shift(side)
         val left = (mark.at?.x?.minus(SLACK) ?: ENTRIES_X.first) + shift
-        val top =
-            mark.at?.let { it.y - SLACK - if (picture.stage.isWide && mark == MenuMark.CancelChanges) WIDE_FOOT else 0 }
-                ?: ENTRIES_Y.first
+        val top = mark.rows?.first ?: mark.at?.let { it.y - SLACK } ?: ENTRIES_Y.first
         val area = if (mark.at == null) {
             picture.crop(left, top, ENTRIES_X.last - ENTRIES_X.first, ENTRIES_Y.last - ENTRIES_Y.first)
         } else {
-            picture.crop(left, top, sample.width + 2 * SLACK, sample.height + 2 * SLACK)
+            val height = mark.rows?.let { it.last - it.first } ?: (2 * SLACK)
+            picture.crop(left, top, sample.width + 2 * SLACK, sample.height + height)
         }
-        val match = sample.findFast(area, if (mark.at == null) 2 else 0) ?: return null
+        val match = sample.findFast(area, if (mark.at == null) 2 else if (mark.rows != null) 1 else 0) ?: return null
         val seen = area.part(match.x, match.y, sample.width, sample.height)
         val min = if (mark == MenuMark.CloseList) MIN_CLOSE_LIST else MIN_LOOK
         if (match.score < min || seen.mean() < MIN_SHARE_BRIGHT * sample.mean()) return null
@@ -400,8 +457,14 @@ class MenuFinder(pictures: Map<String, Pixels>) {
         const val SLACK = 3
         const val WORD_SLACK = 12
 
+        /** Where the button for the size of the cards can be */
+        val GRID_ROWS = 880..1080
+
         // What is there scores 0.94 or more, others up to 0.14
         const val MIN_WORD = 0.8
+
+        /** Another size of it can't be much better. */
+        const val SURE_WORD = 0.93
 
         /** Where the end of another word would be, left of the first letter */
         val WORD_BEFORE = 15..110
@@ -416,9 +479,6 @@ class MenuFinder(pictures: Map<String, Pixels>) {
         fun letterHeight(sample: GrayImage) = minOf(sample.height, 88) - 2 * LETTER_TOP
     }
 }
-
-/** How much higher the buttons at the lower end of the party screen are on a long screen */
-internal const val WIDE_FOOT = 45
 
 internal fun GrayImage.part(left: Int, top: Int, width: Int, height: Int): GrayImage {
     val right = minOf(left + width, this.width)

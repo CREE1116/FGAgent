@@ -1,10 +1,13 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
+import io.github.fate_grand_automata.scripts.fgagent.PartyPlaces.Card
 import io.github.fate_grand_automata.scripts.hud.GrayImage
 import io.github.fate_grand_automata.scripts.hud.HsvCrop
 import io.github.fate_grand_automata.scripts.hud.HudArea
 import io.github.fate_grand_automata.scripts.hud.MatchTemplate
 import io.github.fate_grand_automata.scripts.hud.connectedParts
+import io.github.fate_grand_automata.scripts.hud.findFast
+import io.github.fate_grand_automata.scripts.hud.gray
 import io.github.fate_grand_automata.scripts.hud.median
 import io.github.fate_grand_automata.scripts.hud.resizeArea
 import io.github.fate_grand_automata.scripts.hud.round
@@ -86,6 +89,72 @@ class PartyScreen(val places: List<Int>, val support: Int?, val levels: Map<Int,
 }
 
 /**
+ * Where everything is on the party screen before a battle. A longer screen has it further up, so it is measured from the word for
+ * the cost at the lower end of each card, and the Mystic Code from the text beside it.
+ *
+ * Both pictures were cut from a screen that is 720 pixels high.
+ */
+class PartyPlaces(cost: Pixels, mysticCode: Pixels) {
+    private val cost = GrayImage.of(cost)
+    private val mysticCode = GrayImage.of(mysticCode)
+
+    /** Where a card stands, in script coordinates. @param up how much higher than on a screen of 1920x1080 */
+    internal class Card(val left: Int, private val up: Int) {
+        /** @param area from the left end of the card, and from the top of a screen of 1920x1080 */
+        fun part(area: HudArea) = area.copy(x = left + area.x, y = area.y - up)
+    }
+
+    /**
+     * All six, also those without a servant. Empty if nobody is there or something covers them.
+     *
+     * @param screen the game area at 720p
+     * @param centerX the middle of the screen in script coordinates
+     */
+    internal fun cards(screen: Pixels, centerX: Int): List<Card> {
+        val lefts = CARDS.map { centerX + it }
+        val best = lefts.mapNotNull { left ->
+            val area = HudArea(left + COST_X - SLACK, COST_ROWS.first.toDouble(), cost.width * 2 + 2 * SLACK, COST_ROWS.count().toDouble())
+
+            cost.findFast(screen.gray(area), 1)
+        }.maxByOrNull { it.score }?.takeIf { it.score >= MIN_SCORE } ?: return emptyList()
+        val up = COST_Y - (COST_ROWS.first + best.y * 2)
+
+        return lefts.map { Card(it, up) }
+    }
+
+    /** Where the picture of the Mystic Code is. `null` if the button isn't there, as in a party with changes */
+    internal fun mysticCode(screen: Pixels): HudArea? {
+        val rows = HudArea(0.0, MYSTIC_CODE_ROWS.first.toDouble(), screen.width.toDouble(), MYSTIC_CODE_ROWS.count().toDouble())
+        val text = mysticCode.findFast(screen.gray(rows), 2)?.takeIf { it.score >= MIN_SCORE } ?: return null
+
+        return HudArea(
+            text.x * 2 + MYSTIC_CODE.x,
+            MYSTIC_CODE_ROWS.first + text.y * 2 + MYSTIC_CODE.y,
+            MYSTIC_CODE.width,
+            MYSTIC_CODE.height,
+        )
+    }
+
+    private companion object {
+        /** Left ends of the cards from the middle of the screen */
+        val CARDS = listOf(-1200, -800, -400, 29, 430, 829)
+
+        // The upper left corner of the word on a card, from its left end and on a screen of 1920x1080
+        const val COST_X = 6.0
+        const val COST_Y = 1190
+        val COST_ROWS = 1110..1240
+        const val SLACK = 12.0
+
+        /** From the upper left corner of the text, which is to the right of the picture */
+        val MYSTIC_CODE = HudArea(-170.0, -16.0, 140.0, 140.0)
+        val MYSTIC_CODE_ROWS = 1160..1439
+
+        // What is there scores 0.92 or more, others up to 0.57
+        const val MIN_SCORE = 0.8
+    }
+}
+
+/**
  * Reads the party screen.
  *
  * This is a port of `harness/party_reader.py` in FGAgent, without the append skills. Both have to read the same from the
@@ -93,7 +162,7 @@ class PartyScreen(val places: List<Int>, val support: Int?, val levels: Map<Int,
  *
  * @param digits pictures of digits, by names that start with the digit
  */
-class PartyScreenReader(digits: Map<String, Pixels>) {
+class PartyScreenReader(digits: Map<String, Pixels>, private val places: PartyPlaces) {
     private val digits = digits.map { (name, picture) -> name.first() to MatchTemplate(GrayImage.of(picture)) }
 
     /**
@@ -101,13 +170,13 @@ class PartyScreenReader(digits: Map<String, Pixels>) {
      * @param centerX the middle of the screen in script coordinates
      */
     fun read(screen: Pixels, centerX: Int): PartyScreen {
-        val cards = cards(screen, centerX)
-        val places = cards.indices.filterNot { isEmpty(screen, cards[it]) }
+        val cards = places.cards(screen, centerX)
+        val taken = cards.indices.filterNot { isEmpty(screen, cards[it]) }
 
         return PartyScreen(
-            places,
-            supportPlace(screen, centerX),
-            places.mapNotNull { place ->
+            taken,
+            supportPlace(screen, cards),
+            taken.mapNotNull { place ->
                 cards[place].takeIf { showsLevels(HsvCrop(screen, it.part(ICON))) }
                     ?.let { place to ServantLevels.parse(text(screen, it.part(STATUS))) }
             }.toMap(),
@@ -115,11 +184,10 @@ class PartyScreenReader(digits: Map<String, Pixels>) {
     }
 
     /** The place of the support, `null` if it can't be told */
-    fun supportPlace(screen: Pixels, centerX: Int): Int? {
-        val cards = cards(screen, centerX)
+    fun supportPlace(screen: Pixels, centerX: Int) = supportPlace(screen, places.cards(screen, centerX))
 
-        return cards.indices.filter { hasSupportRibbon(screen, cards[it]) }.singleOrNull()
-    }
+    private fun supportPlace(screen: Pixels, cards: List<Card>) =
+        cards.indices.filter { hasSupportRibbon(screen, cards[it]) }.singleOrNull()
 
     /** A gray card that says "SELECT" has no color at all. */
     private fun isEmpty(screen: Pixels, card: Card) = listOf(RIBBON, STATUS).all {
@@ -298,30 +366,13 @@ class PartyScreenReader(digits: Map<String, Pixels>) {
         return digit.takeIf { score >= MIN_SCORE }
     }
 
-    /** Where a card stands, in script coordinates. @param up how much higher than on a 16:9 screen */
-    internal class Card(val left: Int, private val up: Int) {
-        /** @param area from the left end of the card, and from the top of a 16:9 screen */
-        fun part(area: HudArea) = area.copy(x = left + area.x, y = area.y - up)
-    }
-
-    internal companion object {
+    private companion object {
         private const val SCRIPT_TO_IMAGE = 0.5
-
-        /** Left ends of the cards from the middle of the screen */
-        private val CARDS = listOf(-1200, -800, -400, 29, 430, 829)
-        private const val LONG_SCREEN_UP = 49
 
         // Parts of a card
         private val RIBBON = HudArea(147.0, 367.0, 220.0, 49.0)
         private val ICON = HudArea(4.0, 814.0, 50.0, 54.0)
         private val STATUS = HudArea(55.0, 814.0, 312.0, 54.0)
-
-        /** The same as `isWide` of the game area */
-        fun isLong(screen: Pixels) = screen.width > 2 * screen.height
-
-        fun cards(screen: Pixels, centerX: Int) = CARDS.map {
-            Card(centerX + it, if (isLong(screen)) LONG_SCREEN_UP else 0)
-        }
 
         /** Of a status bar on a 1080p screenshot. The sizes of the characters are for that. */
         private const val HEIGHT = 40

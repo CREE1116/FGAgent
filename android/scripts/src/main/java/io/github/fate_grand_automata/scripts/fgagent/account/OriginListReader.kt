@@ -22,7 +22,6 @@ import kotlin.math.sqrt
  * @param barY upper end of its handle at the top of the list, and lower end of it at the bottom
  * @param covered rows of a card with text on the portrait
  * @param skills how many skill levels the cards show
- * @param wideShift how far the cards are off the middle on a long screen
  * @param isParty whether it is there to change a party. Its members have no metal on their cards then
  */
 enum class ListLayout(
@@ -35,12 +34,11 @@ enum class ListLayout(
     val barY: IntRange,
     val covered: IntRange? = null,
     val skills: Int = 0,
-    private val wideShift: Double = 0.0,
     private val barSide: Side = Side.Middle,
     val isParty: Boolean = false,
 ) {
     /** The Spirit Origin List with eight in a row */
-    Origins(8, 1.0, 125, 262..1062, 1809, 1850..1871, 267..1057, wideShift = 26.5, barSide = Side.Right),
+    Origins(8, 1.0, 125, 262..1062, 1809, 1850..1871, 267..1057, barSide = Side.Right),
 
     /** To choose a servant for skill enhancement, with the largest cards */
     Skills(5, 1.3418, 113, 292..1080, 1210, 1509..1528, 312..1027, covered = 82..114, skills = 3),
@@ -54,17 +52,23 @@ enum class ListLayout(
     /** To choose a servant for a place of a party, with the largest cards */
     PartyServants(
         6, 1.3418, 141, 270..1080, 1520, 1852..1871, 283..1059,
-        covered = 114..140, wideShift = 7.0, barSide = Side.Right, isParty = true,
+        covered = 114..140, barSide = Side.Right, isParty = true,
     ),
 
     /** The same for its Craft Essence */
     PartyCraftEssences(
         6, 1.3418, 145, 538..1080, 1520, 1852..1871, 548..1057,
-        covered = 100..180, wideShift = 3.0, barSide = Side.Right, isParty = true,
+        covered = 100..180, barSide = Side.Right, isParty = true,
     ),
     ;
 
-    fun shift(stage: MenuStage) = stage.shift(Side.Middle) + if (stage.isWide) wideShift else 0.0
+    /** Where the cards of a column begin if they go with the middle of the screen, at the size at which they were measured */
+    internal fun columnX(stage: MenuStage, column: Int) =
+        (stage.width / 2.0 + left - MenuStage.WIDTH / 2) / zoom + PITCH_X * column
+
+    /** How far the cards that were found are to the right of where a screen of 1920x1080 has them */
+    internal fun shift(stage: MenuStage, tiles: List<Tile>) =
+        stage.shift(Side.Middle) + tiles.map { it.x - columnX(stage, it.column) }.average() * zoom
 
     /** The scroll bar's handle. A short list has none. */
     fun barHandle(picture: MenuPicture): IntRange? {
@@ -152,8 +156,6 @@ class OriginListReader(
     private class View(val picture: MenuPicture, layout: ListLayout) {
         val scale = picture.scale * layout.zoom
         private val screen = picture.screen
-        val middle = picture.stage.width / layout.zoom / 2
-        val shift = (layout.shift(picture.stage) - picture.stage.shift(Side.Middle)) / layout.zoom
 
         private fun sample(left: Double, top: Double, width: Int, height: Int) =
             CubicSample((left + 0.5) * scale - 0.5, (top + 0.5) * scale - 0.5, scale, width, height)
@@ -181,28 +183,34 @@ class OriginListReader(
     fun findTiles(picture: MenuPicture, layout: ListLayout) = findTiles(View(picture, layout), layout)
 
     private fun findTiles(view: View, layout: ListLayout): List<Tile> {
-        val xs = List(layout.columns) { column ->
-            (view.middle + (layout.left - MenuStage.WIDTH / 2) / layout.zoom + view.shift + PITCH_X * column).round()
-        }
         val start = (layout.view.first / layout.zoom).round()
         val end = (layout.view.last / layout.zoom).round()
-        val bands = xs.map { Bands(view, it, start - ABOVE, end) }
+        val columns = List(layout.columns) { layout.columnX(view.picture.stage, it) }
+        val known = mutableMapOf<List<Int>, List<Bands>>()
+        fun bandsAt(off: Double) = columns.map { (it + off).round() }
+            .let { xs -> xs to known.getOrPut(xs) { xs.map { Bands(view, it, start - ABOVE, end) } } }
 
-        fun tops(phase: Int) = (0..3).map { (start + phase + PITCH_Y * it).round() }.filter { it + TILE_HEIGHT <= end }
-        val phases = -ABOVE until PITCH_Y.round() - ABOVE
-        val found = phases.map { phase ->
-            tops(phase).flatMapIndexed { row, top ->
-                xs.indices.mapNotNull { column ->
-                    bands[column].metal(top)?.let { Tile(row, column, xs[column], top, it) }
-                }
+        /** Those of the height that shows the most */
+        fun find(off: Double, step: Int = 1, isRight: (Bands, Int, Metal) -> Boolean = { _, _, _ -> true }): List<Tile> {
+            val (xs, bands) = bandsAt(off)
+            val found = (-ABOVE until PITCH_Y.round() - ABOVE step step).map { phase ->
+                (0..3).map { (start + phase + PITCH_Y * it).round() }.filter { it + TILE_HEIGHT <= end }
+                    .flatMapIndexed { row, top ->
+                        xs.indices.mapNotNull { column ->
+                            bands[column].metal(top)?.takeIf { isRight(bands[column], top, it) }
+                                ?.let { Tile(row, column, xs[column], top, it) }
+                        }
+                    }
             }
+            val count = found.maxOf { it.size }
+
+            // The strip is a little higher than what is looked at
+            return if (count == 0) emptyList() else found.filter { it.size == count }.let { it[it.size / 2] }
         }
 
-        val count = found.maxOf { it.size }
-        if (count == 0) return emptyList()
-        // The strip is a little higher than what is looked at
-        val best = found.filter { it.size == count }
-        val tiles = best[best.size / 2]
+        val off = columnOffset(view, layout) { find(it, step = 2, Bands::startsAt) }
+        val (xs, bands) = bandsAt(off)
+        val tiles = find(off).ifEmpty { return emptyList() }
         if (layout.isParty) {
             return withMembers(
                 tiles.filter {
@@ -218,11 +226,56 @@ class OriginListReader(
         val isShort = firstRow == firstRow.indices.toList()
 
         // The whole list may be one short row
-        return if (firstRow.size < layout.columns * MIN_COLUMN_SHARE && (count > firstRow.size || !isShort)) {
+        return if (firstRow.size < layout.columns * MIN_COLUMN_SHARE && (tiles.size > firstRow.size || !isShort)) {
             emptyList()
         } else {
             tiles
         }
+    }
+
+    /**
+     * How far the cards are to the right of [ListLayout.columnX]. Every list has its own way to stand on a longer screen, so it is
+     * looked for: first about, and then to the pixel by the left ends of the strips under the portraits.
+     *
+     * @param find the cards that begin that far to the right, or nearly
+     */
+    private fun columnOffset(view: View, layout: ListLayout, find: (Double) -> List<Tile>): Double {
+        var near = emptyList<Tile>()
+        for (off in OFFSETS) {
+            val tiles = find(off / layout.zoom)
+            if (tiles.size > near.size) near = tiles
+            // There can't be more
+            if (near.isNotEmpty() && near.size == (near.maxOf { it.row } + 1) * layout.columns) break
+        }
+        val offsets = near.mapNotNull { tile ->
+            leftEnd(view, tile)?.minus(layout.columnX(view.picture.stage, tile.column))
+        }.sorted().ifEmpty { return 0.0 }
+        val middle = (offsets[(offsets.size - 1) / 2] + offsets[offsets.size / 2]) / 2
+
+        return if (abs(middle * layout.zoom) <= EDGE_NOISE) 0.0 else middle
+    }
+
+    /**
+     * Where a card begins, from where its strip meets the darker frame around it. That doesn't depend on what is behind the
+     * card. The frame of a golden one is like the strip, so there it is the end of the card. `null` if it isn't clear
+     */
+    private fun leftEnd(view: View, tile: Tile): Double? {
+        val colors = view.colors(tile.x + EDGE.first, tile.y + BAND_ROWS.first, EDGE.count(), BAND_ROWS.count())
+        fun mean(color: Int, columns: IntRange) = colors[color].let { picture ->
+            (0 until BAND_ROWS.count()).sumOf { y -> columns.sumOf { picture[it - EDGE.first, y].toDouble() } }
+        } / (BAND_ROWS.count() * columns.count())
+        val strip = List(3) { mean(it, STRIP) }
+        fun difference(x: Int) = sqrt((0..2).sumOf { color -> (mean(color, x..x) - strip[color]).let { it * it } })
+
+        val before = (STRIP.first - 1 downTo EDGE.first + INTO_FRAME).firstOrNull { difference(it) >= MIN_EDGE } ?: return null
+        val half = difference(before - INTO_FRAME) / 2
+        val x = (STRIP.first - 1 downTo EDGE.first).firstOrNull { difference(it) >= half } ?: return null
+        val inside = difference(x + 1)
+
+        // The middle of a pixel is half a pixel from its end
+        val end = x + 0.5 + (difference(x) - half) / (difference(x) - inside)
+
+        return tile.x + end - if (tile.metal == Metal.Gold) 0 else FRAME
     }
 
     /**
@@ -454,6 +507,21 @@ class OriginListReader(
         val BAND_ROWS = 182..196
         val BAND_COLUMNS = 6..20
         val GAP = -14..-5
+
+        /** What is looked at to find the left end of a card, and a part of that which is on its strip even if it is 7 pixels off */
+        val EDGE = -24..20
+        val STRIP = 13..20
+
+        /** The width of the frame, a place that is in the middle of it, and how different it is from the strip */
+        const val FRAME = 4
+        const val INTO_FRAME = 2
+        const val MIN_EDGE = 20.0
+
+        /** It can be told to so many pixels. */
+        const val EDGE_NOISE = 1.5
+
+        /** Cards of a longer screen may begin about so far to the right of the usual place. One is close enough up to 7 pixels away */
+        val OFFSETS = listOf(0, 12, 24, 36)
         val BAND_SIZE = (BAND_ROWS.count() * BAND_COLUMNS.count()).toDouble()
         const val METAL_TOLERANCE = 16.0
         const val BAND_NOISE = 12.0

@@ -32,7 +32,18 @@ class AccountReaders(
     val items: ItemListReader,
     val craftEssences: CardBook,
 ) {
+    internal val enhance = EnhancePlaces(menus)
+
+    /** The QP on one of the screens of the Enhance menu */
+    fun qp(picture: MenuPicture) = enhance.qp(picture)?.let { items.count(picture, it.x, it.y, QP_SIZE) }
+
+    /** What the skill or the ascension on the screen takes */
+    fun neededQp(picture: MenuPicture) = enhance.neededQp(picture)?.let { items.count(picture, it.x, it.y, QP_SIZE) }
+
     companion object {
+        /** How much smaller its digits are than in the list of items */
+        private const val QP_SIZE = 1.23
+
         /**
          * @param pictures all in a folder for the Korean server, in gray
          * @param itemPictures by their keys in the catalog, in colour
@@ -110,7 +121,7 @@ open class AccountWalk(
             val list = picture ?: throw ScreenLostException("The tab did not open")
             if (readers.lists.findTiles(list, ListLayout.Origins).isNotEmpty()) return
             if (tries < GRID_SIZES - 1) {
-                tap(if (screen.stage.isWide) WIDE_GRID else GRID)
+                tapFound(seen("The button for the size of the cards", menus::findGrid))
                 picture = opened(tab)
             }
         }
@@ -151,7 +162,7 @@ open class AccountWalk(
             if (helps != before && picture.shows(title)) tap(CHOOSE_SERVANT)
             // The list may still be coming in
             if (others == SIZE_LOOKS) {
-                tap(if (screen.stage.isWide) WIDE_GRID else GRID)
+                menus.findGrid(picture)?.let(::tapFound)
                 others = 0
             }
             screen.wait(LOOK_WAIT)
@@ -416,7 +427,7 @@ open class AccountWalk(
     }
 
     /** Two equal looks, because the screen may still be fading in */
-    protected fun qp() = steady { readers.items.qp(it) } ?: throw ScanException("QP cannot be read")
+    protected fun qp() = steady { readers.qp(it) } ?: throw ScanException("QP cannot be read")
 
     companion object {
         /** How many lists [servants] and [changes] read */

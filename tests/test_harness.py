@@ -50,7 +50,7 @@ from harness.vision import (
 )
 from sheba.servant_lookup import find_servant
 from simulator import MYSTIC_CODES, BattleEngine, CardChoice, Enemy
-from samples import sample_picture
+from samples import draw_costs, sample_picture
 
 PARTY = ["artoria", "zhuge_liang", "cu_chulainn", "altria_caster", "heracles", "mash"]
 ENEMY = {"name": "Moriarty", "class_name": "archer", "max_hp": 218960, "break_bars": [177905]}
@@ -2317,6 +2317,7 @@ class PartyWorld(FakeWorld):
             ribbon = np.full((37, 165, 3), 250, np.uint8)
             ribbon[8:30, 20:150:4] = ribbon[8:30, 21:150:4] = bgr((178, 200, 200))
             self._put(full, ribbon, self.loc.party_support_ribbon(self.support))
+        draw_costs(full, self.loc)
         return full
 
     def _put(self, full, img, r):
@@ -2385,6 +2386,7 @@ def test_party_levels_on_a_real_screenshot(size):
     geo = Geometry(*size)
     full = np.zeros((size[1], size[0], 3), np.uint8)
     full[geo.offset_y : geo.offset_y + geo.area_h] = cv2.resize(img, (geo.area_w, geo.area_h), interpolation=cv2.INTER_AREA)
+    draw_costs(full, Locations(geo))
     frame = Frame(full, "Kr")
     reads = read_party_from_frames([frame], Locations(geo))
     assert [(r.skill_levels, r.np_level) for r in reads] == REAL_PARTY

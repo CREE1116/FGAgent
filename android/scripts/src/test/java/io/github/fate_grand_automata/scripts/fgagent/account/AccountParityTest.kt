@@ -7,6 +7,7 @@ import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 import java.io.File
 import kotlin.math.abs
+import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** The scan of the account has to read the same here as in FGAgent (`python -m harness.port_account samples`). */
@@ -29,6 +30,17 @@ open class AccountParityTest {
         }
 
         assertEquals(tiles.replace(" | ", "\n"), seen.joinToString("\n", transform = AccountSamples::text))
+    }
+
+    /** The frames of these cards are dark, which must not be taken for the end of the cards. */
+    @Test
+    fun `a page of bronze cards on a longer screen`() {
+        val picture = AccountSamples.picture("lists-bronze-wide.png")
+        val tiles = AccountSamples.readers.lists.read(picture, ListLayout.Skills)
+
+        assertEquals(List(3) { 20 to 1 } + List(2) { 30 to 1 } + List(2) { 25 to 1 } + List(3) { 20 to 1 }, tiles.map { it.maxLevel to it.level })
+        assertEquals(List(10) { listOf(1, 0, 0) }, tiles.map { it.skills })
+        assert(tiles.all { it.card != null })
     }
 
     @TestFactory

@@ -50,7 +50,7 @@ abstract class MenuWalk(protected val screen: MenuScreen, protected val menus: M
     }
 
     /** What [MenuFinder] has found is counted from the left end of the screen already, also on a long one. */
-    private fun tapFound(point: Point) {
+    protected fun tapFound(point: Point) {
         screen.tap(point.x, point.y)
         screen.wait(AFTER_TAP)
     }
@@ -136,6 +136,20 @@ abstract class MenuWalk(protected val screen: MenuScreen, protected val menus: M
 
         return null
     }
+
+    /** What is looked for, as soon as it comes up. `null` if it doesn't */
+    protected fun <T : Any> look(find: (MenuPicture) -> T?): T? {
+        repeat(LOOKS) {
+            find(shot())?.let { return it }
+            screen.wait(LOOK_WAIT)
+        }
+
+        return null
+    }
+
+    /** Where something is that others are measured from. Without it nothing is tapped. */
+    protected fun <T : Any> seen(what: String, find: (MenuPicture) -> T?) = look(find)
+        ?: throw ScreenLostException("$what is not on the screen. Nothing more is tapped")
 
     protected fun MenuPicture.shows(mark: MenuMark) = menus.find(this, mark) != null
 
@@ -273,9 +287,7 @@ abstract class MenuWalk(protected val screen: MenuScreen, protected val menus: M
         val FORMATION = Point(454, 890)
         val ENHANCE = Point(708, 890)
 
-        /** The button at the bottom left of a list, and how many sizes it goes through */
-        val GRID = Point(48, 1008, Side.Left)
-        val WIDE_GRID = Point(55, 949, Side.Left)
+        /** How many sizes the cards of a list can have */
         const val GRID_SIZES = 4
 
         /** The middle of the entries of a menu */

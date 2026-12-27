@@ -29,35 +29,24 @@ class SkillLocations @Inject constructor(scriptAreaTransforms: IScriptAreaTransf
      * skill is locked.
      *
      * @param skillNumber 1, 2 or 3
+     * @param title where the title above the skills was found, see [Locations.enhancementBannerRegion]. A longer screen has both further
+     * up
      * @param hasFormBar whether the bar above the skills that comes with
      * [formChangeButtonRegion] is shown, which moves the skills down
      */
-    fun skillLevelRegion(skillNumber: Int, hasFormBar: Boolean) =
-        Region(-200, if (isWide) 545 else 585, 276, 56).xFromCenter() +
+    fun skillLevelRegion(skillNumber: Int, title: Region, hasFormBar: Boolean) =
+        Region(-200, title.y + 261, 276, 56).xFromCenter() +
             Location(575 * (skillNumber - 1), if (hasFormBar) 32 else 0)
 
+    /** Around both places where a longer screen and one of 16:9 have it, like the one below */
     val insufficientMaterialsRegion = when (gameServer) {
-        is GameServer.En -> when (isWide) {
-            true -> Region(-498, 197, 446, 43).xFromCenter()
-            false -> Region(-498, 225, 446, 43).xFromCenter()
-        }
-
-        else -> when (isWide) {
-            true -> Region(-499, 200, 597, 40).xFromCenter()
-            false -> Region(-501, 228, 597, 43).xFromCenter()
-        }
+        is GameServer.En -> Region(-498, 197, 446, 71).xFromCenter()
+        else -> Region(-501, 200, 599, 71).xFromCenter()
     }
 
     val insufficientQPRegion = when (gameServer) {
-        is GameServer.En -> when (isWide) {
-            true -> Region(-500, 195, 405, 44).xFromCenter()
-            false -> Region(-499, 222, 405, 44).xFromCenter()
-        }
-
-        else -> when (isWide) {
-            true -> Region(-502, 195, 397, 47).xFromCenter()
-            false -> Region(-500, 222, 397, 47).xFromCenter()
-        }
+        is GameServer.En -> Region(-500, 195, 406, 71).xFromCenter()
+        else -> Region(-502, 195, 399, 74).xFromCenter()
     }
 
     /**

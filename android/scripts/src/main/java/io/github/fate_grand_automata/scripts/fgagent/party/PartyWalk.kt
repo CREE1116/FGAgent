@@ -17,7 +17,6 @@ import io.github.fate_grand_automata.scripts.fgagent.account.MenuWord
 import io.github.fate_grand_automata.scripts.fgagent.account.Point
 import io.github.fate_grand_automata.scripts.fgagent.account.Side
 import io.github.fate_grand_automata.scripts.fgagent.account.Tile
-import io.github.fate_grand_automata.scripts.fgagent.account.WIDE_FOOT
 import io.github.fate_grand_automata.scripts.hud.round
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
@@ -59,8 +58,6 @@ class PartyWalk(
     private val costs: PartyCosts,
     private val say: (String) -> Unit,
 ) : MenuWalk(screen, readers.menus) {
-    private val isWide get() = screen.stage.isWide
-
     /** The party screen before a battle has no title that is known. */
     override fun isKnown(picture: MenuPicture) = super.isKnown(picture) || picture.shows(CancelChanges) ||
         picture.shows(ConfirmCancel) || readers.beforeBattle?.isShown(picture) == true
@@ -245,10 +242,10 @@ class PartyWalk(
     /** Switches to a saved party on the party screen. */
     fun show(party: Int) {
         repeat(3) { tries ->
-            if (unchanged().partyNumber() == party) return
+            val dot = unchanged().partyDot()
+            if (dot?.party == party) return
             if (tries < 2) {
-                val x = (MIDDLE + DOT_PITCH * (party - 1 - PARTIES / 2)).round()
-                tap(Point(x, if (isWide) WIDE_DOTS_Y else DOTS_Y))
+                dot?.let { tapFound(it.of(party)) }
                 screen.wait(1.5.seconds)
             }
         }
@@ -259,11 +256,9 @@ class PartyWalk(
     private fun save(party: Int) {
         // Without Cancel, it is the party that was there before
         if (!afterChange().second) return
-        tap(
-            when {
-                isWide -> WIDE_OK
-                isBeforeBattle -> BATTLE_OK
-                else -> OK
+        tapFound(
+            seen("OK") { picture ->
+                menus.find(picture, MenuWord.PartyOk, OK_ROWS).takeIf { picture.shows(CancelChanges) }
             },
         )
         repeat(LOOKS) {
@@ -281,7 +276,7 @@ class PartyWalk(
             val picture = shot()
             when {
                 picture.shows(ConfirmCancel) -> tap(CONFIRM_CANCEL)
-                picture.shows(CancelChanges) -> tap(if (isWide) WIDE_CANCEL else CANCEL)
+                picture.shows(CancelChanges) -> menus.find(picture, CancelChanges)?.let(::tapFound)
                 picture.shows(TitleChooseServant) || picture.shows(TitleChooseCraftEssence) -> tap(CLOSE)
                 picture.isUnchanged() && picture.partyNumber() == party -> return
             }
@@ -295,13 +290,15 @@ class PartyWalk(
 
     /** The list for a place, with six cards in a row */
     private fun open(place: Int, layout: ListLayout) {
-        val y = if (layout == ListLayout.PartyServants) SERVANT_Y else CRAFT_ESSENCE_Y
-        tap(Point(PLACE_X[place], if (isWide) y - WIDE_CARDS else y))
+        val card = seen("Place ${place + 1}") { menus.findPlace(it, place) }
+        tapFound(if (layout == ListLayout.PartyServants) card else card.copy(y = card.y + TO_CRAFT_ESSENCE))
         waitFor(if (layout == ListLayout.PartyServants) TitleChooseServant else TitleChooseCraftEssence)
-        val grid = if (isWide) WIDE_GRID else GRID
         repeat(GRID_SIZES + 1) {
-            if (menus.isAt(shot(), MenuWord.SixInRow, screen.stage.x(grid), grid.y)) return
-            tap(grid)
+            val (isRight, button) = seen("The button for the size of the cards") { picture ->
+                menus.findGrid(picture)?.let { menus.isAt(picture, MenuWord.SixInRow, it.x, it.y) to it }
+            }
+            if (isRight) return
+            tapFound(button)
         }
 
         throw ScreenLostException("The list does not show six cards in a row")
@@ -418,24 +415,14 @@ class PartyWalk(
     }
 
     private companion object {
-        const val MIDDLE = 960
         const val SHOWN_LOOKS = 3
 
         /** Entry of the Formation menu */
         val PARTY = Point(1430, 260, Side.Right)
 
-        const val SERVANT_Y = 457
-        const val CRAFT_ESSENCE_Y = 716
-        const val DOTS_Y = 75
-        const val WIDE_DOTS_Y = 70
-
-        val OK = Point(1750, 1004)
-
-        /** Before a battle. The one that starts it is in the same place when nothing is changed. */
-        val BATTLE_OK = Point(1750, 1048)
-        val WIDE_OK = Point(1790, 960, Side.Right)
-        val CANCEL = Point(206, 1048, Side.Left)
-        val WIDE_CANCEL = Point(206, 1048 - WIDE_FOOT, Side.Left)
+        /** From the middle of a card down to its Craft Essence */
+        const val TO_CRAFT_ESSENCE = 259
+        val OK_ROWS = 900..1080
         val CONFIRM_CANCEL = Point(1256, 950)
         val CHOOSE_CRAFT_ESSENCE = Point(1700, 454)
 

@@ -68,9 +68,21 @@ class SummonWalkTest {
     ) : MenuScreen {
         override val stage = MenuStage(width)
 
-        /** The prices stand a little higher on a long screen, and so does the button for the page about the pickup. */
-        private val up = if (stage.isWide) 6 else 0
-        private val pageButton = Point(150, if (stage.isWide) 1004 else 1043, Side.Left)
+        /** So much higher the prices stand on a longer screen, and the button for the page about the pickup. Nobody has seen 2400 */
+        private val up = when (width) {
+            1920 -> 0
+            2340 -> 6
+            else -> 11
+        }
+        private val pageButton = Point(
+            150,
+            when (width) {
+                1920 -> 1048
+                2340 -> 1005
+                else -> 990
+            },
+            Side.Left,
+        )
         var banner = banners.size
         val rolls = mutableListOf<Pair<List<Int>, Int>>()
         val taps = mutableListOf<Point>()
@@ -97,6 +109,10 @@ class SummonWalkTest {
         }
 
         private fun draw() = Drawing(intArrayOf(70, 40, 20), stage).apply {
+            if (shown == "banner" && !isOnPoints && banners[banner].isNotEmpty()) {
+                val word = MARKS.getValue("summon_owned")
+                paste(word, pageButton.copy(x = pageButton.x - word.width / 2, y = pageButton.y - word.height / 2))
+            }
             on(Side.Middle) { drawScreen() }
         }.toPicture()
 
@@ -109,16 +125,14 @@ class SummonWalkTest {
             }
             when (shown) {
                 "banner" -> if (isOnPoints) {
-                    paste(FRIEND_POINTS, 800, 860, 1.5)
-                    number(
-                        cost,
-                        SummonKind.FriendPoints.price.let {
-                            it.copy(y = it.y - up)
-                        },
-                        if (isFree) 0.98 else 0.8,
-                    )
+                    paste(FRIEND_POINTS, 820 - 12, 865 - up - 12, 1.5)
+                    number(cost, Point(1090, 868 - up), if (isFree) 0.98 else 0.8)
                 } else if (banners[banner].isNotEmpty()) {
-                    number(30, SummonKind.SaintQuartz.price.let { it.copy(y = it.y - up) }, 0.98)
+                    // One for paid quartz, one, and eleven
+                    for ((x, price) in listOf(538 to 1, 898 to 3, 1258 to 30)) {
+                        MARKS.getValue("summon_price").let { paste(it, x - it.width / 2, 914 - up - it.height / 2) }
+                        number(price, Point(x + 159, 914 - up), 0.98)
+                    }
                 }
 
                 "terminal" -> paste(MARKS.getValue("title_terminal"), MenuMark.TitleTerminal.at!!.copy(y = 8))
@@ -437,7 +451,7 @@ class SummonWalkTest {
         val MENUS by lazy { MenuFinder(MARKS) }
         val READER by lazy {
             val items = ItemListReader(emptyMap(), MARKS.getValue("item_label"), AccountSamples.pictures("item_digits"))
-            SummonReader(items, CARD_DIGITS, FRIEND_POINTS)
+            SummonReader(items, MENUS, CARD_DIGITS, FRIEND_POINTS)
         }
     }
 }

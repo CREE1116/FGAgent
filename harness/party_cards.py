@@ -20,7 +20,7 @@ from .config import Config
 from .face_cache import DEFAULT_DIR, Face, load_faces
 from .geometry import SCRIPT_TO_IMAGE, Region
 from .locations import Locations
-from .party_reader import party_places
+from .party_reader import on_screen, party_places
 from .vision import Frame, load_template
 
 log = logging.getLogger("harness")
@@ -34,6 +34,8 @@ CE_SCALES = [s / 100 for s in range(120, 195, 5)]
 MIN_CE = 0.88
 CE_PORTRAIT = 128  # pixels on a side, like the faces
 STAR, MIN_STAR = Region(318, 976, 60, 64), 0.75  # all limit breaks: 0.91 or more, others at most 0.52
+# The portrait of the Mystic Code, from the upper left corner of the text on its button, and the rows where that can be
+MYSTIC_CODE, MYSTIC_CODE_ROWS, MIN_TEXT = Region(-170, -16, 140, 140), (1160, 1440), 0.8  # the text scores 0.92 or more, others 0.40
 MYSTIC_CODES = "chaldea", "combat_uniform"  # of a female master, the only ones that were seen
 MIN_MYSTIC_CODE = 0.90  # the two are alike by 0.45
 
@@ -68,6 +70,7 @@ def ce_portraits() -> dict[tuple[str | None, str], np.ndarray]:
 
 
 def read_ce(frame: Frame, loc: Locations, slot: int) -> str | None:
+    """`loc` must be that of `on_screen`."""
     strip = cv2.resize(frame.crop(loc._party_card(slot, *CE_STRIP)), CE_SIZE, interpolation=cv2.INTER_AREA)
     best, keys = 0.0, (None, None)
     for names, portrait in ce_portraits().items():
@@ -83,9 +86,20 @@ def read_ce(frame: Frame, loc: Locations, slot: int) -> str | None:
     return keys[star >= MIN_STAR]
 
 
+def mystic_code_place(frame: Frame, loc: Locations) -> Region | None:
+    text, (top, bottom) = load_template("marks/party_mystic_code", "Kr"), MYSTIC_CODE_ROWS
+    score, at = frame.score(text, Region(0, top, loc.geo.right, bottom - top))
+    if score < MIN_TEXT:
+        return None
+    return MYSTIC_CODE.shift(at.x - text.shape[1], at.y - text.shape[0])
+
+
 def read_mystic_code(frame: Frame, loc: Locations) -> str | None:
-    """Key of simulator.MYSTIC_CODES, or None if it is another one."""
-    area = frame.crop(loc.party_mystic_code)
+    """Key of simulator.MYSTIC_CODES. None if it is another one, or its button is not there, as in a party with changes."""
+    place = mystic_code_place(frame, loc)
+    if place is None:
+        return None
+    area = frame.crop(place)
     score, name = max((_masked(area, load_template(f"mystic_codes/{name}", "Kr"))[0], name) for name in MYSTIC_CODES)
     return name if score >= MIN_MYSTIC_CODE else None
 
@@ -94,13 +108,16 @@ def read_members(frame: Frame, loc: Locations, matcher: sl.FaceMatcher | None = 
     """Everybody in the party, front line first and without the empty cards."""
     if matcher is None:
         matcher = sl.default_matcher()
+    there = on_screen(frame, loc)
+    if there is None:
+        return []
     out = []
     for slot in party_places(frame, loc):
-        card = loc._party_card(slot, 0, CARD_TOP, 0, 0)
+        card = there._party_card(slot, 0, CARD_TOP, 0, 0)
         seen = figures.find(matcher, frame.colour, card.x * SCRIPT_TO_IMAGE, card.y * SCRIPT_TO_IMAGE, figures.CARD)
         if not (sure := seen.sure(figures.CARD)):
             log.warning("Party slot %d is nobody who is known. The most similar is %s with %.2f", slot + 1, seen.face.name, seen.score)
-        out.append(PartyMember(slot, seen.face if sure else None, read_ce(frame, loc, slot)))
+        out.append(PartyMember(slot, seen.face if sure else None, read_ce(frame, there, slot)))
     return out
 
 

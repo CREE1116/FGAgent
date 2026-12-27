@@ -21,6 +21,8 @@ class EssenceWalk(screen: MenuScreen, menus: MenuFinder, private val buttons: Ra
         TooRare,
     }
 
+    private val enhance = EnhancePlaces(menus)
+
     private enum class Look { NothingChosen, Ready, HighestLevel }
 
     /** How often it was raised */
@@ -42,8 +44,8 @@ class EssenceWalk(screen: MenuScreen, menus: MenuFinder, private val buttons: Ra
 
     private fun raiseOnce(): End? {
         // The player or the game may have put some there already
-        if (canEnhance(shot())) tap(at(CLEAR, WIDE_UP))
-        tap(at(RECOMMEND, WIDE_UP))
+        if (canEnhance(shot())) tapFound(seen("The button that clears the choice", enhance::clear))
+        tapFound(seen("The button for the recommended Craft Essences", enhance::recommended))
         val stars = steady { picture -> picture.takeIf { it.shows(MenuMark.EssenceDialog) }?.let(::chosenStars) }
             ?: throw ScreenLostException("The dialog for the recommended Craft Essences did not open")
         if (stars.isEmpty() || stars.any { it >= RARE }) {
@@ -59,7 +61,7 @@ class EssenceWalk(screen: MenuScreen, menus: MenuFinder, private val buttons: Ra
         }
         val isFilled = steady { picture -> canEnhance(picture).takeIf { look(picture) == Look.Ready } }
         if (isFilled != true) return End.NothingLeft
-        tap(if (screen.stage.isWide) WIDE_ENHANCE else ENHANCE_ONE)
+        tapFound(seen("The button that raises", enhance::button))
         if (!isSoonAsked(buttons)) return End.NothingLeft
         tap(RaiseButtons.OK)
         leaveResult(MenuMark.TitleEssences, buttons)
@@ -74,9 +76,8 @@ class EssenceWalk(screen: MenuScreen, menus: MenuFinder, private val buttons: Ra
         if (menus.isAt(picture, MenuWord.NoServant, picture.stage.x(NOTHING_CHOSEN), NOTHING_CHOSEN.y)) {
             return Look.NothingChosen
         }
-        val button = at(RECOMMEND, WIDE_UP)
-        val x = picture.stage.x(button)
-        val colors = picture.hsv(x - 75..x - 51, button.y - 3..button.y + 8)
+        val (x, y) = enhance.recommended(picture) ?: return null
+        val colors = picture.hsv(x - 76..x - 52, y - 1..y + 10)
 
         return when {
             colors.map { it.second }.average() < MIN_BLUE -> null
@@ -87,10 +88,9 @@ class EssenceWalk(screen: MenuScreen, menus: MenuFinder, private val buttons: Ra
 
     /** The button is white only if there is something to raise it with. */
     private fun canEnhance(picture: MenuPicture): Boolean {
-        val button = if (picture.stage.isWide) WIDE_ENHANCE else ENHANCE_ONE
-        val x = picture.stage.x(button)
+        val (x, y) = enhance.button(picture) ?: return false
 
-        return picture.whiteness(x - 140..x - 101, button.y - 12..button.y + 11) >= MIN_WHITE
+        return picture.whiteness(x - 142..x - 113, y - 7..y + 16) >= MIN_WHITE
     }
 
     /** Which rarities may be used, from 1. Their buttons are white then, and blue otherwise. */
@@ -99,17 +99,8 @@ class EssenceWalk(screen: MenuScreen, menus: MenuFinder, private val buttons: Ra
         picture.whiteness(x - 80..x - 51, STARS[i].y - 13..STARS[i].y + 12) >= MIN_CHOSEN
     }.map { it + 1 }
 
-    private fun at(point: Point, up: Int) = if (screen.stage.isWide) point.copy(y = point.y - up) else point
-
     internal companion object {
         val NOTHING_CHOSEN = Point(296, 610)
-        val RECOMMEND = Point(1633, 255)
-        val CLEAR = Point(1823, 255)
-
-        /** How much higher these two are on a long screen */
-        const val WIDE_UP = 30
-        val ENHANCE_ONE = Point(1709, 1007)
-        val WIDE_ENHANCE = Point(1751, 963, Side.Right)
 
         // In the dialog
         val STARS = listOf(534, 797, 1060, 1323, 1586).map { Point(it, 543) }

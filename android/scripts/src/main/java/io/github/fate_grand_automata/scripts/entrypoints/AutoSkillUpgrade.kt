@@ -289,7 +289,7 @@ class AutoSkillUpgrade @Inject constructor(
                             level >= targetLevel -> return SkillResult.TargetReached
                             screen.isOutOfMaterials -> return SkillResult.OutOfMaterials
                             screen.isOutOfQP -> return SkillResult.OutOfQP
-                            else -> locations.enhancementClick.click()
+                            else -> enhancementScreen.clickEnhance()
                         }
                     }
                 }

@@ -185,7 +185,12 @@ class WindowTest {
     ) : MenuScreen {
         override val stage = MenuStage(Drawing.WIDTH)
         private val list = CardListPhone(layout, 3, extra = { paste(title) })
-        private val smallList = Drawing(intArrayOf(120, 90, 40)).apply { paste(title) }.toPicture()
+        private val smallLists = listOf(MenuWord.SevenInRow, MenuWord.EightInRow).map { word ->
+            Drawing(intArrayOf(120, 90, 40)).apply {
+                paste(title)
+                PICTURES.getValue(word.file).let { paste(it, 48 - it.width / 2, 1008 - it.height / 2) }
+            }.toPicture()
+        }
         private var isOpen = false
         var taps = 0
 
@@ -202,7 +207,7 @@ class WindowTest {
 
             size == 0 -> list.look()
 
-            else -> smallList
+            else -> smallLists[size - 1]
         }
 
         override fun tap(x: Int, y: Int) {
@@ -217,7 +222,7 @@ class WindowTest {
                 }
 
                 else -> {
-                    check(x == 48 && y == 1008) { "$x, $y" }
+                    check(abs(x - 48) < 3 && abs(y - 1008) < 3) { "$x, $y" }
                     size = (size + 1) % 3
                 }
             }

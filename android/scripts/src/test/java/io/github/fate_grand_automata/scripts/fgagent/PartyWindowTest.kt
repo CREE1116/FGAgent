@@ -1,24 +1,12 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
-import io.github.fate_grand_automata.scripts.FgoGameAreaManager
-import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.fgagent.AiScript.Screen
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountSamples
 import io.github.fate_grand_automata.scripts.hud.BattleSamples
-import io.github.fate_grand_automata.scripts.hud.GrayImage
-import io.github.fate_grand_automata.scripts.hud.findFast
 import io.github.fate_grand_automata.scripts.locations.Locations
-import io.github.fate_grand_automata.scripts.locations.ScriptAreaTransforms
-import io.github.fate_grand_automata.scripts.prefs.IPreferences
-import io.github.lib_automata.Location
-import io.github.lib_automata.PlatformImpl
-import io.github.lib_automata.RealScale
 import io.github.lib_automata.Region
 import io.github.lib_automata.Size
-import io.mockk.every
-import io.mockk.mockk
 import org.junit.jupiter.api.TestFactory
-import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -44,20 +32,9 @@ class PartyWindowTest {
         )
         val size = Size(screen.width, screen.height)
         val locations = locations(size)
-        val scale = screen.height / 1440.0
 
         val seen = Mark.entries.filter { mark ->
-            val place = mark.region(locations)
-            val left = (place.x * scale).roundToInt().coerceAtLeast(0)
-            val top = (place.y * scale).roundToInt()
-            val part = GrayImage.of(
-                screen,
-                left,
-                top,
-                minOf((place.width * scale).roundToInt(), screen.width - left),
-                minOf((place.height * scale).roundToInt(), screen.height - top),
-            )
-            val score = GrayImage.of(BattleSamples.asset("Kr/${mark.file}.png")).findFast(part)?.score ?: 0.0
+            val score = screen.score(BattleSamples.asset("Kr/${mark.file}.png"), mark.region(locations))
 
             score > MIN_SIMILARITY
         }
@@ -69,23 +46,6 @@ class PartyWindowTest {
     @Test
     fun `the question comes before the rules and the party`() {
         assertTrue(Screen.AutoParty < Screen.PartyRules && Screen.PartyRules < Screen.Party)
-    }
-
-    private fun locations(size: Size): Locations {
-        val area = FgoGameAreaManager(size) { Location() }
-        val prefs = mockk<IPreferences> { every { gameServer } returns GameServer.Kr }
-        val platform = mockk<PlatformImpl> { every { canLongSwipe } returns true }
-
-        return Locations(
-            ScriptAreaTransforms(prefs, RealScale(area), area, platform),
-            mockk(),
-            mockk(),
-            mockk(),
-            mockk(),
-            mockk(),
-            mockk(),
-            mockk(),
-        )
     }
 
     private companion object {

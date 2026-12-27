@@ -153,10 +153,15 @@ internal class FgaPicture(picture: Pixels, private val least: Double) {
     }
 
     /** Whether it is in this part around the middle of the screen */
-    fun isIn(picture: MenuPicture, xs: IntRange, ys: IntRange): Boolean {
-        val area = picture.crop(xs.first + picture.stage.shift(Side.Middle), ys.first, xs.count(), ys.count())
+    fun isIn(picture: MenuPicture, xs: IntRange, ys: IntRange) = findIn(picture, xs, ys) != null
 
-        return (sample.findFast(area)?.score ?: 0.0) >= least
+    /** The middle of it there, counted from the left end of the screen */
+    fun findIn(picture: MenuPicture, xs: IntRange, ys: IntRange): Point? {
+        val left = xs.first + picture.stage.shift(Side.Middle)
+        val area = picture.crop(left, ys.first, xs.count(), ys.count())
+        val match = sample.findFast(area)?.takeIf { it.score >= least } ?: return null
+
+        return Point(left + match.x + sample.width / 2, ys.first + match.y + sample.height / 2, Side.Left)
     }
 
     private companion object {

@@ -13,12 +13,13 @@ class ServantLevelLocations @Inject constructor(scriptAreaTransforms: IScriptAre
         else -> Region(250, 1204, 300, 116).xFromCenter()
     }
 
+    /** The lower end of all this is further up on a longer screen, so it covers both places. Tap what is found in it. */
     val servantAutoSelectRegion = when (gameServer) {
         // TW doesn't have the automatic autofill yet
         // Also, its templates fill the whole button, so the region needs margin around it to still match when the button is shifted slightly
-        is GameServer.Tw -> Region(1022, 0, 258, 73).xFromCenter().copy(y = if (isWide) 258 else 298)
+        is GameServer.Tw -> Region(1022, 258, 258, 113).xFromCenter()
 
-        else -> Region(742, 0, 304, 72).xFromCenter().copy(y = if (isWide) 268 else 308)
+        else -> Region(742, 268, 304, 112).xFromCenter()
     }
 
     val emptyEmberOrQPDialogRegion =
@@ -30,22 +31,14 @@ class ServantLevelLocations @Inject constructor(scriptAreaTransforms: IScriptAre
      */
     val finalConfirmRegion = Region(321, 1125, 170, 100).xFromCenter()
 
-    val servantMaxLevelRegion = when (isWide) {
-        true -> Region(613, 1007, 58, 128).xFromCenter()
-        false -> Region(613, 1047, 58, 128).xFromCenter()
-    }
+    val servantMaxLevelRegion = Region(613, 1007, 58, 168).xFromCenter()
 
+    /** Tap what is found in it. */
     fun servantRedirectCheckRegion(server: GameServer) = when (server) {
-        is GameServer.En, is GameServer.Jp -> when (isWide) {
-            true -> Region(687, 1013, 47, 115).xFromCenter()
-            false -> Region(687, 1058, 47, 115).xFromCenter()
-        }
+        is GameServer.En, is GameServer.Jp -> Region(687, 1013, 47, 160).xFromCenter()
 
         // CN, TW, KR
-        else -> when (isWide) {
-            true -> Region(774, 1013, 50, 114).xFromCenter()
-            false -> Region(774, 1058, 50, 114).xFromCenter()
-        }
+        else -> Region(774, 1013, 50, 159).xFromCenter()
     }
 
     /**
@@ -58,10 +51,7 @@ class ServantLevelLocations @Inject constructor(scriptAreaTransforms: IScriptAre
 
     val returnToServantMenuFromAscensionLocation = Location(816, 572).xFromCenter()
 
-    val ascensionReturnToLevelRegion = when (isWide) {
-        true -> Region(566, 487, 47, 86).xFromCenter()
-        false -> Region(566, 527, 47, 86).xFromCenter()
-    }
+    val ascensionReturnToLevelRegion = Region(566, 487, 47, 126).xFromCenter()
 
     val autoFillStateRegion = Region(265, 836, 100, 80).xFromCenter()
 }

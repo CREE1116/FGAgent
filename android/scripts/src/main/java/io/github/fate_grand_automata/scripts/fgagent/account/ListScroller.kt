@@ -99,7 +99,7 @@ class ListScroller(
         val shift = (move * layout.zoom).round()
         val rows = layout.view.first + 8 + max(-shift, 0) until layout.view.last - 8 - max(shift, 0) step STEP
         if (rows.count() * STEP < 0.8 * ROW_HEIGHT * layout.zoom) return 0.0
-        val left = layout.left + layout.shift(before.picture.stage).roundToInt()
+        val left = layout.left + layout.shift(before.picture.stage, before.tiles).roundToInt()
         val columns = left until left + (PITCH_X * layout.zoom * layout.columns).roundToInt() - 20 step STEP
         val equal = rows.sumOf { y ->
             columns.count { x ->
@@ -123,8 +123,9 @@ class ListScroller(
 
     // -- scrolling --------------------------------------------------------------------------------
 
-    private fun swipe(up: Int) {
-        val x = layout.swipeX + layout.shift(screen.stage).roundToInt()
+    /** @param from what the list looks like now */
+    private fun swipe(from: Look, up: Int) {
+        val x = layout.swipeX + layout.shift(screen.stage, from.tiles).roundToInt()
         val y = layout.view.last - FROM_BOTTOM
         if (up > 0) screen.swipe(x, y, y - up) else screen.swipe(x, y + up, y)
     }
@@ -135,11 +136,11 @@ class ListScroller(
         repeat(MAX_PAGES) {
             if (look.bar != null && isAtTop(look)) {
                 // The bar doesn't show the last few pixels
-                swipe(-NUDGE)
+                swipe(look, -NUDGE)
                 return look()
             }
             // Above the list a swipe does nothing
-            swipe(-min(MAX_WAY_UP, layout.view.last - layout.view.first - FROM_BOTTOM - 20))
+            swipe(look, -min(MAX_WAY_UP, layout.view.last - layout.view.first - FROM_BOTTOM - 20))
             val next = look()
             ignored = if (isSame(next, look)) ignored + 1 else 0
             look = next
@@ -168,7 +169,7 @@ class ListScroller(
 
         repeat(MAX_PAGES) {
             val by = if (isDown) by else -PUSH_UP
-            swipe(by)
+            swipe(last, by)
             val look = lookAfter(last)
             if (isSame(look, last)) {
                 ignored++

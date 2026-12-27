@@ -5,6 +5,7 @@ import io.github.fate_grand_automata.scripts.enums.SupportClass
 import io.github.fate_grand_automata.scripts.fgagent.StoryMenuReader.WayBack
 import io.github.fate_grand_automata.scripts.hud.BattleSamples
 import io.github.lib_automata.Location
+import io.github.lib_automata.Pixels
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 import java.io.File
@@ -32,10 +33,11 @@ open class MenuParityTest {
             findServant = tables::find,
         )
     }
-    private val parties = PartyScreenReader(pictures("Kr/party_digits"))
     private val marks = pictures("Kr/marks")
+    private val places = PartyPlaces(marks.getValue("party_cost"), marks.getValue("party_mystic_code"))
+    private val parties = PartyScreenReader(pictures("Kr/party_digits"), places)
     private val cards by lazy {
-        PartyCardReader(faces, pictures("Kr/ces"), pictures("Kr/mystic_codes"), marks.getValue("limit_break"))
+        PartyCardReader(faces, pictures("Kr/ces"), pictures("Kr/mystic_codes"), marks.getValue("limit_break"), places)
     }
     private val figures by lazy { FigureFinder(faces, FigureFinder.BATTLE) }
     private val quests by lazy {
@@ -85,7 +87,7 @@ open class MenuParityTest {
     fun parties() = samples("party") { columns ->
         val (file, center, places, support, levels) = columns
         val (who, mysticCode) = columns.drop(5)
-        val screen = BattleSamples.screen(folder.resolve(file), RunActivity.Party)
+        val screen = BattleSamples.screen(folder.resolve(file), RunActivity.Party).withLabels(places)
         val party = parties.read(screen, center.toInt())
         val seen = cards.read(screen, center.toInt(), party.places)
 
@@ -94,6 +96,27 @@ open class MenuParityTest {
         assertEquals(levels, (0..5).joinToString(" | ") { party.levels[it].toText() })
         assertEquals(who, seen.members.joinToString(" | ") { "${it.servant ?: "?"} ${it.craftEssence ?: "-"}" })
         assertEquals(mysticCode, seen.mysticCode ?: "-")
+    }
+
+    /** The samples are black where nothing was read when they were made. These words stand there on every such screen. */
+    private fun Pixels.withLabels(taken: String): Pixels {
+        val data = data.copyOf()
+        fun paste(label: Pixels, left: Int, top: Int) {
+            for (y in 0 until label.height) {
+                for (x in 0 until label.width) {
+                    for (c in 0..2) data[((top + y) * width + left + x) * 3 + c] = label[x, y, 0].toByte()
+                }
+            }
+        }
+        // As in the captures `battle_party_before` and `battle_party_before_wide`
+        val isWide = width > 1300
+        val lefts = listOf(43, 243, 443, 657, 858, 1057)
+        for (place in taken.split(' ').filter { it.isNotEmpty() }) {
+            paste(marks.getValue("party_cost"), lefts[place.toInt()] + (if (isWide) 140 else 0), if (isWide) 570 else 595)
+        }
+        paste(marks.getValue("party_mystic_code"), if (isWide) 190 else 105, if (isWide) 622 else 652)
+
+        return Pixels(width, height, data)
     }
 
     @TestFactory

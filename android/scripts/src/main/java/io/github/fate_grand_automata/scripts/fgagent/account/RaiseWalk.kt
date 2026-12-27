@@ -53,10 +53,14 @@ class RaiseWalk(screen: MenuScreen, readers: AccountReaders, private val buttons
      */
     fun raise(servant: Int, level: Int): Boolean {
         if (!open(MenuMark.EntryLevels, MenuMark.TitleLevels, ListLayout.Levels, servant, level)) return false
-        for (button in if (screen.stage.isWide) WIDE_BUTTONS else BUTTONS) {
-            screen.tap(button)
-            screen.wait(AFTER_BUTTON)
-        }
+        tapFound(seen("The button for the recommended embers", enhance::recommended))
+        screen.wait(AFTER_BUTTON)
+        tap(USE_RECOMMENDED)
+        screen.wait(AFTER_BUTTON)
+        tapFound(seen("The button that raises", enhance::button))
+        screen.wait(AFTER_BUTTON)
+        tap(RaiseButtons.OK)
+        screen.wait(AFTER_BUTTON)
         leaveResult(MenuMark.TitleLevels, buttons)
 
         return true
@@ -74,8 +78,9 @@ class RaiseWalk(screen: MenuScreen, readers: AccountReaders, private val buttons
         checkCost(cost)
         if (!open(MenuMark.EntrySkills, MenuMark.TitleSkills, ListLayout.Skills, servant, level)) return false
         repeat(MAX_CHOICES) {
-            if (chosenSkill() == skill) return pay(MenuMark.TitleSkills, cost)
-            tap(skills[skill - 1])
+            val (picture, skills) = seen("The list of skills") { shown -> enhance.skills(shown)?.let { shown to it } }
+            if (chosen(picture, skills) == skill) return pay(MenuMark.TitleSkills, cost)
+            tapFound(skills[skill - 1])
         }
 
         throw ScreenLostException("Skill $skill was not chosen. Nothing more is tapped")
@@ -93,25 +98,20 @@ class RaiseWalk(screen: MenuScreen, readers: AccountReaders, private val buttons
         require(LORE !in cost.items) { "Crystallized Lore is never used" }
     }
 
-    private val skills = if (screen.stage.isWide) WIDE_SKILLS else SKILLS
-    private val enhanceButton = if (screen.stage.isWide) WIDE_ENHANCE_BUTTON else ENHANCE_BUTTON
+    private val enhance = readers.enhance
 
-    /** Its icon has a blue edge. The game chooses the first one by itself. */
-    private fun chosenSkill(): Int? {
-        val picture = shot()
+    /** The skill whose icon has a blue edge, from 1. The game chooses the first one by itself. */
+    private fun chosen(picture: MenuPicture, skills: List<Point>) = skills.indices.filter { i ->
+        val (x, y) = skills[i]
+        val edges = listOf(-GLOW, GLOW).flatMap { picture.hsv(x + it..x + it, y - 60..y + 59) }
 
-        return skills.indices.filter { i ->
-            val x = screen.stage.x(skills[i])
-            val y = skills[i].y
-            val edges = listOf(-GLOW, GLOW).flatMap { picture.hsv(x + it..x + it, y - 60..y + 59) }
-            edges.map { it.second }.average() >= MIN_GLOW
-        }.singleOrNull()?.plus(1)
-    }
+        edges.map { it.second }.average() >= MIN_GLOW
+    }.singleOrNull()?.plus(1)
 
     private fun pay(title: MenuMark, cost: GrowthCost): Boolean {
-        steady { picture -> readers.items.neededQp(picture)?.takeIf { it == cost.qp } } ?: return false
+        steady { picture -> readers.neededQp(picture)?.takeIf { it == cost.qp } } ?: return false
         val before = qp()
-        tap(enhanceButton)
+        tapFound(seen("The button that raises", enhance::button))
         // Otherwise something is missing
         if (!isSoonAsked(buttons)) return false
         tap(RaiseButtons.OK)
@@ -176,18 +176,11 @@ class RaiseWalk(screen: MenuScreen, readers: AccountReaders, private val buttons
         const val CARD_WIDTH = 184
         const val CARD_HEIGHT = 201
 
-        val ENHANCE_BUTTON = Point(1709, 1007)
+        /** In the dialog about the recommended embers, which stands in the middle of every screen */
+        val USE_RECOMMENDED = Point(1260, 947)
 
-        /** What is called wide here was measured at 2340x1080. */
-        val WIDE_ENHANCE_BUTTON = Point(1751, 963, Side.Right)
-
-        /** The recommended embers, OK in their dialog, Enhance, and OK in the question that follows */
-        val BUTTONS = listOf(Point(1633, 255), Point(1260, 947), ENHANCE_BUTTON, Point(1265, 881))
-        val WIDE_BUTTONS = listOf(Point(1633, 225), Point(1260, 947), WIDE_ENHANCE_BUTTON, Point(1265, 881))
-        val AFTER_BUTTON = 1200.milliseconds
-
-        val SKILLS = listOf(Point(706, 389), Point(1138, 389), Point(1570, 389))
-        val WIDE_SKILLS = SKILLS.map { it.copy(y = 360) }
+        /** After that of [tap] */
+        val AFTER_BUTTON = 700.milliseconds
         const val MAX_CHOICES = 3
 
         /** From the middle of an icon to its edge, and the saturation there: 130 if it is chosen, others up to 22 */

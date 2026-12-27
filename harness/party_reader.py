@@ -19,8 +19,9 @@ import numpy as np
 
 from .choices import BUILTIN
 from .config import ChoiceSkill
+from .geometry import Region
 from .locations import Locations
-from .vision import ASSETS, DigitReader, Frame
+from .vision import ASSETS, DigitReader, Frame, load_template
 
 log = logging.getLogger("harness")
 
@@ -174,6 +175,18 @@ def _default_reader() -> BarReader:
 
 
 # -- the screen --------------------------------------------------------------------------------
+# The word COST at the lower end of the card of everybody, from the left end of the card, in script units. A longer screen has the
+# cards further up, so everything on them is measured from it. It scores 0.89 or more, everything else at most 0.57.
+COST, COST_Y, MIN_COST = Region(-6, 1110, 120, 130), 1190, 0.8
+
+
+def on_screen(frame: Frame, loc: Locations) -> Locations | None:
+    """`loc` with the cards of the party where this screen has them. None if nobody is there, or something covers them."""
+    word, usual = load_template("marks/party_cost", "Kr"), loc.with_party_up(0)
+    score, at = max((frame.score(word, usual._party_card(slot, *COST)) for slot in range(PARTY_SLOTS)), key=lambda found: found[0])
+    return loc.with_party_up(COST_Y + word.shape[0] - at.y) if score >= MIN_COST else None
+
+
 def read_party_from_frames(frames: Sequence[Frame], loc: Locations, reader: TextReader | None = None
                            ) -> list[PartySlotRead]:
     """Merge frames taken about 2 seconds apart, so that both views were on screen. Always returns six slots.
@@ -181,14 +194,15 @@ def read_party_from_frames(frames: Sequence[Frame], loc: Locations, reader: Text
     `reader` replaces the built-in digit reader, e.g. with an OCR engine. It gets the bar without its icon, in BGR.
     """
     reader = reader or _default_reader()
+    shown = [(frame, there) for frame in frames if (there := on_screen(frame, loc))]
     out = []
     for slot in range(PARTY_SLOTS):
         seen: dict[str, set] = {"skill_levels": set(), "np_level": set(), "append2": set(), "append5": set()}
-        for frame in frames:
-            view = classify_party_badge(frame.crop_bgr(loc.party_status_icon(slot)))
+        for frame, there in shown:
+            view = classify_party_badge(frame.crop_bgr(there.party_status_icon(slot)))
             if view == "unknown":
                 continue
-            text = reader(frame.crop_bgr(loc.party_status_text(slot)))
+            text = reader(frame.crop_bgr(there.party_status_text(slot)))
             if view == "skills":
                 values = dict(zip(("skill_levels", "np_level"), parse_skill_bar_text(text)))
             else:
@@ -207,17 +221,21 @@ def party_places(frame: Frame, loc: Locations) -> list[int]:
     """The slots (0-5) with a servant, in order. A party may leave some empty, while the config lists it without gaps."""
     def empty(slot: int) -> bool:  # a grey card with "SELECT": no colour at all, where servants have a mean of 28 or more
         parts = [cv2.cvtColor(frame.crop_bgr(area), cv2.COLOR_BGR2HSV)
-                 for area in (loc.party_support_ribbon(slot), loc.party_status_text(slot))]
+                 for area in (there.party_support_ribbon(slot), there.party_status_text(slot))]
         return all(p.size and p[:, :, 1].mean() < 8 and 60 < p[:, :, 2].mean() < 235 for p in parts)
 
+    if (there := on_screen(frame, loc)) is None:
+        return []
     return [slot for slot in range(PARTY_SLOTS) if not empty(slot)]
 
 
 def party_support_slot(frame: Frame, loc: Locations) -> int | None:
     """The slot (0-5) with the red and white SUPPORT ribbon, or None."""
+    if (there := on_screen(frame, loc)) is None:
+        return None
     found = []
     for slot in range(PARTY_SLOTS):
-        h, s, v = cv2.split(cv2.cvtColor(frame.crop_bgr(loc.party_support_ribbon(slot)), cv2.COLOR_BGR2HSV))
+        h, s, v = cv2.split(cv2.cvtColor(frame.crop_bgr(there.party_support_ribbon(slot)), cv2.COLOR_BGR2HSV))
         white, red = (s < 40) & (v > 215), ((h < 8) | (h > 170)) & (s > 110)
         if white.mean() > 0.45 and red.mean() > 0.06:
             found.append(slot)

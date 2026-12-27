@@ -106,7 +106,8 @@ class QuestStart @Inject constructor(
         )
         files.remember(seen)
 
-        locations.menuStartQuestClick.click()
+        // If it is gone, the next look says what to do
+        locations.startQuestRegion.find(startButtons.map { images[it] })?.region?.click()
         waitWhile { isParty() }
 
         return seen

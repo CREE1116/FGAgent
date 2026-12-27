@@ -47,6 +47,13 @@ class MissionWalkTest {
         private val gap: Int = 0,
     ) : MenuScreen {
         override val stage = MenuStage(width)
+
+        /** The middle of the button, from the left end of the screen. Nobody has seen that of 2400 */
+        private val notepad = when (width) {
+            1920 -> Point(802, 1004)
+            2340 -> Point(929, 942)
+            else -> Point(946, 928)
+        }
         var at = "terminal"
         private var tab = MissionReader.Tab.Limited
         private var amount = 1
@@ -54,7 +61,10 @@ class MissionWalkTest {
         private var looksToResult = 0
 
         override fun look() = Drawing(intArrayOf(60, 30, 10), stage).run {
-            if (at == "terminal") paste(SAMPLES.getValue("title_terminal"), MenuMark.TitleTerminal.at!!)
+            if (at == "terminal") {
+                paste(SAMPLES.getValue("title_terminal"), MenuMark.TitleTerminal.at!!)
+                if (hasMissions) SAMPLES.getValue("missions_button").let { paste(it, notepad.x - it.width / 2, notepad.y - it.height / 2) }
+            }
             val isBetween = at == "result" && looksToResult-- > 0
             if (at == "missions" || isBetween) {
                 on(Side.Right) {
@@ -108,8 +118,7 @@ class MissionWalkTest {
             fun isOn(point: Point) = abs(stage.x(point) - x) < 60 && abs(point.y - y) < 30
             val tabs = MissionReader.Tab.entries.associateBy { Point(it.x + 80, 214, Side.Right) }
             when {
-                at == "terminal" && isOn(if (stage.isWide) Point(797, 943, Side.Left) else Point(790, 996)) ->
-                    if (hasMissions) at = "missions"
+                at == "terminal" && hasMissions && abs(notepad.x - x) < 60 && abs(notepad.y - y) < 30 -> at = "missions"
 
                 at == "missions" && isOn(Point(137, 63, Side.Left)) -> at = "terminal"
 

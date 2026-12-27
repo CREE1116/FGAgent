@@ -50,6 +50,7 @@ class PartyCardReader(
     craftEssences: Map<String, Pixels>,
     mysticCodes: Map<String, Pixels>,
     limitBreak: Pixels,
+    private val places: PartyPlaces,
 ) {
     private val figures = FigureFinder(faces, FigureFinder.CARD)
     private val mysticCodes = mysticCodes.mapValues { (_, picture) -> withoutBlack(picture) }
@@ -71,13 +72,13 @@ class PartyCardReader(
     /**
      * @param screen the game area at 720p, in color
      * @param centerX the middle of the screen in script coordinates
-     * @param places those with a servant, see [PartyScreen.places]
+     * @param taken the places with a servant, see [PartyScreen.places]
      */
-    fun read(screen: Pixels, centerX: Int, places: List<Int>): PartyCards {
-        val cards = PartyScreenReader.cards(screen, centerX)
+    fun read(screen: Pixels, centerX: Int, taken: List<Int>): PartyCards {
+        val cards = places.cards(screen, centerX).ifEmpty { return PartyCards(emptyList(), mysticCode(screen)) }
 
         return PartyCards(
-            places.map { place ->
+            taken.map { place ->
                 val corner = cards[place].part(CORNER)
                 val figure = figures.find(screen, corner.x * SCRIPT_TO_IMAGE, corner.y * SCRIPT_TO_IMAGE)
 
@@ -87,7 +88,7 @@ class PartyCardReader(
         )
     }
 
-    private fun craftEssence(screen: Pixels, card: PartyScreenReader.Card): String? {
+    private fun craftEssence(screen: Pixels, card: PartyPlaces.Card): String? {
         val strip = MatchTemplate(screen.gray(card.part(CE)).resizeArea(CE_WIDTH, CE_HEIGHT))
         val (keys, score) = portraits.parallelStream()
             .map { (keys, sizes) -> keys to sizes.maxOf { strip.findIn(it)?.score ?: 0.0 } }
@@ -102,7 +103,7 @@ class PartyCardReader(
     }
 
     private fun mysticCode(screen: Pixels): String? {
-        val area = screen.gray(if (PartyScreenReader.isLong(screen)) LONG_MYSTIC_CODE else MYSTIC_CODE)
+        val area = screen.gray(places.mysticCode(screen) ?: return null)
 
         return mysticCodes.mapValues { (_, picture) -> picture.findIn(area)?.score ?: 0.0 }
             .maxByOrNull { it.value }
@@ -129,8 +130,6 @@ class PartyCardReader(
         val STAR = HudArea(318.0, 976.0, 60.0, 64.0)
         const val MIN_STAR = 0.75
 
-        val MYSTIC_CODE = HudArea(40.0, 1288.0, 140.0, 140.0)
-        val LONG_MYSTIC_CODE = HudArea(211.0, 1228.0, 140.0, 140.0)
         const val MIN_MYSTIC_CODE = 0.90
     }
 }

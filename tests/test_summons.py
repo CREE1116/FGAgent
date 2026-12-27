@@ -16,7 +16,7 @@ from test_out_of_battle import SIZES, Recorder, expected_calls, labels, location
 
 GREEN, WHITE, RAINBOW = (60, 220, 190), (235, 235, 235), (250, 120, 60)  # BGR
 PICKUPS = ((316, 335), (281, 176, 80), (415,))
-LABELS = ("summon_fp_10_roll", "summon_quartz_11_roll", "summon_confirm_ok", "summon_cancel", "summon_pickup_page", "summon_pickup_close",
+LABELS = ("summon_fp_10_roll", "summon_quartz_11_roll", "summon_confirm_ok", "summon_cancel", "summon_pickup_close",
           "summon_prev_banner", "summon_next_banner", "back_button", "menu_button")
 WAIT = {"delay_s": 0, "sleep": lambda s: None}
 
@@ -49,7 +49,7 @@ class SummonGame:
     def screenshot(self):
         geo, loc = self.loc.geo, self.loc
         middle = round(geo.right * 0.75 / 2)
-        up = u.WIDE_PRICE_UP if geo.is_wide else 0
+        up, owned_up = (6, 39) if geo.is_wide else (0, 0)  # as at 2340x1080
         img = np.full((1080, 2 * middle, 3), (70, 40, 20), np.uint8)
         lingers = self.screen == "animation" and self.animation - self.frames_left < self.linger
         screen = self.old if lingers else self.screen
@@ -66,6 +66,11 @@ class SummonGame:
             left, top = round(middle + x) - 170, round(y) - 30
             img[top : top + 60, left : left + 190] = text[:, 80:270]  # beside the icon
 
+        def word(name, x, y):
+            picture = u._word(name)
+            h, w = picture.shape
+            img[round(y - h / 2) : round(y - h / 2) + h, round(middle + x - w / 2) : round(middle + x - w / 2) + w] = picture[:, :, None]
+
         if screen in ("banner", "result", "page"):
             box(loc.summon_fp_counter, GREEN if self.fp else (25, 60, 50))
             r = u.QUARTZ_ICON
@@ -75,13 +80,13 @@ class SummonGame:
         if screen == "banner" and self.fp:
             icon = cv2.resize(cv2.imread(str(ASSETS / "En" / "friend_summon.png")), None, fx=1.5, fy=1.5, interpolation=cv2.INTER_CUBIC)
             r = loc.summon_fp_icon
-            x, y = round((r.x + 105) * 0.75), round((r.y + 19) * 0.75)
+            x, y = round((r.x + 105) * 0.75), round((r.y + 19) * 0.75) - up
             img[y : y + icon.shape[0], x : x + icon.shape[1]] = icon
-            x, y = u.FRIEND_POINTS.price
-            number(self.cost, x, y - up, 0.8 if self.cost else u.PRICE_SCALE)
+            number(self.cost, 130, 868 - up, 0.8 if self.cost else u.PRICE_SCALE)
         elif screen == "banner" and self.banners[self.at]:  # elsewhere without a pickup
-            x, y = u.QUARTZ.price
-            number(30, x, y - up, u.PRICE_SCALE)
+            number(30, 457, 914 - up, u.PRICE_SCALE)
+            word("summon_price", 298, 914 - up)
+            word("summon_owned", self.owned[0], self.owned[1] - owned_up)
         if screen in ("banner", "terminal") and not self.bar:
             mark = cv2.resize(cv2.cvtColor(load_template("menu", "Kr"), cv2.COLOR_GRAY2BGR), None, fx=1.5, fy=1.5, interpolation=cv2.INTER_CUBIC)
             x, y = round(loc.menu.center.x * 0.75) - mark.shape[1] // 2, round(loc.menu.center.y * 0.75) - mark.shape[0] // 2
@@ -109,6 +114,16 @@ class SummonGame:
             img, (geo.area_w, geo.area_h), interpolation=cv2.INTER_AREA if geo.area_h < 1080 else cv2.INTER_LINEAR)
         return out
 
+    @property
+    def owned(self):
+        """The button for who is picked up, on a screen of 16:9."""
+        return (60 if self.loc.geo.is_wide else 0) + 150 - round(self.loc.geo.right * 0.375), 1048
+
+    def on_owned(self, x, y):
+        at = self.loc._pc(self.owned[0] * 4 / 3, (self.owned[1] - 39 * self.loc.geo.is_wide) * 4 / 3)
+        px, py = self.loc.geo.to_screen(at)
+        return abs(px - x) < 60 and abs(py - y) < 20
+
     def screenshot_of(self, at):
         self.at = at
         return self.screenshot()
@@ -127,7 +142,7 @@ class SummonGame:
             self.deaf = max(self.deaf - 1, 0)
         elif self.screen == "banner" and hit & {"summon_prev_banner", "summon_next_banner"}:
             self.at = (self.at + (1 if "summon_next_banner" in hit else -1)) % (len(self.banners) + self.has_fp)
-        elif self.screen == "banner" and "summon_pickup_page" in hit and not self.fp and self.banners[self.at]:
+        elif self.screen == "banner" and self.on_owned(x, y) and not self.fp and self.banners[self.at]:
             self.screen = "page"
         elif self.screen == "page" and "summon_pickup_close" in hit:
             self.screen = "banner"

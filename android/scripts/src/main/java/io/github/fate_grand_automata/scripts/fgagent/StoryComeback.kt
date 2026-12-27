@@ -62,8 +62,9 @@ class StoryComeback @Inject constructor(
 
     private val summons by lazy {
         val icon = images[Images.FriendSummon].pixels()
-        val reader = SummonReader(scanner.readers.items, images.loadPictures("card_digits").pixels(), icon)
-        SummonWalk(screen, scanner.readers.menus, reader) {
+        val menus = scanner.readers.menus
+        val reader = SummonReader(scanner.readers.items, menus, images.loadPictures("card_digits").pixels(), icon)
+        SummonWalk(screen, menus, reader) {
             useSameSnapIn { images[Images.Menu] in locations.menuScreenRegion }
         }
     }

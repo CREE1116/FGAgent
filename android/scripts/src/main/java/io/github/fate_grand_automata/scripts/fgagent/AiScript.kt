@@ -316,7 +316,7 @@ abstract class AiScript(
                 }
 
                 Screen.AutoPartyDone -> {
-                    click(locations.menuStartQuestClick)
+                    press(Images.ConfirmParty, locations.startQuestRegion)
                     null
                 }
 

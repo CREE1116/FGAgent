@@ -21,7 +21,7 @@ from harness.party_setup import CES, SERVANTS, Member, PartyError
 from harness.vision import Frame, load_template, locations_for
 from test_account_scan import ListPhone
 from test_deck_builder import _enemy
-from samples import sample_picture
+from samples import draw_costs, sample_picture
 from test_harness import needs_faces
 
 EMPTY = 14
@@ -97,6 +97,7 @@ class PartyPhone:
         if self.in_menu:
             self._put(image, "title_party")
             return image
+        draw_costs(image, loc)
         ribbon = loc.party_support_ribbon(self.support)
         x, y, w, h = (round(v * loc.geo.scale) for v in ribbon)
         x += loc.geo.offset_x

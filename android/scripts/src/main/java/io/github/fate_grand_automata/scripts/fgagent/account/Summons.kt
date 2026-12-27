@@ -13,7 +13,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * What a summon is paid with.
  *
  * @param counter the last digit of how much there is, at the top of every summon screen
- * @param price the last digit under the button. Of Friend Points only the 0 of the free summon is found here
+ * @param price the last digit under the button, from what stands in front of it: the icon of the Friend Points, or a word. Of Friend
+ * Points only the 0 of the free summon is found there
  * @param cost of ten with Friend Points, or of eleven with Saint Quartz
  * @param dialogSize how much smaller the digits in the dialog are than in the list of items. That for quartz has more to say
  */
@@ -23,32 +24,48 @@ enum class SummonKind(
     val cost: Int,
     internal val dialogSize: Double,
 ) {
-    FriendPoints(Point(1417, 67), Point(1090, 868), 2000, 0.78),
-    SaintQuartz(Point(746, 67), Point(1417, 914), 30, 0.99),
+    FriendPoints(Point(1417, 67), Point(270, 3), 2000, 0.78),
+    SaintQuartz(Point(746, 67), Point(159, 0), 30, 0.99),
 }
 
 /**
  * Reads the screens for summons. This is a port of the first half of `harness/summons.py` in FGAgent.
  *
+ * @param menus for the word in front of the price
  * @param cardDigits "0" to "9" as they are written on the cards of servants who are picked up
  * @param friendPoints the picture of FGA next to the price in Friend Points
  */
-class SummonReader(private val items: ItemListReader, cardDigits: Map<String, Pixels>, friendPoints: Pixels) {
+class SummonReader(
+    private val items: ItemListReader,
+    private val menus: MenuFinder,
+    cardDigits: Map<String, Pixels>,
+    friendPoints: Pixels,
+) {
     enum class Screen { Banner, Result, Dialog }
 
     private val digits = Glyphs(List(10) { GrayImage.of(cardDigits.getValue(it.toString())) })
     private val icon = FgaPicture(friendPoints, MIN_ICON)
 
     /** How much there is. `null` if it isn't certain */
-    fun counter(picture: MenuPicture, kind: SummonKind) = number(picture, kind.counter, COUNTER_SIZE)
-    fun price(picture: MenuPicture, kind: SummonKind) = number(
-        picture,
-        kind.price.copy(y = kind.price.y - if (picture.stage.isWide) WIDE_PRICE_UP else 0),
-        PRICE_SIZE,
-    )
+    fun counter(picture: MenuPicture, kind: SummonKind) =
+        number(picture, picture.stage.x(kind.counter), kind.counter.y, COUNTER_SIZE)
 
-    private fun number(picture: MenuPicture, last: Point, size: Double) = OFFS.firstNotNullOfOrNull {
-        items.count(picture, picture.stage.x(last) + it / size, last.y, size)
+    /** It stands a little higher on a longer screen, like all that belongs to the buttons. */
+    fun price(picture: MenuPicture, kind: SummonKind): Int? {
+        val (x, y) = when (kind) {
+            SummonKind.FriendPoints -> icon.findIn(picture, PRICE_X, PRICE_Y)
+
+            SummonKind.SaintQuartz -> {
+                val middle = picture.stage.width / 2
+                menus.find(picture, MenuWord.SummonPrice, PRICE_Y, middle + ELEVEN_X.first..middle + ELEVEN_X.last)
+            }
+        } ?: return null
+
+        return number(picture, x + kind.price.x, y + kind.price.y, PRICE_SIZE)
+    }
+
+    private fun number(picture: MenuPicture, x: Int, y: Int, size: Double) = OFFS.firstNotNullOfOrNull {
+        items.count(picture, x + it / size, y, size)
     }
 
     /**
@@ -159,9 +176,6 @@ class SummonReader(private val items: ItemListReader, cardDigits: Map<String, Pi
         const val COUNTER_SIZE = 1.33
         const val PRICE_SIZE = 0.98
 
-        /** So much higher the price is on a long screen. Measured at 2340x1080 */
-        const val WIDE_PRICE_UP = 6
-
         /** Where a digit may be off by a pixel */
         val OFFS = listOf(0, -1, 1)
 
@@ -171,6 +185,9 @@ class SummonReader(private val items: ItemListReader, cardDigits: Map<String, Pi
         val PRICE_X = 731..911
         val PRICE_Y = 841..978
         const val MIN_ICON = 0.70
+
+        /** Under the button for eleven, from the middle of the screen. The other prices in quartz are to the left of it. */
+        val ELEVEN_X = 200..440
 
         /** Bright on banners that take quartz: 0.65 of it, otherwise 0.02 */
         val QUARTZ_X = 480..529
@@ -316,7 +333,9 @@ class SummonWalk(
     /** Empty if nobody is picked up here, or if it can't be read */
     private fun pickup(): List<Int> {
         if (steady { reader.screen(it, SummonKind.SaintQuartz) } != SummonReader.Screen.Banner) return emptyList()
-        act(if (screen.stage.isWide) WIDE_PICKUP_PAGE else PICKUP_PAGE)
+        val button = look { menus.find(it, MenuWord.SummonOwned, OWNED_ROWS, 0..it.stage.width / 3) } ?: return emptyList()
+        screen.tap(button.x, button.y)
+        screen.wait(AFTER_ACT)
         waitUntil("The page about the servants who are picked up did not open", reader::isPageOpen)
         val found = steady(reader::pickup)
         act(CLOSE_PAGE)
@@ -421,8 +440,7 @@ class SummonWalk(
         val OK = Point(1252, 862)
         val CANCEL = Point(668, 862)
         val SKIP = Point(1890, 1050)
-        val PICKUP_PAGE = Point(150, 1043, Side.Left)
-        val WIDE_PICKUP_PAGE = PICKUP_PAGE.copy(y = 1004)
+        val OWNED_ROWS = 880..1080
         val CLOSE_PAGE = Point(960, 857)
 
         const val CHECKS = 5

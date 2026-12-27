@@ -30,8 +30,10 @@ from . import figures, quest_row, story_menu
 from . import spirit_list as sl
 from .geometry import SCRIPT_TO_IMAGE, Geometry, Region
 from .locations import Locations
-from .party_cards import CARD_TOP, CE_PORTRAIT, CE_STRIP, STAR, ce_portraits, read_members, read_mystic_code
-from .party_reader import PARTY_SLOTS, party_places, party_support_slot, read_party_from_frames
+from .party_cards import (
+    CARD_TOP, CE_PORTRAIT, CE_STRIP, STAR, ce_portraits, mystic_code_place, read_members, read_mystic_code,
+)
+from .party_reader import COST, PARTY_SLOTS, on_screen, party_places, party_support_slot, read_party_from_frames
 from .port_samples import small
 from .support_ces import support_rows
 from .support_pick import PORTRAIT_DY, _guest_rows, good_tabs, read_supports
@@ -95,11 +97,13 @@ def _figure_area(x: float, y: float, window: figures.Window) -> Region:
 
 
 def _party_areas(frame: Frame, loc: Locations) -> list[Region]:
-    cards = [loc._party_card(slot, 0, CARD_TOP, 0, 0) for slot in range(PARTY_SLOTS)]
-    return [loc.party_mystic_code, *(_figure_area(card.x, card.y, figures.CARD) for card in cards),
-            *(loc._party_card(slot, *area) for slot in range(PARTY_SLOTS) for area in (CE_STRIP, STAR)),
+    there, code = on_screen(frame, loc) or loc, mystic_code_place(frame, loc)
+    cards = [there._party_card(slot, 0, CARD_TOP, 0, 0) for slot in range(PARTY_SLOTS)]
+    label = [] if code is None else [code, Region(code.x + 160, code.y + 6, 150, 120)]
+    return [*label, *(_figure_area(card.x, card.y, figures.CARD) for card in cards),
+            *(there._party_card(slot, *area) for slot in range(PARTY_SLOTS) for area in (CE_STRIP, STAR, COST)),
             *(area(slot) for slot in range(PARTY_SLOTS)
-              for area in (loc.party_support_ribbon, loc.party_status_icon, loc.party_status_text))]
+              for area in (there.party_support_ribbon, there.party_status_icon, there.party_status_text))]
 
 
 def _party_text(frame: Frame, loc: Locations) -> str:

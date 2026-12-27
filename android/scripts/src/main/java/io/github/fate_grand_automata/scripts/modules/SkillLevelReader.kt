@@ -29,8 +29,10 @@ class SkillLevelReader @Inject constructor(api: IFgoAutomataApi) : IFgoAutomataA
      * @param skillNumber 1, 2 or 3
      */
     fun read(skillNumber: Int): SkillLevel {
+        val title = locations.enhancementBannerRegion.find(images[Images.SkillMenuBanner])?.region
+            ?: return SkillLevel.Unreadable
         val hasFormBar = images[Images.SkillFormChange] in locations.skill.formChangeButtonRegion
-        val region = locations.skill.skillLevelRegion(skillNumber, hasFormBar)
+        val region = locations.skill.skillLevelRegion(skillNumber, title, hasFormBar)
 
         return parseSkillLevel(region.detectText(upscale = true))
     }

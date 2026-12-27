@@ -29,8 +29,22 @@ class EssenceWalkTest {
         var at: String = "chosen",
     ) : MenuScreen {
         override val stage = MenuStage(width)
-        private val up = if (stage.isWide) 30 else 0
-        private val enhance = if (stage.isWide) EssenceWalk.WIDE_ENHANCE else EssenceWalk.ENHANCE_ONE
+
+        // The middle of the words on both buttons, from the left end of the screen
+        private val recommend = when (width) {
+            1920 -> Point(1634, 253)
+
+            2340 -> Point(1844, 223)
+
+            // Nobody has seen these
+            else -> Point(1861, 208)
+        }
+        private val enhance = when (width) {
+            1920 -> Point(1711, 1002)
+            2340 -> Point(2044, 957)
+            else -> Point(2127, 931)
+        }
+        private val clear = recommend.copy(x = recommend.x + 190)
         private var animation = 0
         private val pictures = mutableMapOf<Any, MenuPicture>()
         var wasCleared = false
@@ -43,22 +57,27 @@ class EssenceWalkTest {
         }
 
         private fun draw() = Drawing(intArrayOf(60, 30, 10), stage).run {
+            drawButtons()
             on(Side.Middle) { drawScreen() }
 
             toPicture()
+        }
+
+        private fun Drawing.drawButtons() {
+            if (at !in listOf("chosen", "empty")) return
+            fun word(word: MenuWord, at: Point) = MARKS.getValue(word.file).let { paste(it, at.x - it.width / 2, at.y - it.height / 2) }
+            val light = if (levels > 0 && at == "chosen") 1.0 else .5
+            word(MenuWord.Recommended, recommend)
+            val (x, y) = recommend
+            fill(x - 78..x - 50, y - 3..y + 12, *BUTTON.map { (it * light).toInt() }.toIntArray())
+            fill(enhance.x - 150..enhance.x + 150, enhance.y - 40..enhance.y + 40, if (isFilled) 213 else 107)
+            word(MenuWord.Enhance, enhance)
         }
 
         private fun Drawing.drawScreen() {
             when (at) {
                 "chosen", "empty", "list" -> {
                     paste(MARKS.getValue(MenuMark.TitleEssences.file), MenuMark.TitleEssences.at!!)
-                    val light = if (levels > 0 && at == "chosen") 1.0 else .5
-                    if (at != "list") {
-                        fill(1558..1583, 252 - up..263 - up, *BUTTON.map { (it * light).toInt() }.toIntArray())
-                        on(enhance.side) {
-                            fill(1500..1800, enhance.y - 40..enhance.y + 40, if (isFilled) 213 else 107)
-                        }
-                    }
                     if (at == "empty") {
                         val plus = MARKS.getValue(MenuWord.NoServant.file)
                         val (x, y) = EssenceWalk.NOTHING_CHOSEN
@@ -80,16 +99,17 @@ class EssenceWalkTest {
         }
 
         override fun tap(x: Int, y: Int) {
-            fun isOn(point: Point, up: Int = 0) = abs(stage.x(point) - x) < 60 && abs(point.y - up - y) < 25
+            fun isAt(point: Point) = abs(point.x - x) < 60 && abs(point.y - y) < 25
+            fun isOn(point: Point) = isAt(point.copy(x = stage.x(point)))
             when {
-                at == "chosen" && isOn(EssenceWalk.CLEAR, up) -> {
+                at == "chosen" && isAt(clear) -> {
                     isFilled = false
                     wasCleared = true
                 }
 
-                at == "chosen" && isOn(EssenceWalk.RECOMMEND, up) -> if (levels > 0) at = "dialog"
+                at == "chosen" && isAt(recommend) -> if (levels > 0) at = "dialog"
 
-                at == "chosen" && isOn(enhance) -> if (isFilled) at = "question"
+                at == "chosen" && isAt(enhance) -> if (isFilled) at = "question"
 
                 at == "dialog" && isOn(EssenceWalk.CLOSE_DIALOG) -> at = "chosen"
 
@@ -123,7 +143,7 @@ class EssenceWalkTest {
 
     @Test
     fun `it is raised until the highest level`() {
-        for (width in listOf(1920, 2340)) {
+        for (width in WIDTHS) {
             for (putsBack in listOf(false, true)) {
                 assertEquals(End.HighestLevel to 3, EssencePhone(width, levels = 3, putsBack = putsBack).raise())
             }
@@ -132,7 +152,7 @@ class EssenceWalkTest {
 
     @Test
     fun `it ends when there is nothing left to raise it with`() {
-        for (width in listOf(1920, 2340)) {
+        for (width in WIDTHS) {
             val phone = EssencePhone(width, materials = 2)
 
             assertEquals(End.NothingLeft to 2, phone.raise())
@@ -154,10 +174,12 @@ class EssenceWalkTest {
 
     @Test
     fun `what somebody else has chosen is not used`() {
-        val phone = EssencePhone(levels = 1, isFilled = true)
+        for (width in WIDTHS) {
+            val phone = EssencePhone(width, levels = 1, isFilled = true)
 
-        assertEquals(End.HighestLevel to 1, phone.raise())
-        assertEquals(true, phone.wasCleared)
+            assertEquals(End.HighestLevel to 1, phone.raise())
+            assertEquals(true, phone.wasCleared)
+        }
     }
 
     @Test
@@ -167,6 +189,7 @@ class EssenceWalkTest {
     }
 
     private companion object {
+        val WIDTHS = listOf(1920, 2340, 2400)
         val BUTTON = intArrayOf(227, 170, 11)
         val MARKS by lazy { AccountSamples.pictures("account") }
         val MENUS by lazy { MenuFinder(MARKS) }

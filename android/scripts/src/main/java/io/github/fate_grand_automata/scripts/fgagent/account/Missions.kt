@@ -127,10 +127,12 @@ class MissionWalk(screen: MenuScreen, menus: MenuFinder, private val reader: Mis
 
     private fun <T : Any> inside(act: () -> T): T? {
         toMenu(MenuMark.TitleTerminal, TERMINAL)
+        // Perhaps a new account doesn't have them yet
+        look { menus.find(it, MenuWord.Missions, MISSIONS_ROWS) } ?: return null
         isInside = true
         try {
             repeat(OPEN_TAPS) {
-                tap(if (screen.stage.isWide) WIDE_MISSIONS else MISSIONS)
+                menus.find(shot(), MenuWord.Missions, MISSIONS_ROWS)?.let(::tapFound)
                 if (waitForTab { true }) {
                     val result = act()
                     tap(CLOSE)
@@ -142,7 +144,6 @@ class MissionWalk(screen: MenuScreen, menus: MenuFinder, private val reader: Mis
         } finally {
             isInside = false
         }
-        // Perhaps a new account doesn't have them yet
         waitFor(MenuMark.TitleTerminal)
 
         return null
@@ -298,9 +299,7 @@ class MissionWalk(screen: MenuScreen, menus: MenuFinder, private val reader: Mis
     internal companion object {
         private val WITH_BUTTON = MissionReader.Tab.entries - MissionReader.Tab.Daily
 
-        // The notepad beside the presents
-        private val MISSIONS = Point(785, 996, Side.Left)
-        private val WIDE_MISSIONS = Point(797, 943, Side.Left)
+        private val MISSIONS_ROWS = 860..1080
 
         /** From the left end of a tab to its middle */
         private const val IN_TAB = 80

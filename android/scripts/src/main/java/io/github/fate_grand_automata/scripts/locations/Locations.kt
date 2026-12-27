@@ -55,7 +55,7 @@ class Locations @Inject constructor(
     val touchScreenRegion = Region(-200, 1270, 640, 150).xFromCenter()
 
     /** Closes a quest list and leaves a map. On the Terminal, it opens the news. */
-    val menuBackClick = Location(if (isWide) 355 else 184, 87)
+    val menuBackClick = Location(184 + edge, 87)
 
     val inventoryFullRegion = Region(-280, 860, 560, 190).xFromCenter()
 
@@ -68,26 +68,11 @@ class Locations @Inject constructor(
     val interludeCloseClick = Location(-399, 1125).xFromCenter()
     val interludeEndScreenClose = Region(-515, 1080, 230, 90).xFromCenter()
 
-    val menuScreenRegion =
-        (
-            if (isWide) {
-                Region(-600, 1200, 600, 240)
-            } else {
-                Region(-460, 1200, 460, 240)
-            }
-            )
-            .xFromRight()
+    val menuScreenRegion = Region(-600, 1200, 600, 240).xFromRight()
 
-    val menuSelectQuestClick =
-        (
-            if (isWide) {
-                Location(-460, 440)
-            } else {
-                Location(-270, 440)
-            }
-            )
-            .xFromRight()
+    val menuSelectQuestClick = Location(-270 - edge, 440).xFromRight()
 
+    /** For FGA's own scripts, which don't look for the button. What does should tap [startQuestRegion] where it found it */
     val menuStartQuestClick =
         (
             if (isWide) {
@@ -154,16 +139,13 @@ class Locations @Inject constructor(
     val resultBondRegion = Region(720, 600, 120, 400).xFromCenter()
 
     val resultCeRewardRegion = Region(-230, 1216, 33, 28).xFromCenter()
-    val resultCeRewardDetailsRegion = Region(if (isWide) 193 else 0, 512, 135, 115)
-    val resultCeRewardCloseClick = Location(if (isWide) 265 else 80, 60)
+    val resultCeRewardDetailsRegion = Region(edge, 512, 157, 115)
+    val resultCeRewardCloseClick = Location(80 + edge, 60)
 
     val giftBoxSwipeStart = Location(120, if (canLongSwipe) 1200 else 1050).xFromCenter()
     val giftBoxSwipeEnd = Location(120, if (canLongSwipe) 350 else 575).xFromCenter()
 
-    val emptyEnhanceRegion = when (isWide) {
-        true -> Region(-1100, 600, 400, 400).xFromCenter()
-        false -> Region(200, 600, 400, 400)
-    }
+    val emptyEnhanceRegion = Region(-1100, 600, 420, 400).xFromCenter()
 
     val npStartedRegion = Region(-400, 500, 800, 400).xFromCenter()
 
@@ -174,12 +156,15 @@ class Locations @Inject constructor(
     /**
      * The following region are used for the various enhancement screen listed below:
      * Skill Upgrade, Ascension, Append Upgrade and Grail
+     *
+     * A longer screen has the whole window further up, so everything in it is looked for in both places.
      */
-    val enhancementBannerRegion = when (isWide) {
-        true -> Region(-412, 282, 241, 37).xFromCenter()
-        false -> Region(-413, 324, 241, 37).xFromCenter()
-    }
+    val enhancementBannerRegion = Region(-413, 282, 242, 79).xFromCenter()
 
+    /** Around the button that starts an enhancement. It swells and shrinks */
+    val enhanceRegion = Region(-620, 1140, 620, 300).xFromRight()
+
+    /** For the servers without a picture of that button */
     val enhancementClick = when (isWide) {
         false -> Location(-281, 1343).xFromRight()
         true -> Location(-396, 1284).xFromRight()

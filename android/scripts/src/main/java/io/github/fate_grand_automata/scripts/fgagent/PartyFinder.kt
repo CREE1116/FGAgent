@@ -18,17 +18,20 @@ class PartyFinder @Inject constructor(
     private val files: AiFiles,
     private val hud: BattleHudReader,
 ) : IFgoAutomataApi by api {
+    private val marks by lazy { pictures("marks") }
+    private val places by lazy { PartyPlaces(marks.getValue("party_cost"), marks.getValue("party_mystic_code")) }
     private val cards by lazy {
         PartyCardReader(
             faces = files.faces,
             craftEssences = pictures("ces"),
             mysticCodes = pictures("mystic_codes"),
-            limitBreak = pictures("marks").getValue("limit_break"),
+            limitBreak = marks.getValue("limit_break"),
+            places,
         )
     }
 
     /** Reads the places and levels on the party screen */
-    val partyScreen by lazy { PartyScreenReader(pictures("party_digits")) }
+    val partyScreen by lazy { PartyScreenReader(pictures("party_digits"), places) }
     private val figures by lazy { FigureFinder(files.faces, FigureFinder.BATTLE) }
 
     private fun pictures(folder: String) =

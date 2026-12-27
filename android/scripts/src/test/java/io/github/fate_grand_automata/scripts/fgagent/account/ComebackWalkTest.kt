@@ -316,7 +316,10 @@ class ComebackWalkTest {
         val (x, y) = phone.cards.single()
         assert(x in 113..360 && y in 580..850) { "$x, $y" }
         // The recommended embers, OK, Enhance, OK
-        assertEquals(listOf(Point(1633, 255), Point(1260, 947), Point(1709, 1007), Point(1265, 881)), phone.buttons)
+        assertEquals(4, phone.buttons.size)
+        for ((button, tap) in listOf(Point(1633, 253), Point(1260, 947), Point(1711, 1003), Point(1264, 881)).zip(phone.buttons)) {
+            assertTrue(tap.isNear(button), "$tap instead of $button")
+        }
     }
 
     @Test
@@ -471,18 +474,14 @@ class ComebackWalkTest {
 
                 "list" -> at = "servant"
 
-                "servant" -> when (point) {
-                    Point(1709, 1007) -> {
-                        taps += "enhance"
-                        if (asks) at = "dialog"
-                    }
-
-                    else -> {
-                        val chosen = listOf(706, 1138, 1570).indexOf(x) + 1
-                        check(isSkill && chosen > 0 && y == 389) { "$point" }
-                        taps += "skill $chosen"
-                        if (takesChoice) skill = chosen
-                    }
+                "servant" -> if (point.isNear(Point(1711, 1003))) {
+                    taps += "enhance"
+                    if (asks) at = "dialog"
+                } else {
+                    val chosen = listOf(706, 1138, 1570).indexOfFirst { point.isNear(Point(it, 389)) } + 1
+                    check(isSkill && chosen > 0) { "$point" }
+                    taps += "skill $chosen"
+                    if (takesChoice) skill = chosen
                 }
 
                 "dialog" -> when (point) {
@@ -528,8 +527,8 @@ class ComebackWalkTest {
         val picture = AccountSamples.picture(columns[0])
         val readers = AccountSamples.readers
 
-        assertEquals(columns[1].toIntOrNull(), readers.items.neededQp(picture))
-        assertEquals(columns[2].toIntOrNull(), readers.items.qp(picture))
+        assertEquals(columns[1].toIntOrNull(), readers.neededQp(picture))
+        assertEquals(columns[2].toIntOrNull(), readers.qp(picture))
         assertEquals(columns[4] == "ok", BUTTONS.isAsking(picture))
     }
 
@@ -706,3 +705,6 @@ class ComebackWalkTest {
         val BUTTONS by lazy { RaiseButtons(listOf("ok-kr", "ok").map { BattleSamples.asset("Kr/$it.png") }, CLOSE) }
     }
 }
+
+/** Words are found to a pixel or two. */
+private fun Point.isNear(other: Point) = abs(x - other.x) <= 5 && abs(y - other.y) <= 5

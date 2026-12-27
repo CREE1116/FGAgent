@@ -8,13 +8,14 @@ import pytest
 from harness import navigator, support_pick
 from harness.face_cache import Face
 from harness.geometry import Point
+from harness.geometry import Geometry
 from harness.locations import Locations
 from harness.party_reader import (
     PartySlotRead, parse_skill_bar_text, party_places, party_support_slot, read_party_from_frames,
 )
 from harness.support_pick import ENOUGH, Support, good_tabs, read_supports
 from harness.vision import Frame
-from samples import sample_picture
+from samples import draw_costs, sample_picture
 from test_harness import FakeWorld, PartyWorld, navigate, needs_faces, party_nav
 
 SIZES = [(1280, 720), (1920, 1080)]
@@ -25,12 +26,14 @@ def sample(name):
     return sample_picture(f"{name}.png")
 
 
-def screen(size, parts):
+def screen(size, parts, costs=()):
     """Crops of real 1920x1080 screenshots, [(picture, x, y)], on an otherwise black screen."""
     img = np.zeros((1080, 1920, 3), np.uint8)
     for crop, x, y in parts:
         img[y : y + crop.shape[0], x : x + crop.shape[1]] = crop
-    frame = Frame(cv2.resize(img, size, interpolation=cv2.INTER_AREA), "Kr")
+    img = cv2.resize(img, size, interpolation=cv2.INTER_AREA)
+    draw_costs(img, Locations(Geometry(*size)), costs)
+    frame = Frame(img, "Kr")
     return frame, Locations(frame.geo)
 
 
@@ -204,7 +207,7 @@ def test_locked_skills(text, expected):
 
 @pytest.mark.parametrize("size", SIZES)
 def test_a_party_with_empty_places(size):
-    frame, loc = screen(size, [(sample("party_ribbon_gaps"), 0, 272), (sample("party_status_gaps"), 0, 606)])
+    frame, loc = screen(size, [(sample("party_ribbon_gaps"), 0, 272), (sample("party_status_gaps"), 0, 606)], costs=[0, 1, 2, 5])
     assert party_places(frame, loc) == [0, 1, 2, 5] and party_support_slot(frame, loc) == 2
     reads = read_party_from_frames([frame], loc)
     assert reads[0] == PartySlotRead(0, (1, 1, 1), 1) and reads[2] == PartySlotRead(2, (10, 10, 10), 5)
@@ -216,8 +219,9 @@ def test_the_cards_stand_higher_on_a_long_screen():
     for name, y in (("ribbon", 234), ("status", 570)):
         part = sample(f"party_{name}_wide")
         image[y : y + part.shape[0]] = part
+    loc = Locations(Geometry(2340, 1080))
+    draw_costs(image, loc, [0, 1, 2, 5])
     frame = Frame(image, "Kr")
-    loc = Locations(frame.geo)
     assert party_places(frame, loc) == [0, 1, 2, 5] and party_support_slot(frame, loc) == 2
 
 

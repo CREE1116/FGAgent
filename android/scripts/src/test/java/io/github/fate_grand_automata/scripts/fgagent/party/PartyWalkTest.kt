@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.scripts.fgagent.party
 
 import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountSamples
+import io.github.fate_grand_automata.scripts.fgagent.account.Drawing
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyPhone.Screen
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyPhone.Worn
 import org.junit.jupiter.api.DynamicTest.dynamicTest
@@ -23,7 +24,8 @@ class PartyWalkTest {
         support: Int? = 2,
         grid: Int = 6,
         isBattle: Boolean = false,
-    ) = PartyPhone(party, limit, start, support, grid, costs, isBattle)
+        width: Int = Drawing.WIDTH,
+    ) = PartyPhone(party, limit, start, support, grid, costs, isBattle, width)
 
     private fun PartyPhone.put(members: List<PartyMember>, party: Int = PARTIES) = PartyWalk(this, readers, costs) {
     }.put(party) { members }
@@ -44,6 +46,21 @@ class PartyWalkTest {
         assertEquals(listOf(0, 1, 3, 4, 5).zip(FIVE).toMap(), phone.members())
         assertEquals(1, phone.saved)
         assertEquals(mine, phone.members(1))
+    }
+
+    /** Everything is measured from what is found on the screen */
+    @TestFactory
+    fun `a party is changed on a longer screen`() = listOf(2340, 2400).flatMap { width ->
+        listOf(false, true).map { isBattle ->
+            dynamicTest("$width${if (isBattle) " before a battle" else ""}") {
+                val before = mapOf(0 to Worn(0, 0), 1 to Worn(1), 3 to Worn(2))
+                val phone = phone(before, grid = 8, isBattle = isBattle, width = width)
+                if (isBattle) phone.putHere(FIVE) else phone.put(FIVE)
+
+                assertEquals(FIVE.toSet(), phone.members().values.toSet())
+                assertEquals(1, phone.saved)
+            }
+        }
     }
 
     @Test

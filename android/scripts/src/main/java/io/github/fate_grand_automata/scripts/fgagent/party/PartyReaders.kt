@@ -163,25 +163,49 @@ internal val PLACES = (0..5).toList()
 /** The middle of each place of a party */
 internal val PLACE_X = listOf(200, 500, 800, 1122, 1422, 1722)
 
-/** Where it says SELECT or SUPPORT */
-private const val WORD_Y = 457
+/** Where it can say SELECT or SUPPORT, and where the cost of somebody can be. A longer screen has them further up. */
+private val WORD_ROWS = 380..500
+private val COST_ROWS = 830..940
+private const val WORD_WIDTH = 260
+private const val COST_WIDTH = 130
 
-/** How much higher the places are on a long screen */
-internal const val WIDE_CARDS = 37
+/** From the word for the cost of somebody to the middle of the card, where an empty place says SELECT */
+private const val COST_TO_X = 99
+private const val COST_TO_Y = -450
 
-/** @param place of the party screen, from 0 */
-internal fun MenuFinder.isInPlace(picture: MenuPicture, word: MenuWord, place: Int): Boolean {
-    val stage = picture.stage
+/** The middle of a word in a place of the party screen. @param place from 0 */
+private fun MenuFinder.findInPlace(picture: MenuPicture, word: MenuWord, place: Int): Point? {
+    val x = picture.stage.x(Point(PLACE_X[place], 0))
+    if (word != MenuWord.PartyCost) return find(picture, word, WORD_ROWS, x - WORD_WIDTH / 2..x + WORD_WIDTH / 2)
+    val cost = x - COST_TO_X
 
-    return isAt(picture, word, stage.x(Point(PLACE_X[place], 0)), if (stage.isWide) WORD_Y - WIDE_CARDS else WORD_Y)
+    return find(picture, word, COST_ROWS, cost - COST_WIDTH / 2..cost + COST_WIDTH / 2)
 }
 
+/** @param place of the party screen, from 0 */
+internal fun MenuFinder.isInPlace(picture: MenuPicture, word: MenuWord, place: Int) =
+    findInPlace(picture, word, place) != null
+
+/** The middle of the card in a place, or of the word SELECT if it is empty. `null` if neither can be seen. The support has none */
+internal fun MenuFinder.findPlace(picture: MenuPicture, place: Int) = findInPlace(picture, MenuWord.Select, place)
+    ?: findInPlace(picture, MenuWord.PartyCost, place)?.let { it.copy(x = it.x + COST_TO_X, y = it.y + COST_TO_Y) }
+
 /**
- * Which party is on the party screen, from 1, by the row of dots above its name. `null` if that isn't clear.
+ * The yellow one of the dots above the name of a party.
  *
- * This is a port of `party_dot` in `harness/vision.py` in FGAgent.
+ * @param party its number, from 1
+ * @param x and [y] its middle, from the left end of the screen
  */
-internal fun MenuPicture.partyNumber(): Int? {
+internal class PartyDot(val party: Int, private val x: Double, private val y: Double) {
+    /** That of another party in the same row */
+    fun of(party: Int) = Point((x + DOT_PITCH * (party - this.party)).round(), y.round(), Side.Left)
+}
+
+/** Which party is on the party screen, from 1. `null` if that isn't clear */
+internal fun MenuPicture.partyNumber() = partyDot()?.party
+
+/** This is a port of `party_dot` in `harness/vision.py` in FGAgent. */
+internal fun MenuPicture.partyDot(): PartyDot? {
     val left = MenuStage.WIDTH / 2 + stage.shift(Side.Middle) - DOTS_WIDTH / 2
     val columns = DOTS_WIDTH
     val isYellow = BooleanArray(columns * DOT_ROWS.count()) { i ->
@@ -200,7 +224,10 @@ internal fun MenuPicture.partyNumber(): Int? {
     val fromMiddle = xs.average() + 0.5 - DOTS_WIDTH / 2
     val index = (fromMiddle / DOT_PITCH).round()
 
-    return (index + PARTIES / 2 + 1).takeIf { it in 1..PARTIES && abs(fromMiddle - DOT_PITCH * index) <= 9 }
+    val party = index + PARTIES / 2 + 1
+    if (party !in 1..PARTIES || abs(fromMiddle - DOT_PITCH * index) > 9) return null
+
+    return PartyDot(party, left + xs.average(), DOT_ROWS.first + ys.average())
 }
 
 /** The game has so many */

@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.scripts.fgagent.account
 import io.github.fate_grand_automata.scripts.hud.BattleSamples
 import io.github.lib_automata.Pixels
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -95,8 +96,8 @@ class Drawing(private val background: IntArray, private val stage: MenuStage = M
 }
 
 /** A phone that shows a list and scrolls like the game. Nothing else can be tapped there. */
-abstract class ListPhone : MenuScreen {
-    override val stage = MenuStage(Drawing.WIDTH)
+abstract class ListPhone(width: Int = Drawing.WIDTH) : MenuScreen {
+    override val stage = MenuStage(width)
 
     /** What the swipes did */
     val moves = mutableListOf<Int>()
@@ -127,7 +128,9 @@ abstract class ListPhone : MenuScreen {
  * @param ignored which swipes do nothing
  * @param cards how many there are. The last row doesn't have to be full
  * @param isTaken whether a card is in the party, and has no metal
- * @param extra what else is there. It gets the upper left corner of a card for its number
+ * @param width of the screen
+ * @param off how far the cards are to the right of the middle on a longer screen. Each list of the game has its own way
+ * @param extra what else is there. It gets the upper left corner of a card for its number, from the left end of the screen
  */
 class CardListPhone(
     private val layout: ListLayout,
@@ -140,8 +143,10 @@ class CardListPhone(
     private val ignored: (Int) -> Boolean = { false },
     private val cards: Int = rows * layout.columns,
     private val isTaken: (Int) -> Boolean = { false },
+    width: Int = Drawing.WIDTH,
+    off: Int = 0,
     private val extra: Drawing.((Int) -> Point) -> Unit = {},
-) : ListPhone() {
+) : ListPhone(width) {
     var offset = scrolled.toDouble()
         private set
 
@@ -149,6 +154,11 @@ class CardListPhone(
     val first = layout.view.first + if (layout == ListLayout.Origins) 24 else 3
     private val longest = max(0.0, first + rows * PITCH * layout.zoom - layout.view.last + 10)
     private var isMoving = false
+    private val barSide = when (layout) {
+        ListLayout.Origins, ListLayout.PartyServants, ListLayout.PartyCraftEssences -> Side.Right
+        else -> Side.Middle
+    }
+    private val left = layout.left + stage.shift(Side.Middle) + off
 
     /** Darker than all metals */
     private val patterns = Random(1).let { random ->
@@ -159,7 +169,7 @@ class CardListPhone(
 
     /** The upper left corner of a card on the screen */
     fun corner(card: Int, place: Double = offset) = Point(
-        (layout.left + PITCH_X * layout.zoom * (card % layout.columns)).roundToInt(),
+        (left + PITCH_X * layout.zoom * (card % layout.columns)).roundToInt(),
         (first - place + PITCH * layout.zoom * (card / layout.columns)).roundToInt(),
     )
 
@@ -168,11 +178,11 @@ class CardListPhone(
 
     override fun draw(place: Double): MenuPicture {
         val zoom = layout.zoom
-        val drawing = Drawing(BLUE)
+        val drawing = Drawing(BLUE, stage)
         for (row in 0 until rows) {
             val y = ((first - place) / zoom + PITCH * row).roundToInt()
             for (column in 0 until min(layout.columns, cards - row * layout.columns)) {
-                val x = Drawing.WIDTH / 2 / zoom + (layout.left - Drawing.WIDTH / 2) / zoom + PITCH_X * column
+                val x = left / zoom + PITCH_X * column
                 fun area(xs: IntRange, ys: IntRange, vararg color: Int) = drawing.fill(
                     ((x + xs.first) * zoom).roundToInt()..((x + xs.last) * zoom).roundToInt(),
                     ((y + ys.first) * zoom).roundToInt()..((y + ys.last) * zoom).roundToInt(),
@@ -183,25 +193,23 @@ class CardListPhone(
                     val (left, upper) = 4 + 35 * (i % PARTS) to 30 + 28 * (i / PARTS)
                     area(left..left + 35, upper..upper + 28, color)
                 }
-                if (!isTaken(row * layout.columns + column)) area(4..180, 181..198, *Metal.Gold.color)
+                if (isTaken(row * layout.columns + column)) continue
+                val metal = Metal.entries[column % Metal.entries.size]
+                area(0..180, 181..198, *(FRAMES[metal] ?: metal.color))
+                area(4..176, 181..198, *metal.color)
             }
         }
-        drawing.fill(0 until Drawing.WIDTH, 0 until layout.view.first, *BLUE)
-        drawing.fill(0 until Drawing.WIDTH, layout.view.last until Drawing.HEIGHT, *BLUE)
+        drawing.fill(0 until stage.width, 0 until layout.view.first, *BLUE)
+        drawing.fill(0 until stage.width, layout.view.last until Drawing.HEIGHT, *BLUE)
         drawing.extra { corner(it, place) }
-        drawing.fill(layout.barX.first - 6..layout.barX.last + 6, layout.view, 30)
+        val bar = (layout.barX.first + stage.shift(barSide)).let { it..it + layout.barX.count() - 1 }
+        drawing.fill(bar.first - 6..bar.last + 6, layout.view, 30)
         if (!hasBar) return drawing.toPicture()
         val way = layout.barY.last - short - layout.barY.first - BAR
         val top = layout.barY.first + if (longest > 0) (way * (place / longest).coerceAtMost(1.0)).roundToInt() else 0
         drawing.fill(
-            layout.barX.first - 3..layout.barX.last + 3,
-            top..if (longest >
-                0
-            ) {
-                top + BAR
-            } else {
-                layout.barY.last
-            },
+            bar.first - 3..bar.last + 3,
+            top..if (longest > 0) top + BAR else layout.barY.last,
             230,
         )
 
@@ -209,7 +217,7 @@ class CardListPhone(
     }
 
     override fun swipe(x: Int, fromY: Int, toY: Int) {
-        check(x == layout.swipeX && min(fromY, toY) > layout.view.first && max(fromY, toY) < Drawing.HEIGHT)
+        check(abs(x - layout.swipeX - left + layout.left) <= 2 && min(fromY, toY) > layout.view.first && max(fromY, toY) < Drawing.HEIGHT)
         val by = fromY - toY
         val isIgnored = ignored(moves.size)
         moves += if (isIgnored) 0 else by
@@ -224,6 +232,9 @@ class CardListPhone(
         private const val BAR = 75
         private const val PARTS = 5
         private val BLUE = intArrayOf(120, 90, 40)
+
+        /** What is around the strip. That of a golden card is like the strip. */
+        private val FRAMES = mapOf(Metal.Silver to intArrayOf(146, 146, 146), Metal.Bronze to intArrayOf(49, 79, 95))
     }
 }
 

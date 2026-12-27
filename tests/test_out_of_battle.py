@@ -27,7 +27,7 @@ SINGLE = [
     "menu_button", "back_button", "party_left_arrow", "party_right_arrow", "master_equip_button", "party_confirm_button",
     "party_clear_button", "smart_sort_button", "enhance_target_slot", "enhance_material_select",
     "enhance_skip", *EMBERS, "summon_prev_banner", "summon_next_banner", "summon_fp_10_roll", "summon_confirm_ok",
-    "summon_cancel", "summon_quartz_11_roll", "summon_pickup_page", "summon_pickup_close", "summon_skip",
+    "summon_cancel", "summon_quartz_11_roll", "summon_pickup_close", "summon_skip",
 ]
 
 

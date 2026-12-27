@@ -14,7 +14,9 @@ from harness.face_cache import ORTENAUS, Face
 from harness.geometry import SCRIPT_TO_IMAGE, Geometry, Region
 from harness.locations import Locations
 from harness.party_cards import UNKNOWN, PartyMember, with_party
+from harness.party_reader import on_screen
 from harness.vision import Frame, load_template
+from samples import draw_costs
 
 LOC = Locations(Geometry(1280, 720))
 SIDE = party_cards.CE_PORTRAIT
@@ -57,7 +59,7 @@ def test_somebody_without_a_portrait_is_nobody(matcher):
     assert not figures.find(matcher, screen, 400, 300, figures.CARD).sure(figures.CARD)
 
 
-def party_screen(servants: dict[int, int], ces: dict[int, int], limit_broken=(), mystic_code: str = "") -> Frame:
+def party_screen(servants: dict[int, int], ces: dict[int, int], limit_broken=(), mystic_code: str = "", code_up: int = 0) -> Frame:
     screen = np.full((720, 1280, 3), 40, np.uint8)
 
     def put(picture: np.ndarray, area: Region) -> None:
@@ -77,7 +79,10 @@ def party_screen(servants: dict[int, int], ces: dict[int, int], limit_broken=(),
     for slot in limit_broken:
         put(star, LOC._party_card(slot, *party_cards.STAR))
     if mystic_code:
-        put(load_template(f"mystic_codes/{mystic_code}", "Kr"), LOC.party_mystic_code)
+        code = Region(40, 1288, 140, 140).shift(0, -code_up)
+        put(load_template(f"mystic_codes/{mystic_code}", "Kr"), code)
+        put(load_template("marks/party_mystic_code", "Kr"), code.shift(170, 16))
+    draw_costs(screen, LOC, servants)
     return Frame(screen, "Kr")
 
 
@@ -94,6 +99,15 @@ def test_the_whole_party_is_read(matcher, monkeypatch):
     assert [m.ce for m in seen] == ["kaleidoscope", "kaleidoscope_mlb", None, None]
     assert party_cards.read_mystic_code(frame, LOC) == "chaldea"
     assert party_cards.read_mystic_code(party_screen({}, {}), LOC) is None
+
+
+@pytest.mark.parametrize("up", [0, 24, 50])
+def test_places_are_measured_from_what_is_on_the_screen(up):
+    frame = party_screen({1: 1}, {}, mystic_code="combat_uniform", code_up=up)
+    assert party_cards.read_mystic_code(frame, LOC) == "combat_uniform"
+    screen = np.full((720, 1280, 3), 40, np.uint8)
+    draw_costs(screen, LOC.with_party_up(up), [4])
+    assert on_screen(Frame(screen, "Kr"), LOC).party_up == up and on_screen(party_screen({}, {}), LOC) is None
 
 
 NEW_MASH = min(ORTENAUS)

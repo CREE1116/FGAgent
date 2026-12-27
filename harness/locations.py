@@ -1,6 +1,8 @@
 """Tap points and search regions in script coordinates, ported from FGA `scripts/locations`."""
 from __future__ import annotations
 
+from copy import copy
+
 from .geometry import Geometry, Point, Region
 
 # Tabs of the support screen in a story quest, from the left. Other quests do not have the first one.
@@ -30,6 +32,9 @@ class Locations:
         self._card_dy = -42 if (server == "Cn" and self.wide) else 0
         # Centre x of the battle menu button; Vision refines it because the UI is right-aligned per device.
         self.master_x = geo.right - 298
+        # How much higher the cards of the party screen are than at 16:9. `party_reader.on_screen` measures it. This one, from
+        # 2340x1080, is for the tools that tap a card without looking.
+        self.party_up = 49 if self.wide else 0
 
     # -- anchors -------------------------------------------------------------------------------
     def _pc(self, x: float, y: float) -> Point:
@@ -350,12 +355,13 @@ class Locations:
 
     # The servant cards are not in FGA; measured on Korean screenshots of 1920x1080 and 2340x1080.
     def _party_card(self, slot: int, x: float, y: float, w: float, h: float) -> Region:
-        return self._rc((-1200, -800, -400, 29, 430, 829)[slot] + x, y - (49 if self.wide else 0), w, h)
+        return self._rc((-1200, -800, -400, 29, 430, 829)[slot] + x, y - self.party_up, w, h)
 
-    @property
-    def party_mystic_code(self) -> Region:
-        """Portrait at the bottom left of the party screen."""
-        return Region(211, 1228, 140, 140) if self.wide else Region(40, 1288, 140, 140)
+    def with_party_up(self, up: float) -> Locations:
+        """The same, with the cards of the party screen this much higher than at 16:9."""
+        out = copy(self)
+        out.party_up = up
+        return out
 
     def party_status_icon(self, slot: int) -> Region:
         """Icon of the blinking bar above the craft essence: yellow = skills and NP, cyan = append skills."""
@@ -713,11 +719,6 @@ class Locations:
     def summon_quartz_11_roll(self) -> Point:
         """Eleven for 30 Saint Quartz. To the left of it are one for paid quartz and one for a ticket."""
         return self._pc(477, 1104)
-
-    @property
-    def summon_pickup_page(self) -> Point:
-        """Which of the servants who are picked up the account has. Measured at 1920x1080 and 2340x1080."""
-        return Point(200 + self._header_x, 1339 if self.wide else 1391)
 
     @property
     def summon_pickup_close(self) -> Point:

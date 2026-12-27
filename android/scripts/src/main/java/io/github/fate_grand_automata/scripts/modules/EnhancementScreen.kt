@@ -25,6 +25,16 @@ class EnhancementScreen @Inject constructor(api: IFgoAutomataApi) : IFgoAutomata
      */
     fun isTemporaryServantWarning() = images[Images.Execute] in locations.tempServantEnhancementRegion
 
+    /**
+     * Taps the button that starts the enhancement where it is. If it can't be found, nothing is tapped. There are only Korean pictures
+     * of it, so the other servers have a fixed place.
+     */
+    fun clickEnhance() {
+        if (prefs.gameServer !is GameServer.Kr) return locations.enhancementClick.click()
+
+        locations.enhanceRegion.find(listOf(images[Images.Enhance], images[Images.EnhanceSmall]))?.region?.click()
+    }
+
     val okButtonPatterns
         get() = when (prefs.gameServer) {
             // KR has 2 OK buttons

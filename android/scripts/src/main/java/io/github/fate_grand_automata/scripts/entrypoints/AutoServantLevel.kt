@@ -189,7 +189,7 @@ class AutoServantLevel @Inject constructor(
         when {
             ascensionRedirect -> {
                 while (true) {
-                    locations.servant.servantRedirectCheckRegion(prefs.gameServer).click()
+                    clickRedirect(Images.ServantAscensionRedirectFromMenu)
                     val isVisible = waitUntilAscensionVisible()
                     if (isVisible) {
                         break
@@ -202,7 +202,7 @@ class AutoServantLevel @Inject constructor(
 
             grailRedirect -> {
                 while (true) {
-                    locations.servant.servantRedirectCheckRegion(prefs.gameServer).click()
+                    clickRedirect(Images.ServantGrailRedirectFromMenu)
                     val isVisible = waitUntilGrailVisible()
                     if (isVisible) {
                         break
@@ -263,7 +263,8 @@ class AutoServantLevel @Inject constructor(
      */
     private fun performAutoSelect() {
         if (!stateAutoFill) {
-            locations.servant.servantAutoSelectRegion.click()
+            locations.servant.servantAutoSelectRegion
+                .find(images[Images.ServantAutoSelect], AUTO_SELECT_SIMILARITY)?.region?.click()
             return
         }
 
@@ -307,7 +308,7 @@ class AutoServantLevel @Inject constructor(
         tryEnableAutoFill()
         locations.servant.emberConfirmationDialogRegion.click()
         1.seconds.wait()
-        locations.enhancementClick.click()
+        enhancementScreen.clickEnhance()
         0.5.seconds.wait()
     }
 
@@ -329,7 +330,7 @@ class AutoServantLevel @Inject constructor(
     private fun performMinimumEmberForLowQPEnhancement() {
         locations.servant.autoSelectMinEmberLowQPLocation.click()
         1.0.seconds.wait()
-        locations.enhancementClick.click()
+        enhancementScreen.clickEnhance()
         0.5.seconds.wait()
     }
 
@@ -423,6 +424,10 @@ class AutoServantLevel @Inject constructor(
     private fun isRedirectAscensionVisible() = images[Images.ServantAscensionRedirectFromMenu] in
         locations.servant.servantRedirectCheckRegion(prefs.gameServer)
 
+    private fun clickRedirect(button: Images) {
+        locations.servant.servantRedirectCheckRegion(prefs.gameServer).find(images[button])?.region?.click()
+    }
+
     /**
      * This function will wait until the grail menu is visible.
      */
@@ -479,7 +484,7 @@ class AutoServantLevel @Inject constructor(
      */
     private fun clickEnhanceUntilConfirmed(attempts: Int): Boolean {
         repeat(attempts) {
-            locations.enhancementClick.click()
+            enhancementScreen.clickEnhance()
             if (waitForEnhancementConfirmation()) {
                 return true
             }

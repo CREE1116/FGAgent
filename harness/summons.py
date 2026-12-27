@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
+from functools import lru_cache
 from typing import NamedTuple, TypeVar
 
 import cv2
@@ -21,11 +22,11 @@ import numpy as np
 from .battle_ocr import char_scores, read_count
 from .device import Device
 from .executor import ScreenLost
-from .geometry import Geometry, Region
+from .geometry import Geometry, Point, Region
 from .locations import Locations
 from .menus import MenuStep, check_count, go_to_menu, run_steps, tap
 from .spirit_list import normalized
-from .vision import Frame, fp_summon_screen, screen_name
+from .vision import ASSETS, Frame, fp_summon_screen, load_template, screen_name
 
 log = logging.getLogger("harness")
 
@@ -42,15 +43,21 @@ class Currency(NamedTuple):
     """Places are from the middle of a screen 1080 high, of the last digit."""
     name: str
     counter: tuple[float, float]  # at the top of every summon screen
-    price: tuple[float, float]  # under the button. Of Friend Points only the 0 of the free summon is found here
+    price: tuple[float, float]  # under the button, from what `_before_price` finds. Of Friend Points only the 0 of the free one is there
     cost: int
     dialog_scale: float  # to the size of the digits in the list of items. The dialog for quartz has more to say, in smaller letters
 
 
-FRIEND_POINTS = Currency("Friend Points", (457, 67), (130, 868), 2000, 0.78)  # for ten
-QUARTZ = Currency("Saint Quartz", (-214, 67), (457, 914), 30, 0.99)  # for eleven
+FRIEND_POINTS = Currency("Friend Points", (457, 67), (270, 3), 2000, 0.78)  # for ten
+QUARTZ = Currency("Saint Quartz", (-214, 67), (159, 0), 30, 0.99)  # for eleven
 QUARTZ_CARDS = 11
-WIDE_PRICE_UP = 6  # so much higher the price is on a screen longer than 18:9. Measured at 2340x1080
+# What stands in front of a price: the icon of the Friend Points, or a word under the button for eleven. All of it is a little higher
+# on a longer screen, so it is searched for. The words are pictures from a screen 1080 high.
+PRICE_ROWS = 841, 978
+ELEVEN = 200, 440  # columns, from the middle. The other prices in quartz are to the left of it
+FREE = -229, -49  # of the icon, as in `Locations.summon_fp_icon`
+MIN_ICON, MIN_WORD = 0.70, 0.85
+OWNED_ROWS = 880, 1080  # of the button that opens the page about who is picked up, in the left third
 COUNTER_SCALE, PRICE_SCALE = 1.33, 0.98  # to the size of the digits in the list of items
 QUARTZ_ICON = Region(-480, 40, 50, 55)  # bright only on banners that take quartz: 0.65 of it, otherwise 0.02
 MIN_LIT = 0.4
@@ -92,10 +99,41 @@ def read_counter(image: np.ndarray, currency: Currency) -> int | None:
     return _number(_gray(image), currency.counter, COUNTER_SCALE)
 
 
+def _best(gray: np.ndarray, sample: np.ndarray, rows: tuple[int, int], columns: tuple[int, int], least: float) -> tuple[float, float] | None:
+    """The middle of the place that is most like the sample. x is from the middle of the screen."""
+    middle = gray.shape[1] / 2
+    left = max(round(middle + columns[0]), 0)
+    area = gray[rows[0] : rows[1], left : round(middle + columns[1])]
+    if area.shape[0] < sample.shape[0] or area.shape[1] < sample.shape[1]:
+        return None
+    _, score, _, (x, y) = cv2.minMaxLoc(cv2.matchTemplate(area, sample, cv2.TM_CCOEFF_NORMED))
+    return (left + x + sample.shape[1] / 2 - middle, rows[0] + y + sample.shape[0] / 2) if least <= score <= 1.01 else None
+
+
+@lru_cache(maxsize=None)
+def _word(name: str) -> np.ndarray:
+    return cv2.imdecode(np.frombuffer((ASSETS / "account" / f"{name}.png").read_bytes(), np.uint8), cv2.IMREAD_GRAYSCALE)
+
+
+def _before_price(gray: np.ndarray, currency: Currency) -> tuple[float, float] | None:
+    if currency is not FRIEND_POINTS:
+        return _best(gray, _word("summon_price"), PRICE_ROWS, ELEVEN, MIN_WORD)
+    icon = cv2.resize(load_template("friend_summon", "Kr"), None, fx=1.5, fy=1.5, interpolation=cv2.INTER_CUBIC)  # it is for 720
+    return _best(gray, icon, PRICE_ROWS, FREE, MIN_ICON)
+
+
 def read_price(image: np.ndarray, currency: Currency) -> int | None:
     """What the button takes, as the text under it says. None if it is not certain."""
-    (x, y), geo = currency.price, Geometry(image.shape[1], image.shape[0])
-    return _number(_gray(image), (x, y - WIDE_PRICE_UP * geo.is_wide), PRICE_SCALE)
+    gray = _gray(image)
+    if (before := _before_price(gray, currency)) is None:
+        return None
+    return _number(gray, (before[0] + currency.price[0], before[1] + currency.price[1]), PRICE_SCALE)
+
+
+def owned_button(image: np.ndarray) -> tuple[float, float] | None:
+    """Which of the servants who are picked up the account has. From the middle of a screen 1080 high."""
+    gray = _gray(image)
+    return _best(gray, _word("summon_owned"), OWNED_ROWS, (-gray.shape[1] / 2, -gray.shape[1] / 6), MIN_WORD)
 
 
 def _part(image: np.ndarray, r: Region) -> np.ndarray:
@@ -174,6 +212,11 @@ class _Summoner:
     def act(self, label: str, wait: float | None = None) -> None:
         self.done += run_steps(self.device, self.loc, [tap(self.loc, label)], dry_run=self.dry_run,
                                delay_s=self.delay_s if wait is None else wait, sleep=self.sleep)
+
+    def act_on(self, label: str, point: Point) -> None:
+        """Tap on something that was found."""
+        self.done += run_steps(self.device, self.loc, [MenuStep("tap", point, label)], dry_run=self.dry_run, delay_s=self.delay_s,
+                               sleep=self.sleep)
 
     def look(self) -> np.ndarray:
         return self.device.screenshot()
@@ -271,7 +314,10 @@ class _Summoner:
         """Who is picked up on this banner. Empty if nobody is, or if it cannot be read."""
         if self.steady(quartz_screen) != "banner":
             return ()
-        self.act("summon_pickup_page")
+        if (button := self.steady(owned_button)) is None:
+            log.warning("The button that shows who is picked up was not found")
+            return ()
+        self.act_on("summon_pickup_page", self.loc._pc(button[0] * 4 / 3, button[1] * 4 / 3))
         self.expect(_page_is_open, "The page about the servants who are picked up did not open.")
         found = self.steady(read_pickup)
         if found is None:

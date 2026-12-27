@@ -1,10 +1,18 @@
 package io.github.fate_grand_automata.scripts.fgagent.account
 
 import io.github.fate_grand_automata.scripts.enums.RefillResourceEnum
+import io.github.fate_grand_automata.scripts.fgagent.FaceBook
 import io.github.fate_grand_automata.scripts.fgagent.FarmQuest
+import io.github.fate_grand_automata.scripts.fgagent.PartyCardReader
+import io.github.fate_grand_automata.scripts.fgagent.PartyPlaces
+import io.github.fate_grand_automata.scripts.fgagent.PartyScreenReader
 import io.github.fate_grand_automata.scripts.fgagent.QuestAtlas
 import io.github.fate_grand_automata.scripts.fgagent.QuestLetters
 import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthCosts
+import io.github.fate_grand_automata.scripts.fgagent.party.PartyCosts
+import io.github.fate_grand_automata.scripts.fgagent.party.PartyMember
+import io.github.fate_grand_automata.scripts.fgagent.party.PartyReaders
+import io.github.fate_grand_automata.scripts.fgagent.party.PartyWalk
 import io.github.fate_grand_automata.scripts.hud.BattleSamples
 import io.github.fate_grand_automata.scripts.hud.GrayImage
 import io.github.fate_grand_automata.scripts.hud.findFast
@@ -28,16 +36,11 @@ class LiveGameTest {
     private val costs = GrowthCosts.parse(File("../app/src/main/assets/account/costs.json").readText())
     private val menu = BattleSamples.asset("En/menu.png").let(GrayImage::of)
 
-    private fun raiseWalk() = RaiseWalk(
-        phone,
-        AccountSamples.readers,
-        RaiseButtons(
-            listOf("ok-kr", "ok").map {
-                BattleSamples.asset("Kr/$it.png")
-            },
-            BattleSamples.asset("Kr/close.png"),
-        ),
-    )
+    private val buttons by lazy {
+        RaiseButtons(listOf("ok-kr", "ok").map { BattleSamples.asset("Kr/$it.png") }, BattleSamples.asset("Kr/close.png"))
+    }
+
+    private fun raiseWalk() = RaiseWalk(phone, AccountSamples.readers, buttons)
 
     private fun hasMenu(): Boolean {
         val picture = phone.look().screen
@@ -49,6 +52,7 @@ class LiveGameTest {
     private fun summonWalk(): SummonWalk {
         val reader = SummonReader(
             AccountSamples.readers.items,
+            AccountSamples.readers.menus,
             AccountSamples.pictures("card_digits"),
             BattleSamples.asset("En/friend_summon.png"),
         )
@@ -82,6 +86,13 @@ class LiveGameTest {
         val (servant, level) = who
 
         assertTrue(raiseWalk().raise(servant, level))
+    }
+
+    /** Raises the Craft Essence that is chosen on the screen for that, with the ones that the dialog of the game allows */
+    @Test
+    fun `a Craft Essence`() {
+        val walk = EssenceWalk(phone, AccountSamples.readers.menus, buttons)
+        println("It ended with ${walk.raise()} after ${walk.times} times")
     }
 
     /** `LIVE_WHO`: how many times ten */
@@ -187,6 +198,47 @@ class LiveGameTest {
         val all = atlas.quests(atlas.wars.map { it.war }.toSet()).filterIsInstance<FarmQuest.Free>()
 
         println(farmWalk().open(all.single { it.quest.id == who.single() }))
+    }
+
+    /**
+     * Takes everybody out of a party, puts others in, and saves it. `LIVE_WHO`: the number of the party, and of every member its
+     * collection number, its level and its Craft Essence, 0 = none. If somebody isn't there, all is taken back.
+     */
+    @Test
+    fun `a party`() {
+        val members = who.drop(1).chunked(3) { (servant, level, craftEssence) ->
+            PartyMember(servant, level, craftEssence.takeIf { it > 0 })
+        }
+        val readers = PartyReaders.of(AccountSamples.readers, AccountSamples.pictures("item_digits"))
+
+        println(PartyWalk(phone, readers, PartyCosts(AccountSamples.catalog), ::println).put(who[0]) { members })
+    }
+
+    /** Only looks, and puts the sorting back. `LIVE_WHO`: 0 = servants, 1 = Craft Essences, 2 = embers, 3 = items */
+    @Test
+    fun `what the account has`() {
+        val walk = AccountWalk(phone, AccountSamples.readers, Account(), ScanReport())
+
+        println("It has " + listOf(walk::servants, walk::craftEssences, walk::embers, walk::items)[who.single()]())
+    }
+
+    /** Only looks at the party screen that is there */
+    @Test
+    fun `who is in the party`() {
+        val marks = AccountSamples.pictures("marks")
+        val places = PartyPlaces(marks.getValue("party_cost"), marks.getValue("party_mystic_code"))
+        val cards = PartyCardReader(
+            faces = FaceBook(File(assets, "faces/faces.bin").readBytes()),
+            craftEssences = AccountSamples.pictures("ces"),
+            mysticCodes = AccountSamples.pictures("mystic_codes"),
+            limitBreak = marks.getValue("limit_break"),
+            places,
+        )
+        val screen = phone.look().screen
+        val party = PartyScreenReader(AccountSamples.pictures("party_digits"), places).read(screen, screen.width)
+
+        println("It has $party")
+        println("It has ${cards.read(screen, screen.width, party.places)}")
     }
 
     /** Eats one in the window for AP, which has to be open. `LIVE_WHO`: which [RefillResourceEnum], from 0 */
