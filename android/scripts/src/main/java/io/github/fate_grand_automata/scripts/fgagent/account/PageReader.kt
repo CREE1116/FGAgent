@@ -12,6 +12,7 @@ import kotlin.time.Duration.Companion.milliseconds
  *
  * @param isDated for a list that shows dates instead of levels
  * @param servantsOnly the materials behind the servants don't matter. Not every order of the list shows their level.
+ * @param servants how many there are before the first material, if somebody knows that
  * @param look a picture of one card, for the user if it stays unclear
  * @param read what a picture shows
  */
@@ -20,6 +21,7 @@ internal class PageReader(
     private val layout: ListLayout,
     private val isDated: Boolean = false,
     private val servantsOnly: Boolean = false,
+    private val servants: Int? = null,
     private val uncover: (MenuPicture) -> Boolean = { false },
     private val look: (MenuPicture, Tile) -> Pixels? = { _, _ -> null },
     private val read: (MenuPicture) -> List<Tile>,
@@ -32,7 +34,7 @@ internal class PageReader(
     val cards get() = seen.size
 
     /** The places of the cards that no look so far could read */
-    val unclear get() = seen.filterValues(::isUnclear).keys.toList()
+    val unclear get() = seen.headMap(servants ?: Int.MAX_VALUE).filterValues(::isUnclear).keys.toList()
 
     private fun isUnclear(tiles: List<Tile>) = when {
         servantsOnly && tiles.any { it.isMaterial } -> false

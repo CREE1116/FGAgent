@@ -139,7 +139,7 @@ class RaiseWalk(screen: MenuScreen, readers: AccountReaders, private val buttons
         var isFound = false
         ListScroller(screen, readers.lists, layout, ::uncover).forEachPage { _, picture ->
             val card = readers.lists.read(picture, layout)
-                .firstOrNull { it.card?.number == servant && !it.isMaterial && it.level == level }
+                .firstOrNull { it.card?.number == servant && !it.isMaterial && !it.isDark && it.level == level }
             if (card != null) {
                 screen.tap(
                     ((card.x + CARD_WIDTH / 2.0) * layout.zoom).round(),

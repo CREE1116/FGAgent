@@ -12,6 +12,7 @@ import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.TitleForma
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.TitleMyRoom
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.TitleTerminal
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.ToTerminal
+import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -212,17 +213,32 @@ abstract class MenuWalk(protected val screen: MenuScreen, protected val menus: M
     }
 
     protected fun openEntry(entry: MenuMark, menu: MenuMark = TitleEnhance) {
-        for (up in listOf(0, 600, 600, -450, -450, -450, -450)) {
-            if (up != 0) {
+        waitFor(menu)
+        var picture = shot()
+        menus.find(picture, entry)?.let { return tapFound(it) }
+        for ((up, few, most) in listOf(Triple(600, 2, 8), Triple(-450, 4, 12))) {
+            for (count in 1..most) {
                 screen.swipe(screen.stage.x(IN_MENU), IN_MENU.y + up / 2, IN_MENU.y - up / 2)
                 screen.wait(1.seconds)
+                waitFor(menu)
+                val before = picture.menuBar()
+                picture = shot()
+                menus.find(picture, entry)?.let { return tapFound(it) }
+                // How many entries there are depends on the account, e.g. new ones have a special ascension
+                if (count >= few && isEnd(before, picture.menuBar())) break
             }
-            waitFor(menu)
-            menus.find(shot(), entry)?.let { return tapFound(it) }
         }
 
         throw ScreenLostException("The menu has no $entry")
     }
+
+    /** The scroll bar of a menu. `null` if it is short or has its bar elsewhere */
+    private fun MenuPicture.menuBar() = stage.shift(Side.Right).let { shift ->
+        barHandle(MENU_BAR.first + shift..MENU_BAR.last + shift, MENU_VIEW)
+    }
+
+    private fun isEnd(before: IntRange?, now: IntRange?) =
+        before == null || now == null || abs(before.first - now.first) <= STILL_BAR
 
     // -- enhancing --------------------------------------------------------------------------------
 
@@ -292,6 +308,9 @@ abstract class MenuWalk(protected val screen: MenuScreen, protected val menus: M
 
         /** The middle of the entries of a menu */
         val IN_MENU = Point(1500, 575, Side.Right)
+        private val MENU_BAR = 1880..1888
+        private val MENU_VIEW = 140..900
+        private const val STILL_BAR = 6
 
         /** Neither the result of an enhancement nor the screen behind it has a button there. Notices come down at the top. */
         private val NOTHING = Point(960, 1050)

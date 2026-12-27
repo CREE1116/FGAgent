@@ -45,6 +45,25 @@ class ListScrollTest {
         }
     }
 
+    /** A strong account begins with servants whose skills are all at 10. The game shows them darker, and once nothing was found. */
+    @TestFactory
+    fun `servants with every skill at 10 are part of the list`() =
+        listOf(ListLayout.Skills, ListLayout.Appends, ListLayout.Levels).flatMap { layout ->
+            mapOf<String, (Int) -> Boolean>(
+                "all" to { true },
+                "all but one" to { it != layout.columns * 2 - 1 },
+                "the first ones" to { it < 17 },
+            ).map { (name, isDark) ->
+                dynamicTest("$layout $name") {
+                    val phone = CardListPhone(layout, 9, 500, isDark = isDark)
+                    assertEquals((0 until 9).toSet(), rowsSeen(phone, layout))
+                    val tiles = reader.findTiles(CardListPhone(layout, 9, isDark = isDark).look(), layout)
+                    assertEquals(tiles.indices.map(isDark), tiles.map { it.isDark })
+                    assertEquals(tiles.indices.map { Metal.entries[it % layout.columns % 3] }, tiles.map { it.metal })
+                }
+            }
+        }
+
     /** The scroll bar of a real phone ended higher, and the scan never came to an end there. */
     @TestFactory
     fun `the end is found on every phone`() = listOf(1, 4, 5, 6, 8, 11).flatMap { rows ->

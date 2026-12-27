@@ -158,6 +158,7 @@ enum class Metal(vararg val color: Int, val noise: Int = Metal.FLAT) {
  * @param isNpUp a card that only raises the Noble Phantasm of the servant
  * @param className of an ember or Fou, "ALL" = for every class. `null` if it isn't certain
  * @param look a picture of the card, for the user. Only if something about it is not certain
+ * @param isDark the game shows a card darker if it can't be chosen, e.g. as all of its skills are at the highest level
  * @param isInParty a member of the party in a list that is there to change it, or another card of the same servant. Can't be
  * chosen
  */
@@ -177,6 +178,7 @@ data class Tile(
     val className: String? = null,
     val isInParty: Boolean = false,
     val look: Pixels? = null,
+    val isDark: Boolean = false,
 ) {
     /** Embers, Fous and cards for a Noble Phantasm: nothing that fights */
     val isMaterial get() = isNpUp || (card != null && card.kind != CardInfo.Kind.Card)
@@ -236,21 +238,21 @@ class OriginListReader(
         val columns = List(layout.columns) { layout.columnX(view.picture.stage, it) }
         val known = mutableMapOf<List<Int>, List<Bands>>()
         fun bandsAt(off: Double) = columns.map { (it + off).round() }
-            .let { xs -> xs to known.getOrPut(xs) { xs.map { Bands(view, it, start - ABOVE, end) } } }
+            .let { xs -> xs to known.getOrPut(xs) { xs.map { Bands(view, it, start - ABOVE, end, !layout.isParty) } } }
 
         /** Those of the height that shows the most */
         fun tops(phase: Int) = (0..3).map { (start + phase + PITCH_Y * it).round() }.filter { it + TILE_HEIGHT <= end }
         fun find(
             off: Double,
             step: Int = 1,
-            isRight: (Bands, Int, Metal) -> Boolean = { _, _, _ -> true },
+            isRight: (Bands, Int, Strip) -> Boolean = { _, _, _ -> true },
         ): List<Tile> {
             val (xs, bands) = bandsAt(off)
             val found = (-ABOVE until PITCH_Y.round() - ABOVE step step).map { phase ->
                 tops(phase).flatMapIndexed { row, top ->
                     xs.indices.mapNotNull { column ->
                         bands[column].metal(top)?.takeIf { isRight(bands[column], top, it) }
-                            ?.let { Tile(row, column, xs[column], top, it) }
+                            ?.let { Tile(row, column, xs[column], top, it.metal, isDark = it.isDark) }
                     }
                 }
             }
@@ -260,7 +262,7 @@ class OriginListReader(
             return if (count == 0) emptyList() else found.filter { it.size == count }.let { it[it.size / 2] }
         }
 
-        val off = columnOffset(view, layout) { find(it, step = 2, Bands::startsAt) }
+        val off = columnOffset(view, layout) { find(it, step = 2) { bands, top, strip -> bands.startsAt(top, strip) } }
         val (xs, bands) = bandsAt(off)
         val flat = find(off).ifEmpty { return emptyList() }
         val tops = tops(flat[0].let { it.y - (start + PITCH_Y * it.row).round() })
@@ -270,10 +272,10 @@ class OriginListReader(
         val tiles = flat + tops.flatMapIndexed { row, top ->
             xs.indices.filter { (row to it) !in places }.mapNotNull { column ->
                 bands[column].pattern(top)?.takeIf { bands[column].startsAt(top, it, PATTERN_EDGE) }
-                    ?.let { Tile(row, column, xs[column], top, it) }
+                    ?.let { Tile(row, column, xs[column], top, it.metal, isDark = it.isDark) }
             }
         }
-        fun isStart(tile: Tile) = bands[tile.column].startsAt(tile.y, tile.metal!!)
+        fun isStart(tile: Tile) = bands[tile.column].startsAt(tile.y, Strip(tile.metal!!, tile.isDark))
         if (layout.isParty) return withMembers(tiles.filter(::isStart), xs, tops, layout)
 
         val starts = tiles.filter(::isStart)
@@ -343,8 +345,9 @@ class OriginListReader(
         val strip = List(3) { mean(it, STRIP) }
         fun difference(x: Int) = sqrt((0..2).sumOf { color -> (mean(color, x..x) - strip[color]).let { it * it } })
 
+        val least = MIN_EDGE * lightOf(tile.isDark)
         val before =
-            (STRIP.first - 1 downTo EDGE.first + INTO_FRAME).firstOrNull { difference(it) >= MIN_EDGE } ?: return null
+            (STRIP.first - 1 downTo EDGE.first + INTO_FRAME).firstOrNull { difference(it) >= least } ?: return null
         val half = difference(before - INTO_FRAME) / 2
         val x = (STRIP.first - 1 downTo EDGE.first).firstOrNull { difference(it) >= half } ?: return null
         val inside = difference(x + 1)
@@ -368,8 +371,22 @@ class OriginListReader(
         return everyPlace(others, xs, tops, layout, isInParty = true)
     }
 
-    /** The left ends of all strips under the portraits of a column. Each has one flat colour. */
-    private class Bands(view: View, x: Int, private val top: Int, end: Int) {
+    private class Strip(val metal: Metal, val isDark: Boolean) {
+        val light = lightOf(isDark)
+        val tolerance = if (isDark) DARK_TOLERANCE else METAL_TOLERANCE
+        val noise = metal.noise * light
+        private val color = metal.color.map { it * light }
+
+        fun off(means: DoubleArray) = (0..2).maxOf { abs(means[it] - color[it]) }
+    }
+
+    /**
+     * The left ends of all strips under the portraits of a column. Each has one flat colour.
+     *
+     * @param mayBeDark in the list for a party dark cards are its members, which are told by not having a metal
+     */
+    private class Bands(view: View, x: Int, private val top: Int, end: Int, mayBeDark: Boolean) {
+        private val strips = if (mayBeDark) BRIGHT + DARK else BRIGHT
         private val colors = view.colors(
             x + GAP.first,
             top + BAND_ROWS.first,
@@ -377,18 +394,18 @@ class OriginListReader(
             end - top,
         )
 
-        fun metal(y: Int): Metal? {
+        fun metal(y: Int): Strip? {
             val (means, noise) = strip(y)
 
-            return Metal.entries.filter { it.isFlat }.minBy { off(it, means) }
-                .takeIf { off(it, means) <= METAL_TOLERANCE && noise <= it.noise }
+            return strips.filter { it.metal.isFlat }.minBy { it.off(means) }
+                .takeIf { it.off(means) <= it.tolerance && noise <= it.noise }
         }
 
         /** The same for the strips with a pattern */
-        fun pattern(y: Int): Metal? {
+        fun pattern(y: Int): Strip? {
             val (means, noise) = strip(y)
 
-            return Metal.entries.firstOrNull { !it.isFlat && off(it, means) <= METAL_TOLERANCE && noise <= it.noise }
+            return strips.firstOrNull { !it.metal.isFlat && it.off(means) <= it.tolerance && noise <= it.noise }
         }
 
         /** Its colour, and how much that varies */
@@ -416,18 +433,21 @@ class OriginListReader(
          * Whether a card starts here, rather than going on from the left as in a list with fewer columns. The moving light of
          * the background can have the colour of the metal, so this says something about a row and not about one card.
          */
-        fun startsAt(y: Int, metal: Metal, edge: Double = METAL_TOLERANCE): Boolean {
+        fun startsAt(y: Int, strip: Strip, edge: Double = METAL_TOLERANCE): Boolean {
             val means = DoubleArray(3) { c ->
                 BAND_ROWS.sumOf { row -> GAP.sumOf { at(c, it, y, row) } } / (BAND_ROWS.count() * GAP.count())
             }
 
-            return off(metal, means) > edge
+            return strip.off(means) > edge * strip.light
         }
 
         private fun at(color: Int, x: Int, y: Int, row: Int) =
             colors[color][x - GAP.first, y - top + row - BAND_ROWS.first].toDouble()
 
-        private fun off(metal: Metal, means: DoubleArray) = (0..2).maxOf { abs(means[it] - metal.color[it]) }
+        private companion object {
+            val BRIGHT = Metal.entries.map { Strip(it, isDark = false) }
+            val DARK = Metal.entries.map { Strip(it, isDark = true) }
+        }
     }
 
     // -- who it is --------------------------------------------------------------------------------
@@ -546,7 +566,7 @@ class OriginListReader(
                 maxLevel = level?.second,
                 skills = if (layout.skills > 0) atAnyHeight(found) { skills(view, it, layout.skills) } else null,
             )
-            val who = match(view, tile, cards, layout.covered)
+            val who = match(view, tile, cards, if (tile.isDark) DARK_TEXT else layout.covered)
             val isSure = who.isSure() && who.lead >= MIN_LEAD &&
                 (
                     tile.isInParty || hasRightMetal(who.card!!, tile, isServant = cards === servants) ||
@@ -617,6 +637,14 @@ class OriginListReader(
         val OFFSETS = listOf(0, 12, 24, 36)
         val BAND_SIZE = (BAND_ROWS.count() * BAND_COLUMNS.count()).toDouble()
         const val METAL_TOLERANCE = 16.0
+
+        /** What is left of the colours of a dark card */
+        const val DARK_LIGHT = 0.41
+        const val DARK_TOLERANCE = 8.0
+        fun lightOf(isDark: Boolean) = if (isDark) DARK_LIGHT else 1.0
+
+        /** Over the portrait it says why, e.g. "Skill Lv.MAX", in two lines, and the skill levels below are too bright to compare it. */
+        val DARK_TEXT = 71..132
 
         /** How different the gap is beside a strip with a pattern. The blue light of the background is like one. */
         const val PATTERN_EDGE = 40.0

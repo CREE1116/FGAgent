@@ -358,7 +358,8 @@ class MenuWalk:
         raise ScreenLost("The notices on the Terminal do not end")
 
     def _open_entry(self, name: str, menu: str = "title_enhance") -> None:
-        for by in (0, -600, -600, 450, 450, 450, 450):
+        # How many entries there are depends on the account, e.g. new ones have a special ascension
+        for by in (0, *[-600] * 5, *[450] * 8):
             if by:
                 self._swipe_menu(by)
             self._wait_for(menu)

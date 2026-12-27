@@ -130,6 +130,7 @@ abstract class ListPhone(width: Int = Drawing.WIDTH) : MenuScreen {
  * @param cards how many there are. The last row doesn't have to be full
  * @param isTaken whether a card is in the party, and has no metal
  * @param metal of a card, by its number. `null` = one that nobody knows
+ * @param isDark whether a card can't be chosen, e.g. as its skills are at the highest level
  * @param width of the screen
  * @param off how far the cards are to the right of the middle on a longer screen. Each list of the game has its own way
  * @param extra what else is there. It gets the upper left corner of a card for its number, from the left end of the screen
@@ -147,6 +148,7 @@ class CardListPhone(
     private val cards: Int = rows * layout.columns,
     private val isTaken: (Int) -> Boolean = { false },
     private val metal: (Int) -> Metal? = { METALS[it % layout.columns % METALS.size] },
+    private val isDark: (Int) -> Boolean = { false },
     width: Int = Drawing.WIDTH,
     off: Int = 0,
     private val extra: Drawing.((Int) -> Point) -> Unit = {},
@@ -187,17 +189,18 @@ class CardListPhone(
             val y = ((first - place) / zoom + PITCH * row).roundToInt()
             for (column in 0 until min(layout.columns, cards - row * layout.columns)) {
                 val x = left / zoom + PITCH_X * column
+                val card = row * layout.columns + column
+                val light = if (isDark(card)) 0.41 else 1.0
                 fun area(xs: IntRange, ys: IntRange, vararg color: Int) = drawing.fill(
                     ((x + xs.first) * zoom).roundToInt()..((x + xs.last) * zoom).roundToInt(),
                     ((y + ys.first) * zoom).roundToInt()..((y + ys.last) * zoom).roundToInt(),
-                    *color,
+                    *IntArray(color.size) { (color[it] * light).roundToInt() },
                 )
                 area(0..184, 0..200, 60)
                 patterns[row][column].forEachIndexed { i, color ->
                     val (left, upper) = 4 + 35 * (i % PARTS) to 30 + 28 * (i / PARTS)
                     area(left..left + 35, upper..upper + 28, color)
                 }
-                val card = row * layout.columns + column
                 if (isTaken(card)) continue
                 val metal = metal(card)
                 val color = metal?.color ?: PURPLE

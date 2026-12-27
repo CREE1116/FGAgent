@@ -273,6 +273,7 @@ open class AccountWalk(
 
     /**
      * @param expected how many cards will be read, if somebody knows that
+     * @param servants how many cards are before the first material, if somebody knows that
      * @param isEnough whether the pages so far are, so that the rest of the list isn't looked at. `null` = the whole list
      */
     private fun pages(
@@ -280,6 +281,7 @@ open class AccountWalk(
         cards: CardBook? = null,
         isDated: Boolean = false,
         expected: Int? = null,
+        servants: Int? = null,
         isEnough: ((List<ListPage>) -> Boolean)? = null,
     ): List<ListPage> {
         val reader = PageReader(
@@ -287,6 +289,7 @@ open class AccountWalk(
             layout,
             isDated,
             servantsOnly = isEnough != null,
+            servants = servants,
             ::uncover,
             look = { picture, tile -> readers.lists.look(picture, layout, tile) },
         ) {
@@ -404,7 +407,8 @@ open class AccountWalk(
         check(byLevel)
         val byNp = originsSorted(BY_NP, SortedByNp) {
             report.begin("서번트 보구 단계")
-            val pages = pages(ListLayout.Origins, expected = byLevel.values.count { !it.isMaterial }) {
+            val servants = byLevel.values.count { !it.isMaterial }
+            val pages = pages(ListLayout.Origins, expected = servants, servants = servants) {
                 it.last().tiles.all { tile -> tile.isMaterial || tile.card == null }
             }
             collect(pages, ListLayout.Origins, servantsOnly = true).answered()
