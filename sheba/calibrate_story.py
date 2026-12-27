@@ -141,6 +141,94 @@ def _print_story_bins(name: str, pw: np.ndarray, aw: np.ndarray) -> None:
             print(f"    pred {lo*100:2.0f}-{min(hi,1.0)*100:3.0f}% | n={m.sum():3d} | pred={pw[m].mean()*100:5.1f}% | actual={aw[m].mean()*100:5.1f}% | gap={diff:+5.1f}%p")
 
 
+def _train_balanced_member(
+    model: nn.Module,
+    X: np.ndarray,
+    y: np.ndarray,
+    groups: np.ndarray,
+    *,
+    epochs: int = 16,
+    lr: float = 1e-3,
+    mse_weight: float = 10.0,
+    rank_weight: float = 0.15,
+    listnet_weight: float = 0.05,
+    calibrate: float = 1.0,
+    seed: int = 42,
+    device: str = "cpu",
+) -> tuple[nn.Module, float]:
+    """MSE-anchored training: preserves true [0, 1] score spread while keeping ranking accuracy."""
+    torch.manual_seed(seed)
+    rng = np.random.default_rng(seed)
+    model = model.to(device)
+    uniq = np.unique(groups)
+    rng.shuffle(uniq)
+    val_g = set(uniq[: max(1, int(len(uniq) * 0.15))].tolist())
+    tr_m = np.array([g not in val_g for g in groups])
+    va_m = ~tr_m
+
+    x_tr = torch.from_numpy(X[tr_m]).to(device)
+    y_tr = torch.from_numpy(y[tr_m]).to(device)
+    g_tr = groups[tr_m]
+    x_va = torch.from_numpy(X[va_m]).to(device)
+    y_va = torch.from_numpy(y[va_m]).to(device)
+    g_va = groups[va_m]
+    tr_groups = [np.flatnonzero(g_tr == g) for g in np.unique(g_tr)]
+    va_groups = [np.flatnonzero(g_va == g) for g in np.unique(g_va)]
+
+    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-2)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs)
+
+    def _loss(preds: torch.Tensor, target: torch.Tensor, g_idx: list[np.ndarray]) -> torch.Tensor:
+        mse = nnf.mse_loss(preds[:, 0], target[:, 0]) + nnf.mse_loss(preds[:, 1], target[:, 1])
+        cal = (preds[:, 0].mean() - target[:, 0].mean()).pow(2) + (preds[:, 1].mean() - target[:, 1].mean()).pow(2)
+        rks, lns = [], []
+        for idx in g_idx:
+            if len(idx) < 2:
+                continue
+            ps, ts = preds[idx, 1], target[idx, 1]
+            dt = ts[:, None] - ts[None, :]
+            dp = ps[:, None] - ps[None, :]
+            valid = dt > 0.02
+            if valid.any():
+                rks.append(nnf.softplus(-dp[valid] * 6.0).mean())
+            p_t = nnf.softmax(ts * 6.0, dim=0)
+            log_p_s = nnf.log_softmax(ps * 6.0, dim=0)
+            lns.append(-(p_t * log_p_s).sum())
+        rk = torch.stack(rks).mean() if rks else torch.tensor(0.0, device=device)
+        ln = torch.stack(lns).mean() if lns else torch.tensor(0.0, device=device)
+        return mse_weight * mse + rank_weight * rk + listnet_weight * ln + calibrate * cal
+
+    best_v = float("inf")
+    best_sd = None
+    for _ in range(epochs):
+        model.train()
+        order = rng.permutation(len(tr_groups))
+        for start in range(0, len(order), 32):
+            bgs = [tr_groups[i] for i in order[start : start + 32]]
+            flat = np.concatenate(bgs)
+            lgs, off = [], 0
+            for bg in bgs:
+                lgs.append(np.arange(off, off + len(bg)))
+                off += len(bg)
+            loss = _loss(model(x_tr[flat]), y_tr[flat], lgs)
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+        sched.step()
+        model.eval()
+        with torch.inference_mode():
+            vl = float(_loss(model(x_va), y_va, va_groups).item())
+            if vl < best_v:
+                best_v = vl
+                best_sd = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+
+    model = model.cpu()
+    if best_sd is not None:
+        model.load_state_dict(best_sd)
+    model.eval()
+    return model, best_v
+
+
 def train_and_calibrate(
     story_cal_path: Path = STORY_CAL_PATH,
     export_onnx: Path = CAL_ONNX_PATH,
@@ -149,10 +237,10 @@ def train_and_calibrate(
 ) -> None:
     from sheba.exp_architectures import ShebaResEnsemble, ShebaResSwiGLU, _load_445d_datasets
     from sheba.exp_v4_bench import DEFAULT_CACHE, _eval_predictions
-    from sheba.exp_v4_train import FRIEND_DS_445D, _train_listnet_member
+    from sheba.exp_v4_train import FRIEND_DS_445D
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    print(f"[Train Sheba v4 Calibrated] device={device}")
+    print(f"[Train Sheba v4 Calibrated (MSE-Anchored)] device={device}")
 
     with np.load(story_cal_path) as d:
         sc_X = d["features"].astype(np.float32)
@@ -191,23 +279,24 @@ def train_and_calibrate(
     members = []
     for i, s in enumerate((101, 202, 303)):
         m = ShebaResSwiGLU(in_dim=445, dim=dim, depth=depth, dropout=0.15)
-        m, _ = _train_listnet_member(m, X_pre, y_pre, g_pre, epochs=12, lr=1e-3, calibrate=0.20, listnet_weight=0.4, seed=s)
-        m, vl = _train_listnet_member(m, X_ft, y_ft, g_ft, epochs=18, lr=3e-4, calibrate=0.35, listnet_weight=0.4, seed=s + 500)
+        m, _ = _train_balanced_member(m, X_pre, y_pre, g_pre, epochs=14, lr=1e-3, seed=s, device=device)
+        m, vl = _train_balanced_member(m, X_ft, y_ft, g_ft, epochs=18, lr=3e-4, seed=s + 500, device=device)
         members.append(m)
         print(f"  Member #{i+1} best_val={vl:.4f}", flush=True)
 
     ens = ShebaResEnsemble(members).eval()
     cal_model = CalibratedEnsemble(ens)
-    # Fit temperature + bias specifically on the chosen-party train split (Platt / BCE calibration)
+    # Mild Platt calibration (keep temp <= 1.25 so extreme probabilities don't collapse to 0.005)
     ch_tr = tr_m & sc_ch
     x_cal = torch.from_numpy(sc_X[ch_tr])
     y_cal = torch.from_numpy(sc_w[ch_tr])
-    opt = torch.optim.LBFGS([cal_model.temp, cal_model.bias], lr=0.2, max_iter=60)
+    opt = torch.optim.LBFGS([cal_model.temp, cal_model.bias], lr=0.15, max_iter=50)
 
     def closure():
         opt.zero_grad()
         p = cal_model(x_cal)[:, 0]
-        loss = nnf.binary_cross_entropy(torch.clamp(p, 1e-5, 1.0 - 1e-5), y_cal)
+        reg = 0.05 * (cal_model.temp - 1.0).pow(2) + 0.02 * cal_model.bias.pow(2)
+        loss = nnf.binary_cross_entropy(torch.clamp(p, 1e-5, 1.0 - 1e-5), y_cal) + reg
         loss.backward()
         return loss
 
