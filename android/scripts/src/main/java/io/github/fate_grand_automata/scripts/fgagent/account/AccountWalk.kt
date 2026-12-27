@@ -180,8 +180,13 @@ open class AccountWalk(
     /** @param switches those that are on */
     internal data class Sorting(val key: Point, val switches: Set<Point> = emptySet())
 
+    /** What a sort dialog has to offer, and where. The first key is the level. */
+    internal class SortPlaces(val keys: List<Point>, val switches: List<Point>)
+
+    private fun sortPlaces(title: MenuMark) = if (title == TitleOrigins) SERVANT_SORTING else ENHANCE_SORTING
+
     /** What is chosen in the sort dialog. Two equal looks, as it fades in, or one that shows what is [wanted] */
-    private fun sorting(switches: List<Point>, wanted: Sorting? = null): Sorting {
+    private fun sorting(places: SortPlaces, wanted: Sorting? = null): Sorting {
         var before: Sorting? = null
         repeat(LOOKS) {
             val picture = shot()
@@ -189,11 +194,11 @@ open class AccountWalk(
                 screen.wait(LOOK_WAIT)
                 return@repeat
             }
-            val keys = SORT_KEYS.filter { key ->
+            val keys = places.keys.filter { key ->
                 val x = picture.stage.x(key)
                 picture.whiteness(x - 100..x - 71, key.y - 15..key.y + 14) > 170
             }
-            val on = switches.filter { switch ->
+            val on = places.switches.filter { switch ->
                 val x = picture.stage.x(switch)
                 val color = picture.color(x - 42..x + 41, switch.y - 30..switch.y + 29)
                 color.max() - color.min() > 90
@@ -208,13 +213,12 @@ open class AccountWalk(
     }
 
     /** @return what was chosen before, to set it again afterwards */
-    internal fun sort(title: MenuMark, wanted: Sorting): Sorting {
-        val switches = if (title == TitleOrigins) ORIGIN_SWITCHES else ENHANCE_SWITCHES
+    internal fun sort(title: MenuMark, wanted: Sorting, places: SortPlaces = sortPlaces(title)): Sorting {
         follow({
             waitFor(title)
             tap(SORT)
         }) { appears(listOf(SortDialog)) } ?: throw ScreenLostException("The sort settings did not open")
-        val before = sorting(switches)
+        val before = sorting(places)
         var now = before
         var seen = -1
         // Again if a window came up that took the taps
@@ -222,7 +226,7 @@ open class AccountWalk(
             seen = helps
             for (switch in (now.switches - wanted.switches) + (wanted.switches - now.switches)) tap(switch)
             if (now.key != wanted.key) tap(wanted.key)
-            now = sorting(switches, wanted)
+            now = sorting(places, wanted)
         }
         if (now != wanted) throw ScreenLostException("The list cannot be sorted")
         follow({ tap(SORT_OK) }) { appears(listOf(title)) }
@@ -242,13 +246,23 @@ open class AccountWalk(
         return true
     }
 
-    /** Sorts the open list while [read] goes through it, and puts it back afterwards. */
-    private fun <T> sorted(title: MenuMark, key: Point, first: MenuMark, read: () -> T): T {
-        val before = sort(title, Sorting(key))
-        val isTurned = direct(first)
+    /**
+     * Sorts the open list while [read] goes through it, and puts it back afterwards.
+     *
+     * @param first what the list has to begin with. `null` if that doesn't matter, because all of it is read
+     */
+    private fun <T> sorted(
+        title: MenuMark,
+        key: Point,
+        first: MenuMark?,
+        places: SortPlaces = sortPlaces(title),
+        read: () -> T,
+    ): T {
+        val before = sort(title, Sorting(key), places)
+        val isTurned = first != null && direct(first)
         val result = read()
         if (isTurned) tap(DIRECTION)
-        if (before != Sorting(key)) sort(title, before)
+        if (before != Sorting(key)) sort(title, before, places)
 
         return result
     }
@@ -287,6 +301,17 @@ open class AccountWalk(
 
         return reader.pages
     }
+
+    /**
+     * All cards of the open list. It may be in any order, and the cards show what they are sorted by: a date or the ATK instead
+     * of the level. So the order can't stay as it is.
+     */
+    internal fun all(
+        title: MenuMark,
+        layout: ListLayout,
+        cards: CardBook? = null,
+        places: SortPlaces = sortPlaces(title),
+    ) = sorted(title, places.keys.first(), first = null, places) { collect(pages(layout, cards), layout) }
 
     /** The cards of the open list that are above level 1, or NP level 1 */
     private fun top(title: MenuMark, key: Point, layout: ListLayout, expected: Int? = null) =
@@ -366,12 +391,12 @@ open class AccountWalk(
         openServants(TitleSkills, ListLayout.Skills)
         report.begin("서번트 스킬")
         val newest = newest(emptyList(), NEWEST)
-        val bySkill = collect(pages(ListLayout.Skills), ListLayout.Skills)
+        val bySkill = all(TitleSkills, ListLayout.Skills)
         toMenu(TitleEnhance, ENHANCE)
         enter(EntryAppends, TitleAppends)
         openServants(TitleAppends, ListLayout.Appends)
         report.begin("서번트 어펜드 스킬")
-        val byAppend = collect(pages(ListLayout.Appends), ListLayout.Appends)
+        val byAppend = all(TitleAppends, ListLayout.Appends)
         toMenu(TitleEnhance, ENHANCE)
 
         return saved.with(ServantLists(byLevel, byNp, bySkill, byAppend, newest))
@@ -401,13 +426,15 @@ open class AccountWalk(
         if (isOtherAccount(saved, cards)) throw OtherAccountException()
     }
 
-    /** All Craft Essences, in whatever order the list is */
+    /** All Craft Essences */
     fun craftEssences(): Account {
         toOrigins()
         openTab(CE_TAB)
         report.begin("개념예장")
 
-        return saved.withCraftEssences(collect(pages(ListLayout.Origins, readers.craftEssences), ListLayout.Origins))
+        return saved.withCraftEssences(
+            all(TitleOrigins, ListLayout.Origins, readers.craftEssences, CRAFT_ESSENCE_SORTING),
+        )
     }
 
     /** QP and the items of My Room */
@@ -449,7 +476,7 @@ open class AccountWalk(
 
         // The dialog of the sort button
         internal val SORT_OK = Point(1280, 952)
-        internal val SORT_KEYS = listOf(286, 428, 574).flatMap { y ->
+        private val SORT_KEYS = listOf(286, 428, 574).flatMap { y ->
             listOf(480, 798, 1116, 1434).map { x -> Point(x, y) }
         }
         internal val BY_LEVEL = Point(480, 286)
@@ -457,9 +484,14 @@ open class AccountWalk(
         internal val BY_DATE = Point(1116, 574)
 
         // Smart sorting (only in the Enhance menu) and select sorting put some cards first
-        internal val SMART_SORTING = Point(866, 706)
-        private val ENHANCE_SWITCHES = listOf(SMART_SORTING, Point(1530, 706))
-        private val ORIGIN_SWITCHES = listOf(Point(1200, 706))
+        internal val ENHANCE_SORTING = SortPlaces(SORT_KEYS, listOf(Point(866, 706), Point(1530, 706)))
+        private val SERVANT_SORTING = SortPlaces(SORT_KEYS, listOf(Point(1200, 706)))
+
+        /** Craft Essences have fewer keys, and all of them are elsewhere */
+        internal val CRAFT_ESSENCE_SORTING = SortPlaces(
+            listOf(480, 798, 1116, 1434).map { x -> Point(x, 350) } + listOf(642, 960, 1280).map { x -> Point(x, 481) },
+            listOf(Point(1200, 634)),
+        )
     }
 }
 

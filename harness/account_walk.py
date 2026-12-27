@@ -115,6 +115,9 @@ SORT_KEYS = [(x, y) for y in (286, 428, 574) for x in (480, 798, 1116, 1434)]
 BY_LEVEL, BY_NP, BY_DATE = (480, 286), (1116, 286), (1116, 574)
 SMART_SORTING, SELECT_SORTING, SELECT_SORTING_ALONE = (866, 706), (1530, 706), (1200, 706)
 ENHANCE_SWITCHES, SPIRIT_SWITCHES = (SMART_SORTING, SELECT_SORTING), (SELECT_SORTING_ALONE,)
+CE_SWITCHES = ((1200, 634),)  # the dialog for craft essences has fewer keys, and all of them are elsewhere
+CE_KEYS = [(x, 350) for x in (480, 798, 1116, 1434)] + [(x, 481) for x in (642, 960, 1280)]
+KEYS = {ENHANCE_SWITCHES: SORT_KEYS, SPIRIT_SWITCHES: SORT_KEYS, CE_SWITCHES: CE_KEYS}  # the first one is the level
 DIRECTION = (1869, 200)
 
 
@@ -473,7 +476,7 @@ class AccountWalk(MenuWalk):
                 self._sleep(LOOK_S)
                 continue
             image = shot.astype(int)
-            keys = [k for k in SORT_KEYS if image[k[1] - 15 : k[1] + 15, k[0] - 100 : k[0] - 70].min(axis=2).mean() > 170]
+            keys = [k for k in KEYS[switches] if image[k[1] - 15 : k[1] + 15, k[0] - 100 : k[0] - 70].min(axis=2).mean() > 170]
             on = frozenset(s for s in switches if np.ptp(
                 image[s[1] - 30 : s[1] + 30, s[0] - 42 : s[0] + 42].reshape(-1, 3).mean(axis=0)) > 90)
             now = (keys[0], on) if len(keys) == 1 else None
@@ -564,6 +567,16 @@ class AccountWalk(MenuWalk):
                 reader.check_above(page.first_row)
         return collect(reader.pages, servants_only=servants_only, layout=layout)
 
+    def _scan_all(self, name: str, title: str, layout: Layout = SPIRIT_LIST,
+                  switches: tuple[tuple[int, int], ...] = ENHANCE_SWITCHES, matcher: FaceMatcher | None = None) -> Cards:
+        """All cards of the open list. It may be in any order, and the cards show what they are sorted by: a date or the ATK
+        instead of the level. So it is sorted by level, and put back afterwards."""
+        before = self._set_sorting(title, by_level := KEYS[switches][0], switches=switches)
+        cards = self._scan(name, layout, matcher=matcher)
+        if before != (by_level, frozenset()):
+            self._set_sorting(title, *before, switches=switches)
+        return cards
+
     def _scan_top(self, name: str, title: str, key: tuple[int, int], layout: Layout = SPIRIT_LIST,
                   switches: tuple[tuple[int, int], ...] = ENHANCE_SWITCHES) -> tuple[Cards, tuple]:
         """The cards of the open list that are above level 1 (or NP level 1), and how the list was sorted before."""
@@ -650,7 +663,7 @@ class AccountWalk(MenuWalk):
             if n == 3:
                 out["newest"], before = self._scan_newest([], NEWEST)
                 self._set_sorting(title, *before)
-            out[key] = self._scan(key, layout)
+            out[key] = self._scan_all(key, title, layout)
         self._to_menu("title_enhance", ENHANCE)
         return out
 
@@ -665,12 +678,12 @@ class AccountWalk(MenuWalk):
         return cards
 
     def ces(self) -> Cards:
-        """All craft essences, for `merge_ces`. In whatever order the list is."""
+        """All craft essences, for `merge_ces`."""
         matcher = ce_matcher()
         self._to_spirit_origins()
         self._open_tab(CE_TAB)
         self.say("개념예장")
-        return self._scan("ces", matcher=matcher)
+        return self._scan_all("ces", "title_card", switches=CE_SWITCHES, matcher=matcher)
 
     def resources(self) -> dict[str, Any]:
         """QP and the items of My Room, for `merge_resources`."""

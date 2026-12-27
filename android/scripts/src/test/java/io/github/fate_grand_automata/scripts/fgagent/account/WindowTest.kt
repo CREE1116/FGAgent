@@ -275,19 +275,29 @@ class WindowTest {
 
     // -- sorting ----------------------------------------------------------------------------------
 
-    /** A list and its sort dialog. An explanation with two pages comes up right before one of the taps, and takes it. */
-    private inner class SortPhone(private val beforeTap: Int) : MenuScreen {
+    /**
+     * A list and its sort dialog. An explanation with two pages comes up right before one of the taps, and takes it.
+     *
+     * @param key what the list is sorted by
+     * @param list what it looks like, by what it is sorted by. It is too short to scroll
+     */
+    private inner class SortPhone(
+        private val beforeTap: Int? = null,
+        private var key: Point = AccountWalk.BY_LEVEL,
+        private val list: Map<Point, MenuPicture> = emptyMap(),
+        private val places: AccountWalk.SortPlaces = AccountWalk.ENHANCE_SORTING,
+    ) : MenuScreen {
         override val stage = MenuStage(Drawing.WIDTH)
+        private val switch = places.switches.first()
         var isOpen = false
             private set
-        private var key = AccountWalk.BY_LEVEL
         private var isSmart = true
         private var pages = 0
         private var taps = 0
         var saved = key to isSmart
             private set
 
-        override fun look() = Drawing(intArrayOf(60, 60, 60)).apply {
+        override fun look() = list[saved.first]?.takeIf { !isOpen } ?: Drawing(intArrayOf(60, 60, 60)).apply {
             when {
                 pages == 2 -> paste(PICTURES.getValue(MenuWord.NextPage.file), 1539 - 66, 794 - 28, 0.82)
 
@@ -298,7 +308,7 @@ class WindowTest {
                     paste(PICTURES.getValue(mark.file), mark.at!!.x, mark.at!!.y)
                     if (isOpen) {
                         fill(key.x - 120..key.x + 120, key.y - 40..key.y + 40, 240)
-                        val (x, y) = AccountWalk.SMART_SORTING
+                        val (x, y) = switch
                         if (isSmart) fill(x - 42..x + 42, y - 30..y + 30, 20, 160, 250)
                     }
                 }
@@ -324,25 +334,56 @@ class WindowTest {
                     saved = key to isSmart
                 }
 
-                isNear(AccountWalk.SMART_SORTING) -> isSmart = !isSmart
+                isNear(switch) -> isSmart = !isSmart
 
-                else -> key = AccountWalk.SORT_KEYS.first { isNear(it) }
+                else -> key = places.keys.first { isNear(it) }
             }
         }
 
-        override fun swipe(x: Int, fromY: Int, toY: Int) = error("Nothing is swiped")
+        override fun swipe(x: Int, fromY: Int, toY: Int) = check(!isOpen && list.isNotEmpty())
         override fun wait(duration: Duration) = Unit
     }
 
     @TestFactory
-    fun `the list is sorted whenever a window comes up`() = (0..5).map { beforeTap ->
-        dynamicTest("$beforeTap") {
-            val phone = SortPhone(beforeTap)
-            val before = Walk(phone).sort(MenuMark.TitleSkills, AccountWalk.Sorting(AccountWalk.BY_DATE))
-            assertEquals(AccountWalk.Sorting(AccountWalk.BY_LEVEL, setOf(AccountWalk.SMART_SORTING)), before)
-            assertEquals(AccountWalk.BY_DATE to false, phone.saved)
-            assertTrue(!phone.isOpen)
+    fun `the list is sorted whenever a window comes up`() = listOf(
+        "servants" to AccountWalk.ENHANCE_SORTING,
+        "Craft Essences" to AccountWalk.CRAFT_ESSENCE_SORTING,
+    ).flatMap { (name, places) ->
+        val (byLevel, other) = places.keys.first() to places.keys[places.keys.size - 2]
+
+        (0..5).map { beforeTap ->
+            dynamicTest("$name $beforeTap") {
+                val phone = SortPhone(beforeTap, byLevel, places = places)
+                val before = Walk(phone).sort(MenuMark.TitleSkills, AccountWalk.Sorting(other), places)
+                assertEquals(AccountWalk.Sorting(byLevel, setOf(places.switches.first())), before)
+                assertEquals(other to false, phone.saved)
+                assertTrue(!phone.isOpen)
+            }
         }
+    }
+
+    /** A real page of the list of servants, as if it was all of the list */
+    private fun wholeList(file: String) = Drawing(intArrayOf(0, 0, 0)).apply {
+        val page = AccountSamples.picture(file).screen
+        paste(page, 0, 0, Drawing.HEIGHT / page.height.toDouble())
+        fill(ListLayout.Skills.barX, ListLayout.Skills.barY, 230)
+    }.toPicture()
+
+    /** Sorted by date, the cards show dates where the levels are. A scan that was stopped may leave the list like that. */
+    @Test
+    fun `a list that is sorted by date is read by level`() {
+        val lists = mapOf(
+            AccountWalk.BY_LEVEL to wholeList("lists-08.png"),
+            AccountWalk.BY_DATE to wholeList("lists-09.png"),
+        )
+        val dated = AccountSamples.readers.lists.read(lists.getValue(AccountWalk.BY_DATE), ListLayout.Skills)
+        assertTrue(dated.size == 10 && dated.all { it.card != null && it.level == null })
+
+        val phone = SortPhone(key = AccountWalk.BY_DATE, list = lists)
+        val cards = Walk(phone).all(MenuMark.TitleSkills, ListLayout.Skills)
+        assertEquals(List(5) { 1 }, cards.values.map { it.level })
+        assertEquals(AccountWalk.BY_DATE to true, phone.saved)
+        assertTrue(!phone.isOpen)
     }
 
     // -- where it starts --------------------------------------------------------------------------

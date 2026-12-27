@@ -437,7 +437,7 @@ def test_a_notice_that_does_not_close_ends_the_walk(menu_phone):
 def test_the_walk_opens_every_list_once(monkeypatch, menu_phone, start):
     phone, seen = menu_phone(start), []
 
-    def read(self, name, layout=SPIRIT_LIST, servants_only=False):
+    def read(self, name, layout=SPIRIT_LIST, servants_only=False, matcher=None):
         assert phone.tab == walk.SERVANT_TAB
         seen.append((phone.screen, phone.order, layout.columns, servants_only))
         return name
@@ -446,11 +446,14 @@ def test_the_walk_opens_every_list_once(monkeypatch, menu_phone, start):
     monkeypatch.setattr(walk.AccountWalk, "_check_account", lambda self, cards: seen.append(cards))
     monkeypatch.setattr(walk.AccountWalk, "_scan_newest", lambda self, known, cards: (
         seen.append((phone.screen, cards)), ("newest", ("sorted", ())))[1])
-    monkeypatch.setattr(walk.AccountWalk, "_set_sorting", lambda self, title, *before: seen.append((title, *before)))
+    monkeypatch.setattr(walk.AccountWalk, "_set_sorting", lambda self, title, *key, switches=None: (
+        seen.append((title, *key)), (walk.BY_DATE, frozenset()))[1])
+    by_level = lambda title, columns: [(title, walk.BY_LEVEL), (title.removeprefix("title_") + "_list", "sort_level", columns, False),
+                                       (title, walk.BY_DATE, frozenset())]
     cards = walk.AccountWalk(phone, sleep=lambda s: None).servants()
     assert seen == [("card", "sort_level", 8, False), "by_level", ("card", "sort_np", 8, True),
                     ("skill_list", scan.NEWEST), ("title_skill", "sorted", ()),
-                    ("skill_list", "sort_level", 5, False), ("append_list", "sort_level", 6, False)]
+                    *by_level("title_skill", 5), *by_level("title_append", 6)]
     assert cards == {k: k for k in ("by_level", "by_np", "newest", "by_skill", "by_append")}
     assert phone.screen == "enhance" and phone.order == "sort_level"
 
@@ -460,8 +463,14 @@ def test_craft_essences_are_read_from_their_tab_with_eight_in_a_row(monkeypatch,
     phone = menu_phone(start)
     phone.tab = walk.SERVANT_TAB
     monkeypatch.setattr(walk, "ce_matcher", lambda: "faces of craft essences")
-    monkeypatch.setattr(walk.AccountWalk, "_scan", lambda self, name, matcher: (phone.tab, phone.sizes[phone.tab], matcher))
-    assert walk.AccountWalk(phone, sleep=lambda s: None).ces() == (walk.CE_TAB, 8, "faces of craft essences")
+    monkeypatch.setattr(walk.AccountWalk, "_scan", lambda self, name, layout, matcher: (
+        phone.tab, phone.sizes[phone.tab], matcher, sorting[-1]))
+    monkeypatch.setattr(walk.AccountWalk, "_set_sorting", lambda self, title, key, on=(), switches=(): (
+        sorting.append((title, key, switches)), (walk.CE_KEYS[-1], frozenset()))[1])
+    sorting = []
+    assert walk.AccountWalk(phone, sleep=lambda s: None).ces() == (
+        walk.CE_TAB, 8, "faces of craft essences", ("title_card", walk.CE_KEYS[0], walk.CE_SWITCHES))
+    assert sorting[1:] == [("title_card", walk.CE_KEYS[-1], walk.CE_SWITCHES)]
     phone = menu_phone(start)
     monkeypatch.setattr(walk, "find_tiles", lambda image, layout: False)  # e.g. a filter that leaves nothing
     with pytest.raises(ScreenLost, match="eight icons"):
@@ -519,8 +528,9 @@ def test_a_window_that_does_not_close_ends_it():
 class SortPhone:
     """A list and its sort dialog. An explanation with two pages comes up right before one of the taps, and takes it."""
 
-    def __init__(self, before_tap):
-        self.is_open, self.key, self.on, self.pages, self.before_tap, self.taps = False, walk.BY_LEVEL, {walk.SMART_SORTING}, 0, before_tap, 0
+    def __init__(self, before_tap, switches=walk.ENHANCE_SWITCHES):
+        self.keys, self.switch = walk.KEYS[switches], switches[0]
+        self.is_open, self.key, self.on, self.pages, self.before_tap, self.taps = False, self.keys[0], {self.switch}, 0, before_tap, 0
         self.saved = self.key, self.on
 
     def screenshot(self):
@@ -550,18 +560,19 @@ class SortPhone:
             self.is_open, (self.key, self.on) = True, self.saved
         elif near(walk.SORT_OK):
             self.is_open, self.saved = False, (self.key, self.on)
-        elif near(walk.SMART_SORTING):
-            self.on = self.on ^ {walk.SMART_SORTING}
+        elif near(self.switch):
+            self.on = self.on ^ {self.switch}
         else:
-            self.key = next(k for k in walk.SORT_KEYS if near(k))
+            self.key = next(k for k in self.keys if near(k))
 
 
 @pytest.mark.parametrize("before_tap", range(6))
-def test_the_list_is_sorted_whenever_a_window_comes_up(before_tap):
-    phone = SortPhone(before_tap)
-    before = walk.AccountWalk(phone, sleep=lambda s: None)._set_sorting("title_skill", walk.BY_DATE)
-    assert before == (walk.BY_LEVEL, {walk.SMART_SORTING})
-    assert not phone.is_open and phone.saved == (walk.BY_DATE, set())
+@pytest.mark.parametrize("switches", walk.KEYS)
+def test_the_list_is_sorted_whenever_a_window_comes_up(before_tap, switches):
+    phone, keys = SortPhone(before_tap, switches), walk.KEYS[switches]
+    before = walk.AccountWalk(phone, sleep=lambda s: None)._set_sorting("title_skill", keys[-2], switches=switches)
+    assert before == (keys[0], {switches[0]})
+    assert not phone.is_open and phone.saved == (keys[-2], set())
 
 
 @pytest.mark.parametrize("pages", [1, 2, 7])
@@ -611,7 +622,7 @@ def test_a_new_account_sees_an_explanation_on_every_screen(monkeypatch, menu_pho
     monkeypatch.setattr(walk.AccountWalk, "_scan", lambda self, name, *a, **k: phone.screen)
     monkeypatch.setattr(walk.AccountWalk, "_check_account", lambda self, cards: None)
     monkeypatch.setattr(walk.AccountWalk, "_scan_newest", lambda self, known, cards: ("newest", ("sorted", ())))
-    monkeypatch.setattr(walk.AccountWalk, "_set_sorting", lambda self, *a, **k: None)
+    monkeypatch.setattr(walk.AccountWalk, "_set_sorting", lambda self, *a, **k: (walk.BY_LEVEL, frozenset()))
     monkeypatch.setattr(walk.AccountWalk, "_read_qp", lambda self: 5)
     monkeypatch.setattr(walk, "scan_items", lambda *a, **k: phone.screen)
     reader = walk.AccountWalk(phone, sleep=lambda s: None)
