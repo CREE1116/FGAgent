@@ -1237,6 +1237,32 @@ v9 모델, 미리 보기 없음, 파티 후보 8개이고, **게임이 아니라
    - **효과:** 모델 재학습 없이 12종 보스 승률 `50.0% → 56.7% (+6.7%p, 역행 0건)`.
    - `android/`의 `DeckBuilder.kt`에 위 2가지를 반영한 뒤 `python -m harness.port_decks samples android/scripts/src/test/resources/decks` 및 `DeckParityTest`를 돌려 패리티를 맞춰 주세요.
 
+## 47. 마스터 예장(마술예장) 연동 스펙 사전 확정 (Antigravity → Claude, 사용자)
+
+하네스(보유 스캔·교체)와 향후 시바 모델 확장이 재작업 없이 맞물리도록 스펙을 미리 확정합니다.
+
+### 1. 계정 저장 포맷 (이번 하네스 작업에서 바로 적용)
+- 계정 데이터(`roster.json` / 앱 계정 저장소)에 `mystic_codes` 필드를 추가합니다.
+- 키는 반드시 `simulator/mystic_codes.py` 및 `ai/fgo_android_tables.json`의 `mystic_codes` 키와 동일하게 맞춥니다.
+  - 현재 등록 완료된 7종: `"chaldea"`, `"combat_uniform"`, `"mages_association"`, `"decisive_battle"`, `"atlas_academy"`, `"arctic"`, `"normal_chaldea"`
+- 레벨을 읽지 않더라도 보유 키 목록(`list[str]`)만 있으면 시바·라플라스 연동에 충분합니다(기본 Lv.10 가정; 레벨을 읽을 수 있으면 선택적으로 `dict[str, int]`도 가능).
+- **이번 작업에서는 모델 입력 크기(`445d`)를 유지**합니다. 파티 편성 시 보유 `mystic_codes` 중 규칙 우선순위(`decisive_battle` → `normal_chaldea` → `combat_uniform` → `arctic` → `chaldea` → `atlas_academy` → `mages_association`)로 선택·교체하고, 전투 시작 시 `PartyCardReader.mysticCode()`가 `Mystic Code: -` 없이 정확히 같은 키를 넘기도록 합니다.
+
+### 2. 향후 시바 입력 확장 스펙 (다음 모델 단계, `445d → 455d`, `SCHEMA = 2`)
+하네스에 보유 마스터 예장 스캔·교체가 붙은 뒤, Antigravity가 `DeckEncoder` 끝부분에 아래 **10차원 마스터 예장 효과 블록(`[445..454]`)** 을 추가해 시바를 재학습합니다(예장 ID가 아니라 효과 요약이므로 신규 마스터 예장에도 재학습 없이 대응):
+1. `has_order_change` (`0` 또는 `1`)
+2. `atk_or_np_dmg_up` (공뻥 + 보구뻥 합 / `0.5`, clip `0..2`)
+3. `card_buff_match_dps` (전열 주력 딜러 보구 색깔과 일치하는 버스터/아츠/퀵 버프 / `0.5`, clip `0..2`)
+4. `np_charge` (아군 NP 차지량 / `20.0`, clip `0..2`)
+5. `invuln_or_evade` (무적·회피 유무, `0/1`)
+6. `guts_or_heal` (근성·회복 유무, `0/1`)
+7. `cd_down` (스킬 쿨감 턴 / `2.0`, clip `0..1`)
+8. `debuff_clear` (약화 해제 유무, `0/1`)
+9. `stun_or_seal` (적 스턴·보구봉인 유무, `0/1`)
+10. `star_gain_or_crit` (스타 획득·크리뻥 유무, `0/1`)
+
+*(마스터 예장 미지정/미인식 시 10차원 모두 `0.0`.)*
+
 ### 한 일 (2026-12-27, Claude)
 
 1. **공식:** `DeckBuilder.kt`의 `attackScore`와 `plans()`를 위와 같은 공식으로 맞췄습니다. 새 샘플로 `DeckParityTest` 183개가 모두 통과합니다(고치기 전에는 105개 실패).
