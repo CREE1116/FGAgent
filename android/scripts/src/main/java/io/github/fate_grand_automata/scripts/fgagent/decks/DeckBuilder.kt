@@ -28,15 +28,19 @@ class DeckBuilder(
 ) {
     private val rules = book.rules
 
-    /** Which part of a wave one Noble Phantasm and a few cards take away on average, and a little for staying alive */
+    /**
+     * Which part of the first bars of a wave one Noble Phantasm and a few cards take away on average. It counts less for those
+     * that the enemies are good against, and for a Noble Phantasm without damage.
+     */
     fun attackScore(s: DeckServant): Double {
         val cardUp = s.ownTotal("${s.np.card}_UP")
         val atkUp = s.ownTotal("ATK_UP")
         val npUp = s.ownTotal("NP_DMG_UP")
-        val ready = .5 + .5 * min(s.ownTotal("NP_CHARGE") / 100, 1.0)
+        val ready = .55 + .45 * min(s.ownTotal("NP_CHARGE") / 100, 1.0)
+        val scale = if (s.np.deals) 1.0 else .35
 
         return quest.waves.sumOf { wave ->
-            val hp = wave.sumOf { it.totalHp }.toDouble()
+            val hp = max(wave.sumOf { it.hp }, 1).toDouble()
             // Damage does not carry over to the next enemy or bar
             val np = wave.map { enemy ->
                 val special = if (enemy.matches(s.np.traits)) s.np.special else 1.0
@@ -50,8 +54,8 @@ class DeckBuilder(
             }
             val threat = wave.map { rules.advantage(it, s) }.average()
 
-            ready * (if (s.np.aoe) np.sum() else np.max()) / hp + min(cards.max() / hp, 1.0) +
-                .15 * s.hp / 12_000 / threat
+            val damage = ready * (if (s.np.aoe) np.sum() else np.max()) / hp + .5 * min(cards.max() / hp, 1.0)
+            scale * damage / (.65 + .35 * threat)
         } / quest.waves.size
     }
 
@@ -63,6 +67,12 @@ class DeckBuilder(
         ((SUPPORT_VALUE[it.type] ?: 0.0) * it.value + (SUPPORT_FLAT[it.type] ?: 0.0)) *
             (SUPPORT_REACH[it.target] ?: 0.0) *
             min(it.chance, 1.0)
+    }
+
+    /** What the skills of the servant add to the Noble Phantasms of this [card] of the others */
+    private fun colorScore(s: DeckServant, card: String) = s.skills.sumOf { skill ->
+        skill.effects.filter { it.type == "${card}_UP" }
+            .sumOf { it.value * (SUPPORT_REACH[it.target] ?: 0.0) * min(it.chance, 1.0) }
     }
 
     private fun DeckServant.ownTotal(type: String) = skills.sumOf { skill ->
@@ -145,6 +155,12 @@ class DeckBuilder(
             }
         }
 
+        // Now they are the cheapest ones. The last place costs nothing, so the dearest of them goes there.
+        if (who.size == DECK_SIZE) {
+            val dearest = who.indices.maxBy { limit.of(roster[who[it]]) }
+            who[dearest] = who.last().also { who[who.lastIndex] = who[dearest] }
+        }
+
         return (who to worn).takeIf { fits() }
     }
 
@@ -169,13 +185,21 @@ class DeckBuilder(
         val helpers = roster.indices.sortedByDescending { support[it] }
         val (aoe, single) = fighters.partition { roster[it].np.aoe }
 
+        /** With the best helpers for the first of them. Buffs for the colour of its Noble Phantasm count more. */
+        fun helped(carries: List<Int>): Pair<List<Int>, List<Int>> {
+            val card = roster[carries.firstOrNull() ?: return carries to helpers].np.card
+            val scores = roster.mapIndexed { i, servant -> support[i] + COLOR_VALUE * colorScore(servant, card) }
+
+            return carries to roster.indices.sortedByDescending { scores[it] }
+        }
+
         // Who has to be in it, the most important first, and who fills up the front line
         val plans = listOf(
-            fighters.take(1) to helpers,
-            fighters.take(2) to helpers,
+            helped(fighters.take(1)),
+            helped(fighters.take(2)),
             fighters.take(3) to helpers,
-            fighters.drop(1).take(1) to helpers,
-            aoe.take(1) + single.take(1) to helpers,
+            helped(fighters.drop(1).take(1)),
+            helped(aoe.take(1) + single.take(1)),
             fighters.take(3) to fighters,
         )
         return plans.map { (carries, others) ->
@@ -226,6 +250,9 @@ class DeckBuilder(
             "ATK_DOWN" to 1.5,
             "CHARGE_DOWN" to .5,
         )
+
+        /** The same for buffs of the colour that the damage dealer needs, on top of that */
+        const val COLOR_VALUE = 4.0
 
         /** Or for those that are simply there */
         val SUPPORT_FLAT = mapOf(

@@ -371,13 +371,14 @@ def _own_total(s: Servant, effect_type: E) -> float:
 
 
 def _dps_score(s: Servant, waves: Sequence[Sequence[Enemy]]) -> float:
-    """Average share of a wave removed by one NP and a few cards, plus a little for staying alive."""
+    """Average share of a wave's first bar removed by one NP and a few cards, weighted by survival."""
     np_, score = s.noble_phantasm, 0.0
     card_mod = _own_total(s, CARD_BUFF[np_.card_type])
     atk_mod, np_mod = _own_total(s, E.ATK_UP), _own_total(s, E.NP_DMG_UP)
-    ready = 0.5 + 0.5 * min(_own_total(s, E.NP_CHARGE) / 100, 1.0)
+    ready = 0.55 + 0.45 * min(_own_total(s, E.NP_CHARGE) / 100, 1.0)
+    non_dmg_scale = 0.35 if np_.damage_mult <= 0 else 1.0
     for wave in waves:
-        wave_hp = _total_hp([wave])
+        bar_hp = max(sum(e.max_hp for e in wave), 1)
         np_hits, card_hits, threat = [], [], 0.0
         for e in wave:
             match = dict(atk_class=s.class_name, def_class=e.class_name, atk_attr=s.attribute, def_attr=e.attribute)
@@ -388,7 +389,8 @@ def _dps_score(s: Servant, waves: Sequence[Sequence[Enemy]]) -> float:
             card_hits.append(sum(F.card_damage(s.atk, c, 2, atk_mod=atk_mod / 2, **match) for c in s.deck))
             threat += F.class_advantage(e.class_name, s.class_name) / len(wave)
         np_total = sum(np_hits) if np_.is_aoe else max(np_hits)
-        score += ready * np_total / wave_hp + min(max(card_hits) / wave_hp, 1.0) + 0.15 * s.max_hp / 12000 / threat
+        dmg_term = ready * np_total / bar_hp + 0.5 * min(max(card_hits) / bar_hp, 1.0)
+        score += non_dmg_scale * dmg_term / (0.65 + 0.35 * threat)
     return score / len(waves)
 
 
@@ -434,11 +436,27 @@ def _seed_members(roster: Sequence[RosterEntry], dps_scores: Sequence[float], su
         return order
 
     dps, support = ranked(dps_scores), ranked(support_scores)
+
+    def color_support(carries: Sequence[int]) -> list[int]:
+        if not carries:
+            return support
+        match_buff = CARD_BUFF[roster[carries[0]].servant.noble_phantasm.card_type]
+        boosted = [
+            support_scores[i] + 4.0 * sum(
+                e.value * _SUPPORT_REACH.get(e.target, 0) * min(e.probability, 1.0)
+                for sk in rated(roster[i].servant).skills for e in sk.effects
+                if e.effect_type is match_buff
+            )
+            for i in range(len(roster))
+        ]
+        return ranked(boosted)
+
     aoe = [i for i in dps if roster[i].servant.noble_phantasm.is_aoe]
     single = [i for i in dps if not roster[i].servant.noble_phantasm.is_aoe]
     # Wanted servants, most important first, and how many of the front line are damage dealers
-    plans = [(dps[:1], support), (dps[:2], support), (dps[:3], support), (dps[1:2], support),
-             ([*aoe[:1], *single[:1]], support), (dps[:3], dps)]
+    plans = [(dps[:1], color_support(dps[:1])), (dps[:2], color_support(dps[:1])), (dps[:3], support),
+             (dps[1:2], color_support(dps[1:2])), ([*aoe[:1], *single[:1]], color_support(aoe[:1] or single[:1])),
+             (dps[:3], dps)]
     parties = []
     for carries, helpers in plans:
         members, keys = [], set()

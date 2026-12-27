@@ -470,7 +470,7 @@ def android_battles(android_file):
 def test_the_android_file_has_every_battle(android_file, android_battles):
     assert android_file.stat().st_size < 150_000
     metas = story_db.list_battles()
-    assert len(android_battles) == len(metas) == 1332 and len({b["warId"] for b in android_battles}) == 27
+    assert len(android_battles) == len(metas) == 1334 and len({b["warId"] for b in android_battles}) == 27
     names = {"key": "key", "warId": "war_id", "krName": "kr_name", "enName": "en_name", "recommendLv": "recommend_lv",
              "ap": "ap", "totalPhases": "total_phases", "hasGuestSupport": "has_guest_support",
              "hasPartyRestriction": "has_party_restriction"}

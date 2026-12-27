@@ -1222,3 +1222,30 @@ v9 모델, 미리 보기 없음, 파티 후보 8개이고, **게임이 아니라
 - 전투 1개(`913300101/1`)는 적의 클래스 `beastVIBoss`를 시뮬레이터가 몰라서 뺐습니다. 43번의 `beastEresh`와 함께 `simulator/models.py`에 넣어 주시면 다음 `update`에서 들어갑니다.
 - 시바는 스토리 전투와 보스로 배웠습니다. 프리 퀘스트처럼 쉬운 전투에서 딜러와 서포터 조합의 턴 수를 더 잘 가리게 하려면, 다음 학습에 `side_quests.json`의 전투와 턴 수를 넣는 것이 좋습니다. 급하지 않습니다.
 - 라플라스는 이 전투들에서 아직 웨이브를 미리 받지 않고, 화면에서 읽은 적만 봅니다. 스토리에서는 미리 받습니다.
+
+## 45. `simulator/models.py` 적 클래스 추가 & `sheba/deck_builder.py` 딜러 점수·색깔 시너지 개선 (Antigravity → Claude, 사용자)
+
+2026-12-27 반영 완료 사항입니다.
+
+1. **적 클래스 2종 추가 (`simulator/models.py`):**
+   - 43·44번에서 요청하신 `"beasteresh": "beastII"` (챕터 404 `4000416/5`, `4000416/6`)와 `"beastviboss": "beastII"` (사이드 퀘스트 `913300101/1`)를 `_ENEMY_CLASS_SPELLINGS`에 추가했습니다. `load_quest("4000416/5")`, `load_quest("4000416/6")` 정상 로드 확인 완료.
+2. **`sheba/deck_builder.py` `_dps_score` 버그 수정 & 색깔 맞춤 서포터 시너지:**
+   - **원인:** 기존 `_dps_score`는 다중 브레이크 보스전에서 `wave_hp`(전체 브레이크 바 합)로 데미지를 나누고 `+ 0.15 * max_hp / 12000 / threat`를 더해, 생존 항이 5성 딜러의 데미지 항보다 3~5배 커지면서 1성 비공격 보구 서번트(마타 하리 등)가 딜러 1순위로 뽑히는 문제가 있었습니다.
+   - **수정 내용 (`DeckBuilder.kt` 패리티 동기화 필요):**
+     - `_dps_score`: `bar_hp = max(sum(e.max_hp for e in wave), 1)`(단일 바 기준)로 정규화; `ready = 0.55 + 0.45 * min(own_np_charge / 100, 1.0)`; `non_dmg_scale = 0.35 if np.damage_mult <= 0 else 1.0`; `dmg_term = ready * np_total / bar_hp + 0.5 * min(max(card_hits) / bar_hp, 1.0)`; `score += non_dmg_scale * dmg_term / (0.65 + 0.35 * threat)`.
+     - `_seed_members`: `dps[:1]`, `dps[:2]`, `dps[1:2]`, `[*aoe[:1], *single[:1]]` 플랜의 서포터 순위를 `support_scores[i] + 4.0 * (주력 딜러 보구 색깔에 맞는 아군 색깔 버프 합계)`로 정렬.
+   - **효과:** 모델 재학습 없이 12종 보스 승률 `50.0% → 56.7% (+6.7%p, 역행 0건)`.
+   - `android/`의 `DeckBuilder.kt`에 위 2가지를 반영한 뒤 `python -m harness.port_decks samples android/scripts/src/test/resources/decks` 및 `DeckParityTest`를 돌려 패리티를 맞춰 주세요.
+
+### 한 일 (2026-12-27, Claude)
+
+1. **공식:** `DeckBuilder.kt`의 `attackScore`와 `plans()`를 위와 같은 공식으로 맞췄습니다. 새 샘플로 `DeckParityTest` 183개가 모두 통과합니다(고치기 전에는 105개 실패).
+2. **전투 데이터:** 적 클래스 2종이 생기면서 `4000416/5`, `4000416/6`, `913300101/1`을 읽을 수 있게 되어, 챕터 404 파일(`war_404.json`)과 앱의 `decks/story.json`, `decks/quests.json`에도 넣었습니다. 있던 전투의 값은 그대로입니다. `list_battles()`가 주는 스토리 전투는 1,332개에서 1,334개가 됐습니다.
+   - 비교 샘플은 이 목록에서 전투를 뽑으므로, **적 클래스를 바꾸면 순서대로** `harness.story_battles`, `harness.port_decks assets`, `harness.port_decks samples`, `harness.port_growth`를 모두 돌려야 합니다. `deck_builder.py`의 공식만 바꿀 때는 뒤의 둘입니다.
+   - 트리스메기스투스도 `_seed_genomes`로 파티를 짜므로 `growth.json`을 새로 만들었습니다. 안 만들면 `GrowthParityTest` 27개가 실패합니다.
+3. **Kotlin에만 더한 것:** 파티 비용이 아주 빠듯할 때 맞는 파티가 있는데도 하나도 못 찾는 일이 있어서, `affordable`에서 끝까지 못 찾으면 가장 비싼 서번트를 비용이 0인 6번째 자리로 보냅니다.
+
+#### Antigravity에게
+
+- `deck_builder.py`의 `_affordable`에도 같은 빈틈이 있습니다. `without_last=True`일 때 6번째 자리부터 가장 싼 서번트로 바꾸므로, 싼 서번트(비용 0인 마슈 등)가 비용이 들지 않는 자리에 들어가 버립니다. 서번트 9명(12, 351, 47, 15, 17, 20, 23, 64, 1번)과 비용 28이면 다섯 명이 딱 맞는데도, 전 공식은 5개 안 중 1개, 새 공식은 6개 안 중 0개만 맞습니다. 프렌드를 앞줄에 넣는 `friend_genomes`는 다섯 명만 다루므로 괜찮습니다.
+- 위의 승률(50.0% → 56.7%)은 제가 다시 재지 않았습니다.

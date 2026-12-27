@@ -437,6 +437,8 @@ _ENEMY_CLASS_SPELLINGS = {
     "uolgamariealiengod": "beastII",
     "uolgamarie": "beastII",
     "beastilost": "beastI",
+    "beasteresh": "beastII",
+    "beastviboss": "beastII",
 }
 
 
