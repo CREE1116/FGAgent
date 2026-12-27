@@ -37,7 +37,7 @@ from simulator.quests import STORY_QUESTS, load_quest, load_quest_rules
 class _SpeedToTheEnd(_ToTheEnd):
     """Rollout search with turn-speed AND skill-animation penalty so fast, clean clears beat turn/skill-dragging."""
 
-    def __init__(self, *args: Any, turn_weight: float = 0.035, skill_weight: float = 0.003, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, turn_weight: float = 0.035, skill_weight: float = 0.0, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.turn_weight = turn_weight
         self.skill_weight = skill_weight
@@ -186,7 +186,7 @@ def collect_demos(
     farming_eps: int = 80,
     normal_eps: int = 80,
     boss_eps: int = 36,
-    skill_weight: float = 0.003,
+    skill_weight: float = 0.0,
     base_onnx: str = "models/fgo_sim_token_v1_best.onnx",
     out_path: Path = Path("data/speed_boss_dagger_v2.npz"),
     workers: int = 4,
@@ -382,7 +382,7 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=16)
     parser.add_argument("--kl", type=float, default=0.20)
     parser.add_argument("--lr", type=float, default=1.5e-4)
-    parser.add_argument("--skill-weight", type=float, default=0.003)
+    parser.add_argument("--skill-weight", type=float, default=0.0)
     parser.add_argument("--obs-noise", type=float, default=0.10)
     parser.add_argument("--device", type=str, default="auto")
     parser.add_argument("--save-zip", type=Path, default=Path("models/experiments/laplace_token_v2_speed.zip"))
