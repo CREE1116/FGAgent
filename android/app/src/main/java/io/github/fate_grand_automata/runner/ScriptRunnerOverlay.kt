@@ -43,6 +43,7 @@ class ScriptRunnerOverlay @Inject constructor(
     private val screenshotServiceHolder: ScreenshotServiceHolder,
     private val scriptComponentBuilder: ScriptComponentBuilder,
     private val button: OverlayButton,
+    private val light: EdgeLight,
 ) {
     private val layout: ComposeView
 
@@ -71,7 +72,10 @@ class ScriptRunnerOverlay @Inject constructor(
             val line = button.status?.takeIf { state != ScriptRunnerUIState.Idle }
                 ?.let { RunLineState(runLine, it, button.scan, state) }
             // In the same frame, so that nobody sees the line at the place of the button
-            SideEffect { if (line != null) hang(line) else stepBack() }
+            SideEffect {
+                if (line != null) hang(line) else stepBack()
+                if (line != null && state == ScriptRunnerUIState.Running) light.show() else light.hide()
+            }
 
             ScriptRunnerUI(
                 state = state,
@@ -242,6 +246,7 @@ class ScriptRunnerOverlay @Inject constructor(
             // the overlay is up, we still have to take the views down or they leak.
             runCatching { windowManager.removeView(layout) }
                 .onFailure { Timber.w(it, "Failed to remove the play button overlay") }
+            light.hide()
             highlightManager.hide()
 
             shown = false

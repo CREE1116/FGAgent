@@ -111,6 +111,8 @@ enum class Images(val path: String) {
     AutoParty("auto_party.png"),
     ConfirmParty("confirm_party.png"),
     TouchScreen("touch_screen.png"),
+    ToTitle("to_title.png"),
+    TitleLink("title_link.png"),
     StateON("state_on.png"),
     GrandCeLabel("grand_ce_label.png"),
     BondCeEffectDefault("bond_ce_effect_default.png"),

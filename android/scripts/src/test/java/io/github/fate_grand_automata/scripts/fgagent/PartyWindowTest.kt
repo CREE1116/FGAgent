@@ -22,6 +22,11 @@ class PartyWindowTest {
         Stop("stop_question", { stopQuestionRegion }),
         StartQuestion("start_question", { startQuestionRegion }),
         StartScene("start_scene_question", { startQuestionRegion }),
+
+        // Also the news about missions, after the title
+        InterludeEnd("close", { interludeEndScreenClose }),
+        ToTitle("to_title", { toTitleRegion }),
+        Title("title_link", { titleLinkRegion }),
     }
 
     @TestFactory
@@ -46,6 +51,12 @@ class PartyWindowTest {
     @Test
     fun `the question comes before the rules and the party`() {
         assertTrue(Screen.AutoParty < Screen.PartyRules && Screen.PartyRules < Screen.Party)
+    }
+
+    /** The game can go to its title from anywhere, and what was there before can be seen behind the window that says so. */
+    @Test
+    fun `the way to the title comes before all other screens`() {
+        assertEquals(listOf(Screen.ToTitle, Screen.Title), Screen.entries.take(2))
     }
 
     private companion object {

@@ -137,6 +137,10 @@ abstract class AiScript(
      * @param maxVisits how often to deal with it in a row before giving up
      */
     enum class Screen(val maxVisits: Int = 15) {
+        /** The game has new data, or it is a new day, so it goes to its title. This can come up over any screen. */
+        ToTitle,
+        Title,
+
         /** An explanation, with an X at the top right. The marks of the other screens can be seen next to it. */
         Help,
         Battle(Int.MAX_VALUE),
@@ -283,54 +287,104 @@ abstract class AiScript(
                 steps++
             }
             visits++
+            if (screen in TITLE) {
+                if (visits == 1 &&
+                    screen == Screen.ToTitle
+                ) {
+                    log("The game goes to its title. The run goes on after that")
+                }
+                // Nothing of it is left on the way back
+                endBattle(isWon = false)
+                starts = 0
+            }
             if (screen == Screen.Battle) steps = 0
             // In case its end was not on the screen for long enough
             if (screen in BEFORE_BATTLE) endBattle(isWon = false)
             if (visits > screen.maxVisits || steps > MAX_STEPS) throw ScreenLostException("Can't get past: $screen")
             show(activity(screen))
 
-            val reason = when (screen) {
-                Screen.Battle -> playTurn(story, policy)
-
-                Screen.Defeated -> {
-                    endBattle(isWon = false)
-                    onDefeat()
-                }
-
-                Screen.SupportList -> if (parts.questStart.pickSupport()) null else ExitReason.NoSupport
-
-                Screen.Party -> if (++starts > MAX_STARTS) {
-                    starts = 0
-                    onRefused()
-                } else {
-                    setup = parts.questStart.start(firstSetup())
-                    // The battle can be there before it is looked for
-                    show(RunActivity.Battle)
-                    null
-                }
-
-                Screen.AutoParty -> {
-                    parts.questStart.leaveToGame()
-                    click(locations.autoPartyClick)
-                    null
-                }
-
-                Screen.AutoPartyDone -> {
-                    press(Images.ConfirmParty, locations.startQuestRegion)
-                    null
-                }
-
-                Screen.Story -> {
-                    skipStory()
-                    null
-                }
-
-                else -> on(screen)
-            }
+            val reason = beforeTitle { deal(screen, story, policy) }
             if (reason != null) return reason
 
             500.milliseconds.wait()
         }
+    }
+
+    /**
+     * Whatever could not be done because the game goes to its title does not end the run. It begins at the Terminal again.
+     *
+     * @return `null` to go on
+     */
+    private fun beforeTitle(deal: () -> ExitReason?): ExitReason? {
+        val reason = try {
+            deal() ?: return null
+        } catch (e: ScreenLostException) {
+            if (isAtTitle()) return null
+            throw e
+        }
+
+        return reason.takeUnless { isAtTitle() }
+    }
+
+    /** It can still be on its way there. */
+    private fun isAtTitle(): Boolean {
+        repeat(TITLE_LOOKS) { i ->
+            if (i > 0) 1.seconds.wait()
+            if (useSameSnapIn { TITLE.any { it in screens && isShown(it) } }) return true
+        }
+
+        return false
+    }
+
+    private fun deal(screen: Screen, story: List<StoryBattle>, policy: PolicyInference): ExitReason? = when (screen) {
+        Screen.Battle -> playTurn(story, policy)
+
+        Screen.Defeated -> {
+            endBattle(isWon = false)
+            onDefeat()
+        }
+
+        Screen.SupportList -> if (parts.questStart.pickSupport()) null else ExitReason.NoSupport
+
+        Screen.Party -> if (++starts > MAX_STARTS) {
+            starts = 0
+            onRefused()
+        } else {
+            setup = parts.questStart.start(firstSetup())
+            // The battle can be there before it is looked for
+            show(RunActivity.Battle)
+            null
+        }
+
+        Screen.AutoParty -> {
+            parts.questStart.leaveToGame()
+            click(locations.autoPartyClick)
+            null
+        }
+
+        Screen.AutoPartyDone -> {
+            press(Images.ConfirmParty, locations.startQuestRegion)
+            null
+        }
+
+        Screen.Story -> {
+            skipStory()
+            null
+        }
+
+        Screen.ToTitle -> {
+            click(locations.toTitleClick)
+            null
+        }
+
+        Screen.Title -> {
+            click(locations.middleOfScreenClick)
+            // It loads for a while
+            5.seconds.wait()
+            null
+        }
+
+        else -> on(screen)
     }
 
     /** What to say about the run while it deals with [screen] */
@@ -493,6 +547,10 @@ abstract class AiScript(
     private fun currentScreen() = Screen.entries.firstOrNull { it in screens && isShown(it) }
 
     private fun isShown(screen: Screen) = when (screen) {
+        Screen.ToTitle -> isKorean && images[Images.ToTitle] in locations.toTitleRegion
+
+        Screen.Title -> isKorean && images[Images.TitleLink] in locations.titleLinkRegion
+
         Screen.Battle -> parts.caster.isIdle()
 
         Screen.Defeated -> images[Images.Withdraw] in locations.withdrawRegion
@@ -563,6 +621,8 @@ abstract class AiScript(
     protected fun log(text: String) = messages.log(ScriptLog.FgAgent(text))
 
     private companion object {
+        val TITLE = setOf(Screen.ToTitle, Screen.Title)
+        const val TITLE_LOOKS = 4
         val BEFORE_BATTLE = setOf(Screen.Menu, Screen.SupportList, Screen.Party)
 
         /** Other screens reach 0.66 */

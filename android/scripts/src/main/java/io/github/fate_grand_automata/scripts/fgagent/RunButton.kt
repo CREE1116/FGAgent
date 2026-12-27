@@ -114,5 +114,11 @@ class RunLine(private val width: Float) {
         const val PAUSED_HEIGHT = 54f
         const val PAUSED_RADIUS = 40f
         const val PAUSED_MIDDLE = 24f
+
+        /** How far the light at the edges of the screen reaches into the game. Nothing may be read from there. */
+        const val LIGHT = 5f
+
+        /** At the edge itself. Android 12+ blocks touches to other apps below an overlay that is more opaque than this. */
+        const val LIGHT_ALPHA = 0.8f
     }
 }
