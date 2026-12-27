@@ -14,6 +14,7 @@ import io.github.fate_grand_automata.scripts.fgagent.account.MissionBook
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckBook
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckNet
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckStories
+import io.github.fate_grand_automata.scripts.fgagent.decks.SideQuests
 import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthCosts
 import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthNet
 import java.io.File
@@ -72,6 +73,7 @@ class GameData @Inject constructor(@ApplicationContext context: Context) : GameF
         missions
         deckBook
         deckStories
+        sideQuests
         growthCosts
         openDeckNet().close()
         openGrowthNet().close()
@@ -102,6 +104,7 @@ class GameParts(private val files: GameFiles) {
         )
     val deckBook get() = DeckBook.parse(text("decks/decks.json"))
     val deckStories get() = DeckStories.parse(text("decks/story.json"))
+    val sideQuests get() = SideQuests.parse(text("decks/quests.json"))
     val growthCosts get() = GrowthCosts.parse(text("account/costs.json"))
 
     fun openDeckNet() = DeckNet(files.read("ai/deck_net.onnx"))

@@ -57,7 +57,7 @@ class PhoneSettingsTest {
     @Test
     fun aSwitchIsOnOrOff() {
         var isOn = true
-        val switch = SwitchSetting("story.auto_party", "스토리에서 파티 자동 편성", "", { isOn }, { isOn = it })
+        val switch = SwitchSetting("story.auto_party", "파티 자동 편성", "", { isOn }, { isOn = it })
         assertThat(switch.toJson()["kind"]?.jsonPrimitive?.content).isEqualTo("switch")
 
         switch.change(JsonPrimitive(false))

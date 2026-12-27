@@ -87,8 +87,7 @@ class QuestHelp @Inject constructor(
 
     /** The same for a quest that may begin with a question or a scene */
     fun isQuestUnderway() = isQuestOpen() || useSameSnapIn {
-        images[Images.StartQuestion] in locations.startQuestionRegion ||
-            locations.menuStorySkipRegion.exists(images[Images.StorySkip], similarity = 0.7)
+        isAskedToStart() || locations.menuStorySkipRegion.exists(images[Images.StorySkip], similarity = 0.7)
     }
 
     /** From the party screen to the menus, if the game doesn't start the quest */

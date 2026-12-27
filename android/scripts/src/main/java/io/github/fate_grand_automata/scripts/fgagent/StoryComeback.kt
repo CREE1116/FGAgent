@@ -47,6 +47,7 @@ class StoryComeback @Inject constructor(
     private val parties: StoryParties,
     private val menu: StoryMenu,
     private val help: QuestHelp,
+    private val notes: QuestNotes,
 ) : IFgoAutomataApi by api,
     ComebackGame {
     private val comeback by lazy { Comeback(rules(), this) }
@@ -204,6 +205,7 @@ class StoryComeback @Inject constructor(
         val walk = DailyWalk(screen, scanner.readers.menus, dailyQuests) { help.isQuestOpen() }
 
         return classes.ifEmpty { listOf(null) }.firstNotNullOfOrNull { walk.open(kind, level, it) }
+            ?.also { notes.daily(it, walk.row) }
     }
 
     /** The missions give Saint Quartz and fragments of it. */

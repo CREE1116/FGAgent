@@ -78,6 +78,8 @@ class AndroidAiFiles @Inject constructor(
 
     override val deckStories by data.made { parts.deckStories }
 
+    override val sideQuests by data.made { parts.sideQuests }
+
     override val growthCosts by data.made { parts.growthCosts }
 
     override fun openDeckNet() = userModel(AiModel.Parties)?.let { DeckNet(it.readBytes()) } ?: parts.openDeckNet()

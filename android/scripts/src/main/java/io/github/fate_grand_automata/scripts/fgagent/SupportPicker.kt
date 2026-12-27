@@ -21,7 +21,7 @@ interface SupportList {
 
 /** Knows which battle comes, and which friend is the best one for it. */
 interface FriendChooser {
-    /** The class tabs to look at besides [SupportClass.All]. [good]: those that the game marks as good against the enemies */
+    /** The class tabs to look at, in this order. [good]: those that the game marks as good against the enemies */
     fun tabs(good: List<SupportClass>): List<SupportClass>
 
     /** @return one of [friends] if looking for a better one is not worth the time */
@@ -54,8 +54,7 @@ class SupportPicker(private val list: SupportList, private val chooser: FriendCh
         if (!show(SupportClass.All, 0) || inView.isEmpty()) return null
 
         val good = list.goodClasses()
-        val tabs =
-            chooser?.let { listOf(SupportClass.All) + it.tabs(good) } ?: (good.take(GOOD_TABS) + SupportClass.All)
+        val tabs = chooser?.tabs(good) ?: (good.take(GOOD_TABS) + SupportClass.All)
         val seen = mutableListOf<Found>()
         tabs.forEachIndexed { i, tab ->
             lookThrough(tab, isOpen = i == 0 && tab == SupportClass.All) { depth ->

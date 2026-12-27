@@ -11,7 +11,7 @@ import kotlin.time.Duration.Companion.seconds
  * @param y the upper end of its row
  * @param name what is written on it
  */
-class ServantQuest(val y: Int, val name: Look)
+class ServantQuest(val y: Int, val name: Look, val row: QuestRow)
 
 /**
  * Reads the lists of the interludes and the Rank Up Quests, and the interludes among the quests of a place on a map. All of them
@@ -22,7 +22,11 @@ object ServantQuestReader {
     fun read(picture: MenuPicture): List<ServantQuest> = tops(picture).map { top ->
         val left = NAME_X + picture.stage.shift(Side.Right)
 
-        ServantQuest(top, Look(picture.crop(left, top + NAME_Y, NAME_WIDTH, NAME_HEIGHT)))
+        ServantQuest(
+            top,
+            Look(picture.crop(left, top + NAME_Y, NAME_WIDTH, NAME_HEIGHT)),
+            QuestRow(picture, left, top + NAME_Y),
+        )
     }
 
     /** The upper ends of the rows. Behind the name, the row has its plain colour, and letters leave gaps in it. */
@@ -106,6 +110,10 @@ class InterludeWalk(
 
     /** The one that was opened last */
     private var quest: Look? = null
+
+    /** The row where it was tapped last, which says which one it is */
+    var row: QuestRow? = null
+        private set
 
     /** Whether nothing was looked for in the list since it was opened from the Chaldea Gate */
     private var isJustOpened = false
@@ -293,6 +301,7 @@ class InterludeWalk(
 
     /** @param canLeadOn whether it may be a row that leads to a place on a map */
     private fun tap(quest: ServantQuest, canLeadOn: Boolean): Opened {
+        row = quest.row
         screen.tap(screen.stage.x(Point(ROW_X, 0, Side.Right)), quest.y + ROW_Y)
         var places = 0
         repeat(OPEN_LOOKS) {

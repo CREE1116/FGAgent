@@ -275,7 +275,10 @@ object Decks {
 
     val book by lazy { DeckBook.parse(asset("decks/decks.json").readText()) }
     val stories by lazy { DeckStories.parse(asset("decks/story.json").readText()) }
-    val net by lazy { DeckNet(asset("ai/deck_net.onnx").readBytes()) }
+    val sideQuests by lazy { SideQuests.parse(asset("decks/quests.json").readText()) }
+    val net by lazy(::newNet)
+
+    fun newNet() = DeckNet(asset("ai/deck_net.onnx").readBytes())
 
     fun quest(key: String) = stories.battle(key)?.let(stories::quest) ?: book.bosses.single { it.key == key }.quest
 }

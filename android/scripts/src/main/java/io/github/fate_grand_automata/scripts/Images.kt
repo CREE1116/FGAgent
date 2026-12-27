@@ -101,6 +101,7 @@ enum class Images(val path: String) {
     NewsClose("news_close.png"),
     HelpClose("help_close.png"),
     StartQuestion("start_question.png"),
+    StartSceneQuestion("start_scene_question.png"),
     StartYes("start_yes.png"),
     StopQuestion("stop_question.png"),
     AutoParty("auto_party.png"),

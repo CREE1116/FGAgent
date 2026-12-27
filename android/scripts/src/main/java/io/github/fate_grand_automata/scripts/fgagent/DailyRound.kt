@@ -17,6 +17,7 @@ class DailyRound @Inject constructor(
     private val screen: LiveMenuScreen,
     private val scanner: AccountScanner,
     private val help: QuestHelp,
+    private val notes: QuestNotes,
 ) : IFgoAutomataApi by api {
     private val quests by lazy {
         val reader = DailyQuestReader(images.loadPictures("daily").pixels())
@@ -30,7 +31,7 @@ class DailyRound @Inject constructor(
 
     /** Opens the hardest one that [step] allows. @return `false` if there is none today */
     fun open(step: DailyPlan.Step): Boolean {
-        quest = quests.open(step.kind, step.level)
+        quest = quests.open(step.kind, step.level)?.also { notes.daily(it, quests.row) }
         help.log("Daily quest: ${step.kind.name} ${quest?.level?.let { "Lv.$it" } ?: "is not there today"}")
 
         return quest != null

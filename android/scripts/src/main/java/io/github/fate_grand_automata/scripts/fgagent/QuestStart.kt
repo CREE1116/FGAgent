@@ -15,9 +15,13 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
+/** Whether the game asks if a quest should start. It uses other words if the quest has no battle. */
+internal fun IFgoAutomataApi.isAskedToStart() =
+    listOf(Images.StartQuestion, Images.StartSceneQuestion).map { images[it] } in locations.startQuestionRegion
+
 /**
- * The screens between choosing a quest and its battle: picks a support, reads the party and starts. If the next battle of the
- * story is known, the party model chooses both the support and the party.
+ * The screens between choosing a quest and its battle: picks a support, reads the party and starts. If the next battle is known,
+ * the party model chooses both the support and the party.
  */
 @ScriptScope
 class QuestStart @Inject constructor(
@@ -72,6 +76,9 @@ class QuestStart @Inject constructor(
 
         return false
     }
+
+    /** The game puts together a party of its own. */
+    fun leaveToGame() = parties.leaveToGame()
 
     /** @return [setup] with the party that the party screen shows. `null` if a window came up over it */
     fun start(setup: BattleSetup): BattleSetup? {

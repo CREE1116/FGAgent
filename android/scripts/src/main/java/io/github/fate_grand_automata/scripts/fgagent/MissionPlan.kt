@@ -53,7 +53,7 @@ class MissionPlan(daily: List<FarmQuest.Daily>, free: List<FarmQuest>, level: In
                 val after = now.firstOrNull { it.goal == goal && it.wanted == before.wanted } ?: continue
                 if (after.done > before.done) continue
                 val isSecond = useless.any { (quest, other) -> other == goal && quest != step.quest }
-                // The party is the same in all quests, so none of them helps then
+                // Nobody is put into the party for a mission, so another quest does not help then
                 val isHopeless = isSecond || goal is MissionGoal.Servant
                 useless += step.quest.takeUnless { isHopeless } to goal
             }

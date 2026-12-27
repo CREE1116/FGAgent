@@ -45,8 +45,8 @@ SERVER_WITH_ALL = "JP"  # some skills and Noble Phantasms are only there yet
 CONTENTS = ("account/*.json", "account/pictures/*.webp", "ai/*.json", "ai/*.onnx", "decks/*.json", "faces/*.bin", "quests/*.json",
             "quests/*.bin", "story/war_*.json", "Kr/banners/*.png", "Kr/ces/*.png", "Kr/items/*.png", "Kr/mystic_codes/*.png")
 NEEDED = ("account/catalog.json", "account/costs.json", "ai/fgo_android_tables.json", "decks/decks.json", "decks/story.json",
-          "faces/faces.bin", "faces/ces.bin", "faces/materials.bin", "quests/letters.bin", "quests/missions.json",
-          "quests/mission_letters.bin", "quests/free_quests.json")
+          "decks/quests.json", "faces/faces.bin", "faces/ces.bin", "faces/materials.bin", "quests/letters.bin",
+          "quests/missions.json", "quests/mission_letters.bin", "quests/free_quests.json")
 
 
 def _json(path: Path) -> Any:
@@ -95,6 +95,7 @@ def steps(assets: Path) -> list[tuple[str, list[str]]]:
         ("Quests of the missions, and banners", ["-m", "harness.missions", "update", out]),
         ("Story battles", ["-m", "harness.game_data", "wars"]),
         ("Story battles for the app", ["-m", "harness.story_battles"]),
+        ("Battles outside the story", ["-m", "harness.side_quests"]),
         ("Letters of the quests", ["-m", "harness.quest_row"]),
         ("Letters for the app", ["-m", "harness.port_menus", "letters", f"{out}/quests/letters.bin"]),
         ("Faces for the app", ["-m", "harness.port_menus", "faces", f"{out}/faces/faces.bin"]),

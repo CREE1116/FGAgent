@@ -179,7 +179,7 @@ class SupportPickerTest {
         var asked: List<StoryFriend>? = null
         var forgets = 0
 
-        override fun tabs(good: List<SupportClass>) = tabs + good
+        override fun tabs(good: List<SupportClass>) = listOf(All) + tabs + good
 
         override fun chooseAtOnce(friends: List<StoryFriend>): StoryFriend? {
             askedAtOnce += friends.map { it.servant }

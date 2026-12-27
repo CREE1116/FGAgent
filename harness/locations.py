@@ -535,9 +535,10 @@ class Locations:
 
     @property
     def start_question(self) -> Region:
-        """Where the game asks whether to start a quest whose party is only chosen right before its battle. What it says about
-        that is above, so the question can be higher or lower. Measured on the Korean server, like its button."""
-        return self._rc(-460, 600, 920, 320)
+        """Where the game asks whether to start a quest whose party is only chosen right before its battle, or one without a
+        battle. What it says about that is above, so the question can be higher or lower. Measured on the Korean server, like its
+        button."""
+        return self._rc(-460, 600, 920, 460)
 
     @property
     def start_yes(self) -> Region:

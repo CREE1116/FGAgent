@@ -25,6 +25,7 @@ class MissionRound @Inject constructor(
     private val scanner: AccountScanner,
     private val files: AiFiles,
     private val help: QuestHelp,
+    private val notes: QuestNotes,
 ) : IFgoAutomataApi by api {
     private val missions by lazy {
         MissionWalk(screen, scanner.readers.menus, MissionReader(scanner.readers.items))
@@ -73,8 +74,10 @@ class MissionRound @Inject constructor(
     /** @return `false` if this quest isn't there now */
     fun open(quest: FarmQuest): Boolean {
         val isOpen = when (quest) {
-            is FarmQuest.Daily -> daily.open(quest.kind, quest.level, quest.className)?.level == quest.level
-            is FarmQuest.Free -> maps.open(quest)
+            is FarmQuest.Daily -> daily.open(quest.kind, quest.level, quest.className)
+                ?.also { notes.daily(it, daily.row) }?.level == quest.level
+
+            is FarmQuest.Free -> maps.open(quest).also { if (it) notes.free(quest) }
         }
         help.log("For the missions: ${quest.label}${if (isOpen) "" else " is not there"}")
 

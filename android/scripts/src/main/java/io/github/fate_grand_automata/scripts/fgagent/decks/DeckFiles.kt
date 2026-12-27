@@ -10,6 +10,9 @@ interface DeckFiles {
     /** Every battle of the story, with all that its enemies can do to a party */
     val deckStories: DeckStories
 
+    /** The same for the battles of all other quests */
+    val sideQuests: SideQuests
+
     /** What ascensions and skills take */
     val growthCosts: GrowthCosts
 

@@ -16,6 +16,7 @@ class FreeQuestHunt @Inject constructor(
     private val screen: LiveMenuScreen,
     private val scanner: AccountScanner,
     private val help: QuestHelp,
+    private val notes: QuestNotes,
 ) : IFgoAutomataApi by api,
     QuestHunt {
     private val quests by lazy {
@@ -23,6 +24,6 @@ class FreeQuestHunt @Inject constructor(
         FreeQuestWalk(screen, scanner.readers.menus, reader, help::log, help::isQuestOpen)
     }
 
-    override fun open() = quests.open()
+    override fun open() = quests.open().also { if (it) notes.free(quests.row) }
     override fun leaveOut() = quests.leaveOut()
 }

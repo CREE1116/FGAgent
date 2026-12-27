@@ -28,8 +28,12 @@ internal class NameLine(
         if (abs(min(natural, MAX_WIDTH) - width) > max(WIDTH_OFF, WIDTH_SHARE_OFF * width)) return 0.0
 
         // Longer names are squeezed
-        val squeeze = if (natural > MAX_WIDTH) min(width / natural, 1.0) else 1.0
-        var x = left - letters[name.first()].left * SIZE * squeeze
+        return fit(name, if (natural > MAX_WIDTH) min(width / natural, 1.0) else 1.0, left.toDouble())
+    }
+
+    /** @param from where its ink begins */
+    private fun fit(name: String, squeeze: Double, from: Double): Double {
+        var x = from - letters[name.first()].left * SIZE * squeeze
         var best = DoubleArray(2 * SLACK + 1)
         var total = 0.0
         for (char in name) {
@@ -49,6 +53,16 @@ internal class NameLine(
         }
 
         return best.max() / total
+    }
+
+    /** How well [name] fits the end of the line, whatever stands before it */
+    fun endScore(name: String): Double {
+        val natural = naturalWidth(name)
+        // How much the whole line is squeezed is not known
+        val widest = min(min(width, MAX_WIDTH.toInt()) / natural, 1.0)
+
+        return generateSequence(1.0) { it - SQUEEZE_STEP }.takeWhile { it >= MIN_SQUEEZE }.filter { it <= widest }
+            .maxOfOrNull { fit(name, it, left + width - natural * it) } ?: 0.0
     }
 
     /** Of the ink, if nothing is squeezed */
@@ -108,12 +122,16 @@ internal class NameLine(
         private const val SLACK = 3
         private const val SQUEEZE_STEP = 0.04
 
+        /** Of the longest names */
+        private const val MIN_SQUEEZE = 0.56
+
         /**
          * @param part with the name, and nothing else before it
          * @param gap wider than any space in a name. After that, there is something else
+         * @param minInk that a letter has in each of its columns, and nothing else
          * @return `null` if there is no ink
          */
-        fun of(letters: QuestLetters, part: GrayImage, gap: Int): NameLine? {
+        fun of(letters: QuestLetters, part: GrayImage, gap: Int, minInk: Float = MIN_INK): NameLine? {
             val columns = part.width + 2 * BORDER_X
             val rows = part.height + 2 * BORDER_Y
             val ink = GrayImage(
@@ -126,7 +144,7 @@ internal class NameLine(
                 },
             )
             val used = (0 until columns).filter { x ->
-                (0 until rows).any { ink[x, it] >= MIN_INK }
+                (0 until rows).any { ink[x, it] >= minInk }
             }.ifEmpty { return null }
             val end = used.zipWithNext().firstOrNull { (x, next) -> next - x > gap }?.first ?: used.last()
 

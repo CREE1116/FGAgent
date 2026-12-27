@@ -33,6 +33,7 @@ class PartyWindowTest {
         Confirm("confirm_party", { startQuestRegion }),
         Stop("stop_question", { stopQuestionRegion }),
         StartQuestion("start_question", { startQuestionRegion }),
+        StartScene("start_scene_question", { startQuestionRegion }),
     }
 
     @TestFactory

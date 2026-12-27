@@ -166,7 +166,7 @@ abstract class AiScript(
         /** Who has to be in the party for this quest. The buttons of [AutoParty] look much like the one here. */
         PartyRules,
 
-        /** Whether to start a quest that shows a scene first, and lets the party be chosen right before the battle */
+        /** Whether to start a quest that has no battle, or one that shows a scene first and lets the party be chosen after it */
         StartQuestion,
 
         /** The game asks for a tap anywhere */
@@ -310,6 +310,7 @@ abstract class AiScript(
                 }
 
                 Screen.AutoParty -> {
+                    parts.questStart.leaveToGame()
                     click(locations.autoPartyClick)
                     null
                 }
@@ -533,7 +534,7 @@ abstract class AiScript(
 
         Screen.AutoPartyDone -> isKorean && images[Images.ConfirmParty] in locations.startQuestRegion
 
-        Screen.StartQuestion -> isKorean && images[Images.StartQuestion] in locations.startQuestionRegion
+        Screen.StartQuestion -> isKorean && isAskedToStart()
 
         Screen.Touch ->
             isKorean &&

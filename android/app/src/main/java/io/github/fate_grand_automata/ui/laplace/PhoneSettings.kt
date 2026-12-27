@@ -143,7 +143,7 @@ class SettingGroup(val title: String, val place: String, val items: List<PhoneSe
     }
 }
 
-/** The party of the game that recommended parties go into, and whether the story uses it on its own */
+/** The party of the game that recommended parties go into, and whether runs use it on their own */
 fun partySettings(prefs: PrefsCore) = listOf(
     NumberSetting(
         "recommended_party",
@@ -155,8 +155,9 @@ fun partySettings(prefs: PrefsCore) = listOf(
     ),
     SwitchSetting(
         "story.auto_party",
-        "스토리에서 파티 자동 편성",
-        "전투마다 AI가 프렌드와 내 서번트를 골라 위 자리에 넣고 출격합니다. 계정을 먼저 읽어 두어야 합니다",
+        "파티 자동 편성",
+        "스토리와 프리·일일·주간·막간·강화 퀘스트에서, 전투마다 AI가 프렌드와 내 서번트를 골라 위 자리에 넣고 출격합니다. " +
+            "계정을 먼저 읽어 두어야 합니다",
         prefs.storyParties::get,
         prefs.storyParties::set,
     ),

@@ -35,9 +35,9 @@
     <string name="laplace_interludes_about">Clears the interludes and Rank Up Quests that are open now, one after the other, for Saint Quartz and better skills and Noble Phantasms.</string>
     <string name="interludes_none">All interludes and Rank Up Quests that are open now are cleared.</string>
     <string name="interludes_left_out">Of the interludes and Rank Up Quests that are open, only %1$d are left. They were lost, or can\'t be started with this party.</string>
-    <string name="laplace_quartz_party">Only this many are used, and never Saint Quartz for AP. The party is the one chosen in the game.</string>
+    <string name="laplace_quartz_party">Only this many are used, and never Saint Quartz for AP.</string>
     <string name="laplace_daily">Daily and weekly</string>
-    <string name="laplace_daily_about">Clears daily quests of the Chaldea Gate as often as you set, and then fills the weekly missions. The party is the one chosen in the game.</string>
+    <string name="laplace_daily_about">Clears daily quests of the Chaldea Gate as often as you set, and then fills the weekly missions.</string>
     <string name="laplace_daily_embers">Embers</string>
     <string name="laplace_daily_qp">QP</string>
     <string name="laplace_daily_training">Gems and pieces</string>

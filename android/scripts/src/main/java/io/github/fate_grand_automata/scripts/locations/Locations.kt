@@ -37,10 +37,10 @@ class Locations @Inject constructor(
     val helpCloseRegion = Region(-460, 20, 450, 95).xFromRight()
 
     /**
-     * Where the game asks whether to start a quest whose party is only chosen right before its battle. What it says about that
-     * is above, so the question can be higher or lower. Only measured on the Korean server, like its button.
+     * Where the game asks whether to start a quest whose party is only chosen right before its battle, or one without a battle.
+     * What it says about that is above, so the question can be higher or lower. Only measured on the Korean server, like its button.
      */
-    val startQuestionRegion = Region(-460, 600, 920, 320).xFromCenter()
+    val startQuestionRegion = Region(-460, 600, 920, 460).xFromCenter()
     val startYesRegion = Region(130, 1050, 540, 160).xFromCenter()
 
     /** Whether the game may put together a party for a quest that has rules for it. The button on the right does that. */

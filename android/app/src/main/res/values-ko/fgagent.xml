@@ -34,10 +34,10 @@
     <string name="laplace_interludes">막간·강화퀘</string>
     <string name="laplace_interludes_about">지금 열려 있는 막간의 이야기와 강화 퀘스트를 차례로 깹니다. 성정석과 스킬·보구 강화가 나옵니다.</string>
     <string name="interludes_none">지금 열려 있는 막간의 이야기와 강화 퀘스트를 모두 깼습니다.</string>
-    <string name="interludes_left_out">열려 있는 막간의 이야기와 강화 퀘스트 중 %1$d개만 남았습니다. 졌거나, 지금 파티로는 시작할 수 없었습니다.</string>
-    <string name="laplace_quartz_party">정한 개수만 먹고, 성정석은 AP에 쓰지 않습니다. 파티는 게임에서 골라 둔 그대로 갑니다.</string>
+    <string name="interludes_left_out">열려 있는 막간의 이야기와 강화 퀘스트 중 %1$d개만 남았습니다. 졌거나, 고른 파티로는 시작할 수 없었습니다.</string>
+    <string name="laplace_quartz_party">정한 개수만 먹고, 성정석은 AP에 쓰지 않습니다.</string>
     <string name="laplace_daily">일일·주간</string>
-    <string name="laplace_daily_about">칼데아 게이트의 요일 퀘스트를 정한 횟수만큼 돌고, 이어서 주간 미션을 채웁니다. 파티는 게임에서 골라 둔 그대로 갑니다.</string>
+    <string name="laplace_daily_about">칼데아 게이트의 요일 퀘스트를 정한 횟수만큼 돌고, 이어서 주간 미션을 채웁니다.</string>
     <string name="laplace_daily_embers">종화</string>
     <string name="laplace_daily_qp">QP</string>
     <string name="laplace_daily_training">스톤·피스</string>

@@ -30,12 +30,13 @@ class InterludeHunt @Inject constructor(
     private val screen: LiveMenuScreen,
     private val scanner: AccountScanner,
     private val help: QuestHelp,
+    private val notes: QuestNotes,
 ) : IFgoAutomataApi by api,
     QuestHunt {
     private val quests by lazy { InterludeWalk(screen, scanner.readers.menus, help::log, help::isQuestUnderway) }
 
     val leftOut get() = quests.leftOut
 
-    override fun open() = quests.open()
+    override fun open() = quests.open().also { if (it) notes.ofServant(quests.row) }
     override fun leaveOut() = quests.leaveOut()
 }

@@ -83,6 +83,47 @@ class StoryPlannerTest {
     }
 
     @Test
+    fun `with a party that is fixed only the friend is chosen`() {
+        val account = roster(1, 12, 351, 15, 64, 17, 26)
+        val friends = listOf(37, 2).map { StoryFriend(it, 90) }
+        val party = listOf(PartyMember(15, 1), PartyMember(64, 1), PartyMember(17, 1))
+        val strict = StoryPlanner(Decks.book, Decks.net, -1.0, -1.0)
+
+        assertFalse(strict.plan(account, quest, friends, current = party).isKept)
+        val plan = StoryPlanner(Decks.book, Decks.net).plan(account, quest, friends, current = party, isFixed = true)
+        assertEquals(party.map { it.servant }, plan.members.map { it.servant })
+        assertTrue("같은 파티로 다시 출격" in plan.reasons { "$it" }.last())
+        assertEquals(
+            plan.friend.servant,
+            planner.wishes(account, quest, listOf(37, 2), current = party, isFixed = true).servants.first(),
+        )
+        assertFailsWith<IllegalArgumentException> { planner.plan(account, quest, friends, isFixed = true) }
+    }
+
+    @Test
+    fun `supporters go first if they are about as good`() {
+        val account = roster(1, 12, 351, 15, 64)
+        val friends = Decks.book.servants(rarity = 5).map { StoryFriend(it, 90) }
+        val usual = planner.plan(account, quest, friends)
+        val (best, strongest) = usual.friends.first()
+        fun strengthOf(friend: StoryFriend) = usual.friends.single { it.first == friend }.second
+        fun with(vararg supporters: Int) =
+            StoryPlanner(Decks.book, Decks.net, supporters = supporters.toSet()).plan(account, quest, friends)
+
+        val near = usual.friends.last { strongest - it.second < .018f }.first
+        val far = usual.friends.first { strongest - it.second > .022f }.first
+        assertTrue(near != best)
+        assertEquals(near, with(near.servant).friend)
+        assertEquals(near, with(near.servant, far.servant).friend)
+        assertEquals(best, with(far.servant).friend)
+        assertEquals(best, with(near.servant, best.servant).friend)
+        // What the model expects is still said as it is
+        assertEquals(strengthOf(near), with(near.servant).forecast.strength)
+        assertTrue("서포터를 먼저 고름" in with(near.servant).reasons { "$it" }.first())
+        assertTrue("가장 높음" in usual.reasons { "$it" }.first())
+    }
+
+    @Test
     fun `which tabs are looked at`() {
         fun tabs(vararg servants: Int, good: List<SupportClass> = emptyList()) =
             StoryWishes(servants.toList(), 1f, Decks.book::className).tabs(good)
@@ -94,6 +135,13 @@ class StoryPlannerTest {
         assertEquals(listOf(Archer, Saber), tabs(2, 11, 12, good = listOf(Archer, Saber)))
         assertEquals(listOf(Extra, Assassin), tabs(59, 106, good = listOf(Assassin)))
         assertEquals(listOf(Saber, Caster), tabs(good = listOf(Caster)))
+        // Koyanskaya of Light, though most of the others are Sabers
+        val wishes = listOf(314, 2, 8, 11)
+        assertEquals(listOf(Saber, Archer), StoryWishes(wishes, 1f, Decks.book::className).tabs(emptyList()))
+        assertEquals(
+            listOf(Assassin, Saber),
+            StoryWishes(wishes, 1f, Decks.book::className, supporters = setOf(314)).tabs(emptyList()),
+        )
     }
 
     @Test

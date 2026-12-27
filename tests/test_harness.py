@@ -1737,9 +1737,9 @@ def test_an_explanation_over_the_support_list_is_closed(size, taps_before):
 class QuestionWorld(FakeWorld):
     """Asks whether to start each quest, because its party is only chosen right before the battle."""
 
-    def __init__(self, button=True, **kw):
+    def __init__(self, button=True, question="start_question", **kw):
         super().__init__(mode="menu", server="Kr", **kw)
-        self.button, self.asks, self.started = button, False, 0
+        self.button, self.question, self.asks, self.started = button, question, False, 0
 
     def screenshot(self):
         img = super().screenshot()
@@ -1747,7 +1747,7 @@ class QuestionWorld(FakeWorld):
             return img
         img = self.bg.copy()
         self._center(img, "menu", self.loc.menu)  # it stays visible behind the window, but the mark of the quest is too dark
-        self._center(img, "start_question", self.loc.start_question)
+        self._center(img, self.question, self.loc.start_question)
         if self.button:
             self._center(img, "start_yes", self.loc.start_yes)
         return self._to_device(img)
@@ -1764,9 +1764,10 @@ class QuestionWorld(FakeWorld):
         self.asks = True
 
 
+@pytest.mark.parametrize("question", ["start_question", "start_scene_question"])
 @pytest.mark.parametrize("size", [(1280, 720), (1920, 1080), (2340, 1080)])
-def test_a_quest_that_asks_before_it_starts_is_started(size):
-    world = QuestionWorld(size=size, scenes=["quest"], after=["results"], ap=1)
+def test_a_quest_that_asks_before_it_starts_is_started(size, question):
+    world = QuestionWorld(size=size, question=question, scenes=["quest"], after=["results"], ap=1)
     result = navigate(world, "story").run()
     assert (result.outcome, result.runs, world.started) == ("out_of_ap", 1, 2)
     assert world.log == ["skip", "all:0", "battle"]

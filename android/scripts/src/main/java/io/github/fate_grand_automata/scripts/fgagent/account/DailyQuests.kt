@@ -157,6 +157,10 @@ class DailyWalk(
     private val reader: DailyQuestReader,
     private val isOpen: () -> Boolean,
 ) : MenuWalk(screen, menus) {
+    /** The row that was tapped last, which has the name of the quest */
+    var row: QuestRow? = null
+        private set
+
     /**
      * Opens the hardest quest of this kind up to [level].
      *
@@ -209,7 +213,8 @@ class DailyWalk(
         val easier = mutableSetOf<Int>()
         var isSeen = false
         repeat(MAX_PAGES) {
-            val quests = reader.read(shot())
+            val picture = shot()
+            val quests = reader.read(picture)
             if (quests != reader.read(shot())) {
                 // It is still moving
                 screen.wait(LOOK_WAIT)
@@ -217,7 +222,10 @@ class DailyWalk(
             }
             val found = quests.filter { it.kind == kind && (className == null || it.className == className) }
             if (found.any { it.level == null }) throw ScreenLostException("The level of a quest cannot be read")
-            found.firstOrNull { it.level == level }?.let { return it }
+            found.firstOrNull { it.level == level }?.let {
+                row = QuestRow(picture, screen.stage.x(Point(NAME_X, 0, Side.Right)), it.y + NAME_Y)
+                return it
+            }
             easier += found.mapNotNull { it.level }.filter { it < level }
             isSeen = isSeen || found.isNotEmpty()
             // A group stands together, so there are no more of it once something else follows
@@ -239,6 +247,10 @@ class DailyWalk(
         val LIST_TOP = Point(1886, 150, Side.Right)
         val LIST_END = Point(1886, 870, Side.Right)
         const val BANNER_X = 1400
+
+        // The name, from the upper end of the banner. It is as in the list of the interludes
+        const val NAME_X = 1160
+        const val NAME_Y = 18
 
         // Two banners. More than two and a half are in view
         const val SWIPE_FROM = 850

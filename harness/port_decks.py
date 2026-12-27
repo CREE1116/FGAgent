@@ -1,4 +1,4 @@
-"""Writes what the app needs to rate parties: raw numbers of the servants, craft essences and story battles.
+"""Writes what the app needs to rate parties: raw numbers of the servants, craft essences and battles.
 
     python -m harness.port_decks assets android/app/src/main/assets
     python -m harness.port_decks samples android/scripts/src/test/resources/decks
@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -30,13 +31,14 @@ from sheba.servant_lookup import find_servant  # noqa: E402
 from simulator import CRAFT_ESSENCES, CardType, Effect, Enemy, Servant, load_quest  # noqa: E402
 from simulator import formulas as F  # noqa: E402
 from simulator import story_db  # noqa: E402
-from simulator.quests import load_quest_rules  # noqa: E402
+from simulator.quests import load_quest_field, load_quest_rules  # noqa: E402
 
-from . import story_party  # noqa: E402
+from . import quest_row, side_quests, story_party  # noqa: E402
 from .account_scan import SIMULATED_CES  # noqa: E402
 from .mock_battle import quests, story_battles  # noqa: E402
 from .party_setup import Member, cost_limit  # noqa: E402
 from .spirit_list import default_matcher  # noqa: E402
+from .story_battles import _is_limited  # noqa: E402
 
 NET = ROOT / "models" / "deck_net.onnx"  # the party model that the app comes with
 ALL = (CardType.BUSTER, CardType.ARTS, CardType.QUICK, CardType.EXTRA)
@@ -189,6 +191,34 @@ def stories(traits: set[str]) -> dict[str, Any]:
     return {"wars": wars, "enemies": [json.loads(e) for e in enemies]}
 
 
+def others(traits: set[str]) -> dict[str, Any]:
+    """The same for the quests outside the main story, which `harness.side_quests` lists."""
+    enemies: dict[str, int] = {}
+    quests, unknown = [], Counter()
+    for quest in json.loads((quest_row.FOLDER / quest_row.SIDE_QUESTS).read_text(encoding="utf-8")):
+        rows = []
+        for phase in quest["battles"]:
+            battle = side_quests.battle(quest["id"], phase)
+            if battle is None:
+                raise SystemExit(f"Atlas Academy does not have {quest['id']}/{phase} any more. Run `python -m harness.side_quests` again")
+            try:
+                waves, field = _waves(load_quest(battle), load_quest_field(battle), traits), load_quest_field(battle)
+            except ValueError as error:  # an enemy that the simulator does not know yet
+                unknown[str(error)] += 1
+                continue
+            if not waves:
+                continue
+            title = quest["name"] + (f" {phase}/{quest['phases']}" if quest["phases"] > 1 else "")
+            rows.append({"key": f"{quest['id']}/{phase}", "title": title, **({"restricted": True} if _is_limited(battle) else {}),
+                         **({"field": sorted(field)} if field else {}),
+                         "waves": [[enemies.setdefault(json.dumps(e, separators=(",", ":")), len(enemies)) for e in wave] for wave in waves]})
+        if rows:
+            quests.append({k: v for k, v in quest.items() if k not in ("id", "battles")} | {"battles": rows})
+    for error, count in unknown.items():
+        print(f"{count} battles are left out: {error}")
+    return {"quests": quests, "enemies": [json.loads(e) for e in enemies]}
+
+
 def tables() -> dict[str, Any]:
     """The rules of the game that parties are rated with."""
     classes = sorted(F.VALID_CLASSES)
@@ -213,6 +243,7 @@ def write_assets(out: Path) -> None:
     traits = known_traits([*everybody, *ces])
     write("decks.json", {**tables(), "servants": everybody, "craftEssences": ces, "bosses": bosses(traits)})
     write("story.json", stories(traits))
+    write("quests.json", others(traits))
 
 
 def _member(rng: np.random.Generator, number: int) -> dict[str, Any]:

@@ -156,27 +156,27 @@ class PlaceReader(private val letters: QuestLetters) {
         return letters.compose(name).findFast(ink)?.score ?: 0.0
     }
 
-    private companion object {
+    internal companion object {
         /** From 1080 pixels to the size of the letters, which have 28 of them in the list and 37 on the map */
         const val NAME = 2 / 3.0
-        const val LABEL = NAME * 28 / 37
+        private const val LABEL = NAME * 28 / 37
 
         /** Below the title */
-        const val TOP = 110
+        private const val TOP = 110
 
         /** Right ones have 0.72 or more, and wrong ones up to 0.76 */
-        const val MIN_SCORE = 0.55
-        const val MIN_ALONE = 0.70
+        private const val MIN_SCORE = 0.55
+        private const val MIN_ALONE = 0.70
 
         /** How much better the only label has to fit one place than any other */
-        const val CLEARLY = 0.08
-        const val OFF = 12
+        private const val CLEARLY = 0.08
+        private const val OFF = 12
 
         /** How far a label may be from where it should be */
-        const val AROUND = 16
+        private const val AROUND = 16
 
         /** 0.79, and up to 0.63 for others */
-        const val MIN_NAME = 0.60
+        private const val MIN_NAME = 0.60
     }
 }
 

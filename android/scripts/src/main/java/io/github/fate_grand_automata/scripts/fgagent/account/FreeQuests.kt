@@ -37,7 +37,7 @@ class Look internal constructor(private val picture: GrayImage) {
  * @param x where to tap for it, and [y]
  * @param name what is written on it
  */
-class FreeQuest(val x: Int, val y: Int, val name: Look)
+class FreeQuest(val x: Int, val y: Int, val name: Look, val row: QuestRow)
 
 /**
  * Finds the free quests of the story that were not cleared yet.
@@ -140,7 +140,9 @@ class FreeQuestReader(pictures: Map<String, Pixels>) {
 
     /** The free quests with a reward that is still there, from the top */
     fun quests(picture: MenuPicture): List<FreeQuest> = rows(picture).filter { it.hasReward }.map {
-        FreeQuest(it.x, it.y, Look(picture.crop(it.nameX, it.nameY, NAME_WIDTH, NAME_HEIGHT)))
+        val name = Look(picture.crop(it.nameX, it.nameY, NAME_WIDTH, NAME_HEIGHT))
+
+        FreeQuest(it.x, it.y, name, QuestRow(picture, it.nameX, it.nameY))
     }
 
     /** All free quests in view, from the top. Those that can't be chosen are darker, and left out. */
@@ -246,6 +248,10 @@ class FreeQuestWalk(
     /** The one that was opened last */
     private var quest: Look? = null
 
+    /** Its row, which says which one it is */
+    var row: QuestRow? = null
+        private set
+
     /** The chapter whose map is open, if it was opened here */
     private var chapter: Look? = null
 
@@ -290,6 +296,7 @@ class FreeQuestWalk(
             val found = reader.quests(picture).firstOrNull { quest -> left.none(quest.name::isLike) }
             if (found != null) {
                 quest = found.name
+                row = found.row
                 log("Free quest at ${found.x}, ${found.y}")
                 start(found.x, found.y)
                 return true

@@ -147,11 +147,13 @@ fun LaplaceLauncher(
                 run in LaplaceRun.quests && problem != null -> Problem(problem)
 
                 run in listOf(LaplaceRun.Quartz, LaplaceRun.Interludes) && !isBattle -> {
+                    PartyChoice(prefs)
                     MissionRewards(prefs)
                     Apples(prefs.freeQuestApples)
                 }
 
                 run == LaplaceRun.Daily && !isBattle -> {
+                    PartyChoice(prefs)
                     DailyQuests(prefs.daily)
                     MissionRewards(prefs)
                     Apples(prefs.freeQuestApples)
@@ -253,19 +255,23 @@ private fun ColumnScope.ScrollingPlate(run: LaplaceRun, content: @Composable Col
     )
 }
 
+/** Who chooses the party for each battle */
+@Composable
+private fun PartyChoice(prefs: IPreferences) = Fact(
+    stringResource(R.string.laplace_fact_party),
+    if (remember { prefs.storyParties }) {
+        stringResource(R.string.laplace_fact_party_ai, prefs.recommendedParty)
+    } else {
+        stringResource(R.string.laplace_fact_party_own)
+    },
+)
+
 /** What the settings of the app say about a run through the story */
 @Composable
 private fun StoryFacts(prefs: IPreferences, model: String) {
     val defeats = remember { prefs.storyMaxDefeats }
 
-    Fact(
-        stringResource(R.string.laplace_fact_party),
-        if (remember { prefs.storyParties }) {
-            stringResource(R.string.laplace_fact_party_ai, prefs.recommendedParty)
-        } else {
-            stringResource(R.string.laplace_fact_party_own)
-        },
-    )
+    PartyChoice(prefs)
     Fact(
         stringResource(R.string.laplace_fact_retry),
         if (defeats > 0) {

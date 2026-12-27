@@ -181,22 +181,13 @@ class QuestRowReader(private val letters: QuestLetters, battles: List<StoryBattl
     // -- the name ---------------------------------------------------------------------------------
 
     /** More than one if they look too much alike */
-    private fun names(screen: Pixels, at: Location): List<String> {
-        val found = scores(screen, at)
-        val best = found.firstOrNull()?.second ?: return emptyList()
-
-        return found.filter { (_, score) -> score >= max(MIN_SCORE, best - MIN_LEAD) }.map { it.first }
-    }
+    private fun names(screen: Pixels, at: Location) = best(scores(screen, at))
 
     /** How well each name fits, the best first */
     internal fun scores(screen: Pixels, at: Location): List<Pair<String, Double>> {
         val part = ink(screen, at, NAME) ?: return emptyList()
-        val lines = quests.keys.map(::gap).distinct().associateWith { gap ->
-            NameLine.of(letters, part, gap) ?: return emptyList()
-        }
 
-        return quests.keys.filter(letters::hasAll).map { it to lines.getValue(gap(it)).score(it) }
-            .sortedWith(compareByDescending<Pair<String, Double>> { it.second }.thenByDescending { it.first })
+        return scores(letters, part, quests.keys)
     }
 
     /** The letters are white and the row has a strong color, so its darkest channel shows only them. */
@@ -218,46 +209,71 @@ class QuestRowReader(private val letters: QuestLetters, battles: List<StoryBattl
         )
     }
 
-    // -- the progress -----------------------------------------------------------------------------
+    /** What the rows of all lists have in common */
+    internal companion object {
+        /** How well each of [names] fits what is written in [part], the best first */
+        fun scores(
+            letters: QuestLetters,
+            part: GrayImage,
+            names: Set<String>,
+            minInk: Float = MIN_INK,
+        ): List<Pair<String, Double>> {
+            val lines = names.map(::gap).distinct().associateWith { gap ->
+                NameLine.of(letters, part, gap, minInk) ?: return emptyList()
+            }
 
-    /** How many of the battles are won, or `null` if there are not [total] arrows */
-    internal fun won(screen: Pixels, at: Location, total: Int): Int? {
-        val area = HsvCrop(screen, HudArea(at.x + PROGRESS.x, at.y + PROGRESS.y, PROGRESS.width, PROGRESS.height))
-        if (area.width <= 0 || area.height <= 0) return null
-        val isBlue = area.columns { if (area.h[it] in WON_HUE && area.s[it] >= WON_SATURATION) 1 else 0 }
-        val isGray = area.columns {
-            if (area.v[it] < DARK &&
-                !(area.h[it] in WON_HUE && area.s[it] >= WON_SATURATION)
-            ) {
-                1
-            } else {
-                0
+            return names.filter(letters::hasAll).map { it to lines.getValue(gap(it)).score(it) }
+                .sortedWith(compareByDescending<Pair<String, Double>> { it.second }.thenByDescending { it.first })
+        }
+
+        /** Whom the row can be, of the [scores]. More than one if they look too much alike */
+        fun best(scores: List<Pair<String, Double>>): List<String> {
+            val best = scores.firstOrNull()?.second ?: return emptyList()
+
+            return scores.filter { (_, score) -> score >= max(MIN_SCORE, best - MIN_LEAD) }.map { it.first }
+        }
+
+        /** Where to tap in a row, by the upper left corner of its name on a screen of 1080 pixels */
+        fun tap(nameX: Int, nameY: Int) =
+            Location((nameX * TO_SCRIPT - NAME.x).round(), (nameY * TO_SCRIPT - NAME.y).round())
+
+        /** How many of the battles are won, or `null` if there are not [total] arrows */
+        fun won(screen: Pixels, at: Location, total: Int): Int? {
+            val area = HsvCrop(screen, HudArea(at.x + PROGRESS.x, at.y + PROGRESS.y, PROGRESS.width, PROGRESS.height))
+            if (area.width <= 0 || area.height <= 0) return null
+            val isBlue = area.columns { if (area.h[it] in WON_HUE && area.s[it] >= WON_SATURATION) 1 else 0 }
+            val isGray = area.columns {
+                if (area.v[it] < DARK &&
+                    !(area.h[it] in WON_HUE && area.s[it] >= WON_SATURATION)
+                ) {
+                    1
+                } else {
+                    0
+                }
+            }
+            val (won, left) = listOf(isBlue, isGray).map { columns ->
+                arrows(columns.map { column -> column.all { it == 1 } })
+            }
+
+            return won.size.takeIf {
+                it + left.size == min(total, ROOM) &&
+                    (won.isEmpty() || left.isEmpty() || won.last() < left.first())
             }
         }
-        val (won, left) = listOf(isBlue, isGray).map { columns ->
-            arrows(columns.map { column -> column.all { it == 1 } })
+
+        /** Where they start */
+        private fun arrows(columns: List<Boolean>): List<Int> {
+            val found = mutableListOf<Int>()
+            var start = 0
+            for (i in 0..columns.size) {
+                if (columns.getOrElse(i) { false }) continue
+                if (i - start >= MIN_ARROW) found += start
+                start = i + 1
+            }
+
+            return found
         }
 
-        return won.size.takeIf {
-            it + left.size == min(total, ROOM) &&
-                (won.isEmpty() || left.isEmpty() || won.last() < left.first())
-        }
-    }
-
-    /** Where they start */
-    private fun arrows(columns: List<Boolean>): List<Int> {
-        val found = mutableListOf<Int>()
-        var start = 0
-        for (i in 0..columns.size) {
-            if (columns.getOrElse(i) { false }) continue
-            if (i - start >= MIN_ARROW) found += start
-            start = i + 1
-        }
-
-        return found
-    }
-
-    internal companion object {
         /** The widest space inside this name. One has a blank in place of a word: "설령, 그것이       라고 해도". */
         fun gap(name: String): Int {
             val spaces = SPACES.findAll(name).maxOfOrNull { it.value.length } ?: 0
@@ -268,6 +284,10 @@ class QuestRowReader(private val letters: QuestLetters, battles: List<StoryBattl
         private val SPACES = Regex(" +")
 
         private const val SCRIPT_TO_IMAGE = 0.5
+        private const val TO_SCRIPT = 4 / 3.0
+
+        /** In pixels, of the screens here */
+        const val HEIGHT = 720
 
         // From where to tap for the quest, in script coordinates. See [steady]
         private val NAME = HudArea(155.0, -157.0, 706.0, 56.0)

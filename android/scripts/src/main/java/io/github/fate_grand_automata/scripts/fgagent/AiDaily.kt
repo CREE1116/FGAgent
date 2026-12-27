@@ -22,6 +22,7 @@ class AiDaily @Inject constructor(
     help: QuestHelp,
     private val round: DailyRound,
     private val weekly: WeeklyRun,
+    private val notes: QuestNotes,
 ) : AiQuests(exitManager, api, parts, help) {
     private val plan get() = round.plan
 
@@ -50,6 +51,7 @@ class AiDaily @Inject constructor(
         count()
         val goesOn = if (isWeekly) weekly.isSameNext else round.isSame(plan.next)
         if (!isOver && goesOn) {
+            notes.again()
             tap(Images.Repeat, locations.continueRegion)
             2.seconds.wait()
         } else {

@@ -18,6 +18,7 @@ data class StoryFriend(val servant: Int, val level: Int) {
  * @param before what the model expects of the party that is in the game, `null` = there is none
  * @param after and of the best one, which may be another
  * @param isKept whether it is still that party
+ * @param rank what the friend was chosen by: the strength, and a bit more for one of those who go first
  */
 class StoryParty(
     val battle: String,
@@ -28,6 +29,7 @@ class StoryParty(
     val before: DeckForecast? = null,
     val after: DeckForecast? = null,
     val isKept: Boolean = false,
+    val rank: Float = forecast.strength,
 ) {
     /**
      * Why this friend, and why this party, for the player.
@@ -42,11 +44,18 @@ class StoryParty(
         val others = friends.drop(1).take(2).joinToString { (friend, strength) ->
             "${name(friend.servant)} ${points(strength)}"
         }
+        val isStrongest = friends.none { it.second > forecast.strength }
         val why = "프렌드: ${name(friend.servant)} Lv.${friend.level}. 예상 승률 ${percent(forecast.win)}, " +
             "점수 ${points(forecast.strength)}(승률, 턴 수, 생존)" +
-            if (others.isEmpty()) "" else "으로 ${friends.size}명 중 가장 높음. 다음 후보: $others"
-        val party = if (before == null || after == null) {
+            when {
+                others.isEmpty() -> ""
+                isStrongest -> "으로 ${friends.size}명 중 가장 높음. 다음 후보: $others"
+                else -> ". 점수가 거의 같아서 서포터를 먼저 고름. 다른 후보: $others"
+            }
+        val party = if (before == null) {
             "파티: 이 전투에 맞춰 새로 짬"
+        } else if (after == null) {
+            "파티: 같은 파티로 다시 출격. ${percent(before.win)}에 ${points(before.strength)}"
         } else {
             "파티: ${if (isKept) "그대로 둠" else "바꿈"}. 지금 파티는 ${percent(before.win)}에 ${points(before.strength)}, " +
                 "새로 짜면 ${percent(after.win)}에 ${points(after.strength)}"
@@ -61,23 +70,33 @@ class StoryParty(
  *
  * @param servants the best ones for the battle, the best first
  * @param strength with the best one
+ * @param rank the one of [StoryParty] with the best one
+ * @param supporters who go first if they are about as good
  */
-class StoryWishes(val servants: List<Int>, val strength: Float, private val classOf: (Int) -> String?) {
+class StoryWishes(
+    val servants: List<Int>,
+    val strength: Float,
+    private val classOf: (Int) -> String?,
+    private val rank: Float = strength,
+    private val supporters: Set<Int> = emptySet(),
+) {
     /**
      * The two class tabs to look at besides "all": the one where most of these are, and another one of those that the game marks
-     * as [good] against the enemies.
+     * as [good] against the enemies. If the best one is a supporter, the first tab is the one of that.
      */
     fun tabs(good: List<SupportClass>): List<SupportClass> {
-        val there = servants.take(WISHES_FOR_TABS).groupingBy {
-            CLASS_TABS[classOf(it)] ?: SupportClass.Extra
-        }.eachCount()
-        val order = (CLASS_TABS.values + SupportClass.Extra).sortedByDescending { there[it] ?: 0 }
+        val there = servants.take(WISHES_FOR_TABS).groupingBy(::tab).eachCount()
+        val first = servants.firstOrNull()?.takeIf { it in supporters }?.let(::tab)
+        val order = (CLASS_TABS.values + SupportClass.Extra)
+            .sortedByDescending { if (it == first) Int.MAX_VALUE else there[it] ?: 0 }
 
         return listOf(order[0], order.drop(1).firstOrNull { it in good } ?: order[1])
     }
 
+    private fun tab(servant: Int) = CLASS_TABS[classOf(servant)] ?: SupportClass.Extra
+
     /** Whether looking for a better friend than the one of this party is not worth the time */
-    fun isNear(party: StoryParty) = party.forecast.strength.toDouble() >= strength - NEAR_WISH
+    fun isNear(party: StoryParty) = party.rank.toDouble() >= rank - NEAR_WISH
 
     /**
      * For the player
@@ -99,12 +118,16 @@ class StoryWishes(val servants: List<Int>, val strength: Float, private val clas
  *
  * It rates the good parties that [DeckBuilder] makes of the account, each with every friend who was seen in the support list.
  * This is `plan` of `harness/story_party.py` in FGAgent, and both have to choose the same.
+ *
+ * @param supporters who are taken first if they are about as good as the best friend, see [SUPPORTER_LEAD]. That is only for the
+ * quests outside the story, so FGAgent doesn't have it.
  */
 class StoryPlanner(
     private val book: DeckBook,
     private val rating: DeckRating,
     private val keepWithin: Double = KEEP_WITHIN,
     private val keepWithinStrength: Double = KEEP_WITHIN_STRENGTH,
+    private val supporters: Set<Int> = emptySet(),
 ) {
     /**
      * Whom the model would borrow for this battle if everybody was in the support list
@@ -119,12 +142,19 @@ class StoryPlanner(
         limit: DeckLimit? = null,
         current: List<PartyMember> = emptyList(),
         count: Int = WISHES,
+        isFixed: Boolean = false,
     ): StoryWishes {
         val everybody = servants.map { StoryFriend(it, WISH_LEVEL) }
-        val first = plan(roster, quest, everybody, limit, current, maxParties = 1)
-        val best = plan(roster, quest, first.friends.take(count).map { it.first }, limit, current)
+        val first = plan(roster, quest, everybody, limit, current, maxParties = 1, isFixed)
+        val best = plan(roster, quest, first.friends.take(count).map { it.first }, limit, current, isFixed = isFixed)
 
-        return StoryWishes(best.friends.map { it.first.servant }, best.forecast.strength, book::className)
+        return StoryWishes(
+            best.friends.map { it.first.servant },
+            best.forecast.strength,
+            book::className,
+            best.rank,
+            supporters,
+        )
     }
 
     /**
@@ -132,6 +162,7 @@ class StoryPlanner(
      * @param current the own servants who are in the game now. They stay if they are about as good, because it takes the game
      * more than a minute to change them
      * @param maxParties only tries the first ones, which is quicker
+     * @param isFixed whether the game starts with those of [current], whoever would be better
      * @throws IllegalArgumentException if there is no such party
      */
     fun plan(
@@ -141,14 +172,20 @@ class StoryPlanner(
         limit: DeckLimit? = null,
         current: List<PartyMember> = emptyList(),
         maxParties: Int = Int.MAX_VALUE,
+        isFixed: Boolean = false,
     ): StoryParty {
         val guests = friends.mapNotNull { friend -> book.servant(friend.servant, friend.growth)?.let { friend to it } }
         require(guests.isNotEmpty()) { "There is nobody to borrow whom the simulator knows" }
 
         val same = current.takeIf { it.size >= FRIEND_PLACE }?.let { roster.same(it) }
             ?.takeIf { limit == null || limit.fits(it.members, it.ces) }
-        val others = DeckBuilder(book, quest, roster.servants, roster.craftEssences, limit).partiesForSupport()
-            .filter { it.members.size >= FRIEND_PLACE && !it.isSame(same) }
+        require(same != null || !isFixed) { "The account does not have the servants of this party" }
+        val others = if (isFixed) {
+            emptyList()
+        } else {
+            DeckBuilder(book, quest, roster.servants, roster.craftEssences, limit).partiesForSupport()
+                .filter { it.members.size >= FRIEND_PLACE && !it.isSame(same) }
+        }
         val parties = (listOfNotNull(same) + others).take(maxParties)
         require(parties.isNotEmpty()) {
             "The account has too few servants for a party" + limit?.let { " that costs at most ${it.limit}" }.orEmpty()
@@ -159,7 +196,10 @@ class StoryPlanner(
             parties.map { Triple(friend, it, encoder.encode(it.with(servant))) }
         }
         val forecasts = rating.rate(options.map { it.third })
-        val order = compareBy<Int>({ forecasts[it].strength }, { forecasts[it].win })
+        val ranks = options.indices.map {
+            forecasts[it].strength + if (options[it].first.servant in supporters) SUPPORTER_LEAD else 0f
+        }
+        val order = compareBy<Int>({ ranks[it] }, { forecasts[it].win })
         val new = options.indices.maxWith(order)
         // With each friend, it is the first one
         val old = same?.let { options.indices.step(parties.size).maxWith(order) }
@@ -182,8 +222,9 @@ class StoryPlanner(
             forecasts[best],
             friends = each.sortedWith(order.reversed()).map { options[it].first to forecasts[it].strength },
             before = old?.let { forecasts[it] },
-            after = old?.let { forecasts[new] },
+            after = old?.takeUnless { isFixed }?.let { forecasts[new] },
             isKept = isKept,
+            rank = ranks[best],
         )
     }
 
@@ -216,6 +257,13 @@ private const val FRIEND_PLACE = 2
 /** How much less likely to win the party of the game may be if it stays, and how much weaker. `harness/story_party.py` says why. */
 private const val KEEP_WITHIN = .1
 private const val KEEP_WITHIN_STRENGTH = .05
+
+/**
+ * How much weaker a supporter may be than the best friend and still go first. Laplace has played 41 free quests with both, each
+ * for an account with many servants and for one with a single good one. Up to here the best friend won 97% and the supporter
+ * 96%, in as many turns. With 4 to 6 points less, it was 97% and 77% for the second account.
+ */
+private const val SUPPORTER_LEAD = .02f
 
 /** The level that most friends have */
 private const val WISH_LEVEL = 90
