@@ -5,6 +5,7 @@ import androidx.core.app.NotificationManagerCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.data.GameData
 import io.github.fate_grand_automata.data.GameParts
+import io.github.fate_grand_automata.prefs.core.AccountBook
 import io.github.fate_grand_automata.runner.ScriptRunnerNotification
 import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
@@ -18,16 +19,16 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** The account is only for the app itself, so nobody else can read it. */
+/** The account that is chosen in the [book]. It is only for the app itself, so nobody else can read it. */
 @Singleton
 class AndroidAccountFiles @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val data: GameData,
+    private val book: AccountBook,
 ) : AccountFiles {
     private val parts = GameParts(data)
-    private val file get() = File(context.filesDir, "account.json")
-
-    private val looks by lazy { CardLooks(File(context.filesDir, "unclear")) }
+    private val file get() = File(book.folder, FILE)
+    private val looks get() = CardLooks(File(book.folder, "unclear"))
 
     override val catalog by data.made { parts.catalog }
 
@@ -47,7 +48,11 @@ class AndroidAccountFiles @Inject constructor(
     @Volatile
     var isReading = false
 
-    /** Grows with every part that is read, and when the account is deleted */
+    /** Whether anything runs that needs the account to stay the same */
+    @Volatile
+    var isRunning = false
+
+    /** Grows with every part that is read, and when it is about another account */
     @Volatile
     var changes = 0
         private set
@@ -60,12 +65,14 @@ class AndroidAccountFiles @Inject constructor(
     }
 
     @Synchronized
-    override fun account(): Account = try {
+    override fun account(): Account = parse(file) ?: Account()
+
+    private fun parse(file: File) = try {
         file.takeIf { it.isFile }?.let { Account.parse(it.readText()) }
     } catch (e: IllegalArgumentException) {
         Timber.w(e, "The account is from another version of the app")
         null
-    } ?: Account()
+    }
 
     @Synchronized
     override fun save(account: Account) {
@@ -114,6 +121,12 @@ class AndroidAccountFiles @Inject constructor(
     }
 
     @Synchronized
+    override fun setMysticCodes(keys: List<String>) {
+        val account = account()
+        if (exists && account.mysticCodes != keys) write(account.copy(mysticCodes = keys))
+    }
+
+    @Synchronized
     override fun setChapterDone(chapter: String, number: String) {
         val account = account()
         // Without a file, there is no account that it could be of
@@ -122,19 +135,65 @@ class AndroidAccountFiles @Inject constructor(
         }
     }
 
-    private fun write(account: Account) {
+    private fun write(account: Account, file: File = this.file) {
         // Nobody may see half of it, also not if the app ends right now
-        val part = File(context.filesDir, "account.part")
+        val part = File(file.parentFile, "account.part")
         part.writeText(account.toJson())
         if (!part.renameTo(file)) throw IOException("Can't save the account")
     }
 
+    // -- several accounts -------------------------------------------------------------------------
+
+    /** @param readAt when it was read last, in seconds. `null` if never */
+    data class Entry(val id: Int, val name: String, val servants: Int, val readAt: Long?)
+
+    val chosen get() = book.chosen
+    val hasOthers get() = book.accounts.size > 1
+
+    /** Large accounts take a while to read, and the pages ask often */
+    private val counts = mutableMapOf<Int, Pair<List<Long>, Entry>>()
+
+    @get:Synchronized
+    val entries
+        get() = book.accounts.map { (id, name) ->
+            val file = File(book.folder(id), FILE)
+            val state = listOf(file.lastModified(), file.length())
+            val (_, entry) = counts[id]?.takeIf { it.first == state } ?: run {
+                val account = parse(file) ?: Account()
+                state to Entry(id, name, account.servants.size, account.readAt.values.maxOrNull())
+            }.also { counts[id] = it }
+
+            entry.copy(name = name)
+        }
+
+    /** @return `false` if something needs the account of before right now */
+    fun choose(id: Int) = switch { book.choose(id) }
+
+    fun add(name: String) = switch { book.add(name) }
+
+    fun delete(id: Int) = switch { book.delete(id) }
+
     @Synchronized
-    fun delete() {
-        file.delete()
-        looks.tidy(Account())
-        NotificationManagerCompat.from(context).cancel(ScriptRunnerNotification.UNCLEAR_CARDS)
-        changes++
+    fun rename(id: Int, name: String) = book.rename(id, name)
+
+    /** So that finished chapters are looked at again */
+    fun forgetProgress(id: Int) = switch {
+        val file = File(book.folder(id), FILE)
+        parse(file)?.let { write(it.copy(doneChapters = emptyMap()), file) }
+    }
+
+    @Synchronized
+    private fun switch(change: () -> Unit): Boolean {
+        if (isRunning || isReading) return false
+        val before = chosen.id
+        change()
+        if (chosen.id != before) {
+            isAsked = false
+            NotificationManagerCompat.from(context).cancel(ScriptRunnerNotification.UNCLEAR_CARDS)
+            changes++
+        }
+
+        return true
     }
 
     /** @param name as in the [catalog]. @return `null` if there is no such picture */
@@ -150,5 +209,9 @@ class AndroidAccountFiles @Inject constructor(
     } catch (e: IOException) {
         Timber.d(e, "No picture $path")
         null
+    }
+
+    private companion object {
+        const val FILE = "account.json"
     }
 }

@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.scripts.fgagent
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
+import io.github.fate_grand_automata.scripts.fgagent.account.MenuPicture
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.modules.BattleHudReader
 import io.github.lib_automata.Pattern
@@ -21,11 +22,14 @@ class PartyFinder @Inject constructor(
 ) : IFgoAutomataApi by api {
     private val marks by lazy { pictures("marks") }
     private val places by lazy { PartyPlaces(marks.getValue("party_cost"), marks.getValue("party_mystic_code")) }
+
+    /** To recognise Mystic Codes */
+    val mysticCodes by lazy { MysticCodeBook(pictures("mystic_codes")) }
     private val cards by lazy {
         PartyCardReader(
             faces = files.faces,
             craftEssences = pictures("ces"),
-            mysticCodes = pictures("mystic_codes"),
+            mysticCodes,
             limitBreak = marks.getValue("limit_break"),
             places,
         )
@@ -55,16 +59,25 @@ class PartyFinder @Inject constructor(
         return party
     }
 
+    /** The middle of the button for the Master Equipment on a party screen. `null` if there is none, as while a party is changed */
+    fun equipmentButton(picture: MenuPicture) = places.equipmentButton(picture)
+
+    /** The one of the party on the party [screen]. `null` if it isn't certain, or the model doesn't know it */
+    fun mysticCode(screen: Pixels) = cards.mysticCode(screen)
+
     private fun Double.toText() = String.format(Locale.ROOT, "%.2f", this)
 
     /**
      * For a battle that was already going on: the party that was last seen on the party screen, or the one in
      * [AiFiles.setup], with the servants in front who are there now. If it was another one, nobody knows who is in the back.
+     *
+     * @param isNewSupport whether a support was chosen since, but no party screen came
      */
-    fun inBattle(): BattleSetup {
+    fun inBattle(isNewSupport: Boolean = false): BattleSetup {
         val front = front()
         val known = listOfNotNull(files.lastParty(), files.setup())
         val party = known.firstNotNullOfOrNull { it.withFront(front, files.tables) }
+            ?: files.lastParty()?.takeIf { isNewSupport }?.withNewSupport(front, files.tables)
         fun names(servants: List<String?>) = servants.joinToString {
             it?.let(files.tables::find)?.name ?: it
                 ?: BattlePlan.UNKNOWN

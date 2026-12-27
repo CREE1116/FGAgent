@@ -145,6 +145,27 @@ class BattleSetupTest {
     }
 
     @Test
+    fun aRepeatedQuestWithAnotherSupport() {
+        val party = BattleSetup(
+            listOf("mash_base", "351", "38", "12"),
+            npLevels = listOf(1, 2, 3, 4),
+            skillLevels = List(4) { listOf(1, 2, 3) },
+            ces = listOf("", "kaleidoscope", "black_grail", ""),
+            mysticCode = "chaldea",
+        )
+
+        val seen = party.withNewSupport(listOf("mash", null, "2"), tables)!!
+
+        assertEquals(listOf("mash_base", "351", "2", "12"), seen.party)
+        assertEquals(listOf(1, 2, 1, 4), seen.npLevels)
+        assertEquals(listOf(10, 10, 10), seen.skillLevels[2])
+        assertEquals(listOf("", "kaleidoscope", "", ""), seen.ces)
+        assertEquals("chaldea", seen.mysticCode)
+        // Two are different, so it is another party
+        assertNull(party.withNewSupport(listOf("mash", "15", "2"), tables))
+    }
+
+    @Test
     fun aServantWithoutDataFightsWithoutSkills() {
         val (unknown, new) = plan("""{"party": ["?", "9999"], "skill_levels": [[1, 1, 1]]}""").members
 

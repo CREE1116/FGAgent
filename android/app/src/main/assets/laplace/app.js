@@ -164,7 +164,8 @@ const percent = (x) => `${Math.round(x * 100)}%`;
 function openSheet(title, ...content) {
   sheet.replaceChildren(h("div", {}, ...content, h("button", { type: "button", class: "close", onclick: () => sheet.close() }, "닫기")));
   title.id = "sheet-title";
-  sheet.showModal();
+  // Older browsers complain if one sheet follows another
+  if (!sheet.open) sheet.showModal();
 }
 sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); });
 
@@ -265,6 +266,7 @@ function settingRow(item) {
     mark(item.value);
     return h("div", { class: "row" }, h("span", { class: "what" }, item.label, item.summary && h("small", {}, item.summary), usual), box);
   }
+  if (item.kind === "info") return h("div", { class: "row" }, what(item.label, item.summary), h("span", { class: "version" }, item.value));
   if (item.kind === "action") {
     const act = async () => {
       const answer = await api("action", { key: item.key });
@@ -542,6 +544,65 @@ async function cardSheet(card, account, reload) {
 const EMBERS = { embers: "종화", fous: "포우 카드", np_up: "보구 강화", ce_exp: "예장 EXP" };
 const count = (value) => (typeof value === "number" ? value : Object.values(value ?? {}).reduce((a, b) => a + count(b), 0));
 
+// -- several accounts ---------------------------------------------------------------------------
+// Only the app has them. What is saved is apart for each, and nothing here touches an account in the game
+const day = (time) => new Date(time).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** The name of the chosen account in the place of the title, which opens the others */
+const accountTitle = (name, text) => h("header", { class: "top" }, h("h1", { class: "whose" },
+  h("button", { type: "button", "aria-haspopup": "dialog", "aria-label": `${name}, 계정 바꾸기`, onclick: attempt(accountsSheet) }, h("span", { class: name.length > 8 && "long" }, name))),
+h("p", {}, text));
+
+const closeAndOpen = async () => { sheet.close(); await open(); };
+
+async function accountsSheet() {
+  const { chosen, accounts } = await api("accounts"), title = h("h2", {}, "계정");
+  const choose = (a) => attempt(async () => {
+    if (a.id !== chosen) await api("accounts/choose", { id: a.id });
+    await closeAndOpen();
+  });
+  openSheet(title, title, h("p", { class: "hint" }, "앱에 저장한 정보만 바뀝니다. 게임의 계정은 게임에서 직접 바꾸세요"),
+    h("ul", { class: "accounts" }, accounts.map((a) => h("li", {},
+      h("button", { type: "button", class: "row", "aria-pressed": String(a.id === chosen), onclick: choose(a) }, h("i", { "aria-hidden": "true" }),
+        what(a.name, a.read ? `서번트 ${number(a.servants)}기, ${day(a.read * 1000)}에 읽음` : "아직 읽지 않았습니다")),
+      h("button", { type: "button", class: "small quiet", "aria-label": `${a.name} 관리`, onclick: () => manageSheet(a) }, "관리")))),
+    h("div", { class: "pair" }, h("button", { type: "button", class: "small", onclick: () => nameSheet("새 계정", "", "만들기", async (name) => {
+      await api("accounts/add", { name });
+      await api("scan", { scan: "Everything" });
+      await closeAndOpen();
+      say("새 계정을 만들었습니다. 이어서 게임에서 계정을 읽어 주세요");
+    }) }, "새 계정")));
+}
+
+function nameSheet(label, name, button, save) {
+  const title = h("h2", {}, label);
+  const input = h("input", { type: "text", class: "search", value: name, maxLength: 20, "aria-label": "계정 이름", placeholder: "비워 두면 ‘계정 1’처럼 짓습니다",
+    enterKeyHint: "done", autocomplete: "off" });
+  openSheet(title, title, h("form", { onsubmit: (e) => { e.preventDefault(); attempt(save)(input.value); } }, input,
+    h("div", { class: "pair" }, h("button", { type: "submit", class: "small" }, button),
+      h("button", { type: "button", class: "small quiet", onclick: attempt(accountsSheet) }, "그만두기"))));
+}
+
+function manageSheet(a) {
+  const title = h("h2", {}, a.name);
+  const row = (label, summary, button, onclick, look = "quiet") => h("div", { class: "row" }, what(label, summary),
+    h("button", { type: "button", class: `small ${look}`, onclick }, button));
+  openSheet(title, title,
+    row("이름", null, "이름 바꾸기", () => nameSheet("이름 바꾸기", a.name, "저장", async (name) => {
+      await api("accounts/rename", { id: a.id, name });
+      await open();
+      await accountsSheet();
+    })),
+    row("진행도 처음부터 다시 보기", "돌 캐기가 다 본 챕터도 다시 살펴봅니다. 서번트는 그대로 둡니다", "다시 보기", attempt(async () => {
+      await api("accounts/progress", { id: a.id });
+      await closeAndOpen();
+      say(`‘${a.name}’의 진행도를 처음부터 다시 봅니다`);
+    })),
+    row("계정 지우기", "앱에 저장한 것만 지웁니다. 게임에는 아무 일도 없습니다", "지우기", () => confirmSheet({ label: `‘${a.name}’을(를) 지울까요?`, button: "지우기",
+      confirm: `읽어 온 서번트 ${number(a.servants)}기와 예장, 아이템, 진행도, 이 계정의 설정을 앱에서 지웁니다. 되돌릴 수 없고, 다시 보려면 게임에서 새로 읽어야 합니다` },
+    async () => { await api("accounts/delete", { id: a.id }); await closeAndOpen(); say(`‘${a.name}’을(를) 지웠습니다`); }), "stop"));
+}
+
 /** What was read last. On the phone `state` says whether it is still the same, so coming back takes no time. */
 let owned = null;
 
@@ -555,8 +616,9 @@ async function accountScreen(view) {
   // The mock battle is probably next
   setTimeout(() => { unusable.get().then(battles.get).catch(() => {}); }, 800);
   const scan = phone ? phoneRows(state, open, account.updatable) : await scanRow(account.updatable ? UPDATE_HELP : SCAN_HELP, open, account.updatable);
+  const top = (text) => (phone ? accountTitle(state.phone.account, text) : top_("내 계정", text));
   if (!account.exists) {
-    fill(view, top_("내 계정"), scan.dock, group(null, scan.news, scan.steps, h("div", { class: "empty" }, h("strong", {}, "아직 읽어 온 계정이 없습니다"),
+    fill(view, top(phone ? "아직 읽지 않았습니다" : undefined), scan.dock, group(null, scan.news, scan.steps, h("div", { class: "empty" }, h("strong", {}, "아직 읽어 온 계정이 없습니다"),
       h("p", {}, "모의전과 덱 추천에 쓸 서번트와 예장을 게임에서 읽어 옵니다.")), scan.row));
     return scan;
   }
@@ -603,13 +665,13 @@ async function accountScreen(view) {
   classLine.append(chips({ label: "클래스", look: "gems", picked: seen.cls, onpick: pick("cls"),
     options: [["all", "전체"], ...MAIN.map((c) => [c, CLASSES[c]]), ["extra", "엑스트라"]].map(([value, label]) => ({ value, label, icon: classIcon(value) })) }));
   const have = [...Object.entries(EMBERS).map(([k, label]) => [label, account.materials[k] && number(count(account.materials[k]))]),
-    ["QP", account.resources.qp && number(account.resources.qp)]].filter(([, v]) => v);
+    ["QP", account.resources.qp && number(account.resources.qp)], ["마스터 예장", account.mystic_codes.join(", ")]].filter(([, v]) => v);
   fill(view,
-    top_("내 계정", `${new Date(account.updated * 1000).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })}에 읽음`),
+    top(`${day(account.updated * 1000)}에 읽음`),
     scan.dock,
     unclearCards(account, open),
     group(null, scan.news, scan.steps,
-      have.length ? h("dl", { class: "stock" }, have.map(([label, n]) => h("div", { class: label === "QP" ? "wide" : "" }, h("dt", {}, label), h("dd", {}, n)))) : null,
+      have.length ? h("dl", { class: "stock" }, have.map(([label, n]) => h("div", { class: label === "QP" ? "wide" : label === "마스터 예장" ? "wide words" : "" }, h("dt", {}, label), h("dd", {}, n)))) : null,
       scan.row,
       h("div", { class: "filters" },
         chips({ label: "종류", look: "kinds", picked: seen.kind, onpick: pick("kind"), options: [

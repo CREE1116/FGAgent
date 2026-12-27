@@ -13,7 +13,7 @@ from functools import lru_cache
 import cv2
 import numpy as np
 
-from . import figures
+from . import figures, mystic_codes
 from . import spirit_list as sl
 from .account_scan import SIMULATED_CES
 from .config import Config
@@ -36,8 +36,6 @@ CE_PORTRAIT = 128  # pixels on a side, like the faces
 STAR, MIN_STAR = Region(318, 976, 60, 64), 0.75  # all limit breaks: 0.91 or more, others at most 0.52
 # The portrait of the Mystic Code, from the upper left corner of the text on its button, and the rows where that can be
 MYSTIC_CODE, MYSTIC_CODE_ROWS, MIN_TEXT = Region(-170, -16, 140, 140), (1160, 1440), 0.8  # the text scores 0.92 or more, others 0.40
-MYSTIC_CODES = "chaldea", "combat_uniform"  # of a female master, the only ones that were seen
-MIN_MYSTIC_CODE = 0.90  # the two are alike by 0.45
 
 
 @dataclass(frozen=True)
@@ -97,11 +95,8 @@ def mystic_code_place(frame: Frame, loc: Locations) -> Region | None:
 def read_mystic_code(frame: Frame, loc: Locations) -> str | None:
     """Key of simulator.MYSTIC_CODES. None if it is another one, or its button is not there, as in a party with changes."""
     place = mystic_code_place(frame, loc)
-    if place is None:
-        return None
-    area = frame.crop(place)
-    score, name = max((_masked(area, load_template(f"mystic_codes/{name}", "Kr"))[0], name) for name in MYSTIC_CODES)
-    return name if score >= MIN_MYSTIC_CODE else None
+    key = mystic_codes.which(frame.crop(place)) if place else None
+    return key if mystic_codes.is_known(key) else None
 
 
 def read_members(frame: Frame, loc: Locations, matcher: sl.FaceMatcher | None = None) -> list[PartyMember]:

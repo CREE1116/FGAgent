@@ -125,3 +125,14 @@ def test_the_app_takes_every_file_of_the_bundle():
     assert len(allowed) == 9
     assert [n for n in names if not any(p.fullmatch(n) for p in allowed)] == []
     assert f"const val SCHEMA = {gd.SCHEMA}\n" in code.replace("\r\n", "\n")
+
+
+def test_every_model_of_the_app_has_a_name():
+    """The app shows a model by the name that belongs to its file. A new model needs a line in ai/models.json."""
+    known = {model["sha256"]: model for model in json.loads((gd.ASSETS / "ai/models.json").read_text(encoding="utf-8"))}
+    for file in sorted((gd.ASSETS / "ai").glob("*.onnx")):
+        sha = hashlib.sha256(file.read_bytes()).hexdigest()
+        assert sha in known, f"Write into ai/models.json what {file.name} is: {sha}"
+    for model in known.values():
+        assert model["model"] in ("라플라스", "시바", "트리스메기스투스") and model["version"]
+        date.fromisoformat(model["date"])

@@ -20,6 +20,7 @@ from .choices import resolve_choices
 from .client import BridgeClient, wave_specs
 from .config import Config, ConfigError
 from .device import Device
+from .equipment_walk import EquipmentWalk, wear_best
 from .executor import Executor, ScreenLost
 from .geometry import SCRIPT_TO_IMAGE
 from .logging_fmt import emit
@@ -560,10 +561,22 @@ class Navigator:
             log.warning("The chosen party was not put in, so the one of before goes: %s", exc)
             if before is not None:
                 walk.show(before)
+        else:
+            self._wear_best_code()
         finally:
             if walk.seen_limit:
                 remember_party_limit(self.roster, walk.seen_limit)
         return self._look()
+
+    def _wear_best_code(self) -> None:
+        """The party is right already, so if this does not work, it goes with the Mystic Code that it has."""
+        if not self.cfg.story.auto_mystic_code:
+            return
+        try:
+            wear_best(EquipmentWalk(self.ex.device, say=log.info, sleep=self.ex.sleep), self.roster,
+                      read_mystic_code(self._look(), self.ex.loc), log.info)
+        except ScreenLost as exc:
+            log.warning("The Mystic Code was not changed: %s", exc)
 
     def _instead_of(self, plan: story_party.StoryParty) -> tuple[list[PartyMember], int | None] | None:
         """The party on the screen and the place of the support, or None if it is the one of the plan. If it seems to be another

@@ -41,6 +41,16 @@ class AccountTest {
         assertTrue(Account.parse(old.copy(isPartyOutdated = true).toJson()).isPartyOutdated)
     }
 
+    /** The roster of FGAgent has the same field. */
+    @Test
+    fun `Mystic Codes come with and without levels`() {
+        val account = Account(mysticCodes = listOf("chaldea", "arctic"))
+
+        assertEquals(account, Account.parse(account.toJson()))
+        assertEquals(account, Account.parse("""{"mystic_codes": ["chaldea", "arctic"]}"""))
+        assertEquals(account, Account.parse("""{"mystic_codes": {"chaldea": 6, "arctic": 10}}"""))
+    }
+
     @Test
     fun `finished chapters are kept in the account`() {
         assertEquals(emptyMap(), Account.parse("""{"servants":[]}""").doneChapters)

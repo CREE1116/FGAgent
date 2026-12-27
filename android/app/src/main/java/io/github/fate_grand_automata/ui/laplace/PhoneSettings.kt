@@ -75,6 +75,22 @@ class SwitchSetting(
     }
 }
 
+/** Only to read */
+class InfoSetting(
+    override val key: String,
+    private val label: String,
+    private val summary: String,
+    private val value: String,
+) : PhoneSetting {
+    override fun toJson() = buildJsonObject {
+        put("key", key)
+        put("kind", "info")
+        put("label", label)
+        put("summary", summary)
+        put("value", value)
+    }
+}
+
 /** Opens something, or does it at once. @param confirm what the user is asked first */
 class ActionSetting(
     override val key: String,
@@ -143,23 +159,22 @@ class SettingGroup(val title: String, val place: String, val items: List<PhoneSe
     }
 }
 
-/** The party of the game that recommended parties go into, and whether runs use it on their own */
+/** How runs go on by themselves, whichever account it is */
 fun partySettings(prefs: PrefsCore) = listOf(
-    NumberSetting(
-        "recommended_party",
-        "추천 파티를 넣을 자리",
-        "게임의 파티 번호(1~15). 이 자리에 있던 파티는 추천 파티로 바뀝니다",
-        1..15,
-        prefs.recommendedParty::get,
-        prefs.recommendedParty::set,
-    ),
     SwitchSetting(
         "story.auto_party",
         "파티 자동 편성",
-        "스토리와 프리·일일·주간·막간·강화 퀘스트에서, 전투마다 AI가 프렌드와 내 서번트를 골라 위 자리에 넣고 출격합니다. " +
+        "스토리와 프리·일일·주간·막간·강화 퀘스트에서, 전투마다 AI가 프렌드와 내 서번트를 골라 추천 파티 자리에 넣고 출격합니다. " +
             "계정을 먼저 읽어 두어야 합니다",
         prefs.storyParties::get,
         prefs.storyParties::set,
+    ),
+    SwitchSetting(
+        "story.mystic_code",
+        "마스터 예장 자동 선택",
+        "파티를 넣을 때, 가진 마스터 예장 중 가장 좋은 것을 그 파티에 입힙니다. 끄면 입고 있던 것을 그대로 씁니다",
+        prefs.storyMysticCodes::get,
+        prefs.storyMysticCodes::set,
     ),
     NumberSetting(
         "story.max_defeats",
@@ -168,6 +183,18 @@ fun partySettings(prefs: PrefsCore) = listOf(
         0..20,
         prefs.storyMaxDefeats::get,
         prefs.storyMaxDefeats::set,
+    ),
+)
+
+/** What every account has for itself: the party that may be changed, and what may be spent. All of it is off in a new one. */
+fun accountSettings(prefs: PrefsCore) = listOf(
+    NumberSetting(
+        "recommended_party",
+        "추천 파티를 넣을 자리",
+        "게임의 파티 번호(1~15). 이 자리에 있던 파티는 추천 파티로 바뀝니다",
+        1..15,
+        prefs.recommendedParty::get,
+        prefs.recommendedParty::set,
     ),
     SwitchSetting(
         "story.raise",

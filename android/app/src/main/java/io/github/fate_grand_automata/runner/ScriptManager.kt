@@ -174,11 +174,17 @@ class ScriptManager @Inject constructor(
             }
         }
 
-    private fun onScriptExit(e: Exception) = scope.launch {
+    private fun onScriptExit(e: Exception) {
+        // Also if the service has ended meanwhile, when nothing is launched any more
+        accountFiles.isRunning = false
+        accountFiles.isReading = false
+        scope.launch { showScriptExit(e) }
+    }
+
+    private suspend fun CoroutineScope.showScriptExit(e: Exception) {
         uiStateHolder.uiState = ScriptRunnerUIState.Idle
         uiStateHolder.isPlayButtonEnabled = false
         imageLoader.clearSupportCache()
-        accountFiles.isReading = false
         mock.isPutting = false
 
         // Stop recording
@@ -557,7 +563,10 @@ class ScriptManager @Inject constructor(
 
             AiAccount.ExitReason.OtherServer -> context.getString(R.string.account_other_server)
 
-            AiAccount.ExitReason.OtherAccount -> context.getString(R.string.account_other_account)
+            AiAccount.ExitReason.OtherAccount -> context.getString(
+                R.string.account_other_account,
+                accountFiles.chosen.name,
+            )
 
             is AiAccount.ExitReason.ScreenLost ->
                 context.getString(R.string.ai_battle_screen_lost, reason.cause?.message)
@@ -574,6 +583,9 @@ class ScriptManager @Inject constructor(
                     context.getString(R.string.account_ces, e.account.craftEssences.size)
 
                 AccountPart.Items -> context.getString(R.string.account_items, e.account.items.size)
+
+                AccountPart.MysticCodes ->
+                    context.getString(R.string.account_mystic_codes, e.account.mysticCodes.size)
             }
         }
         val unclear = e.account.unclear.size.takeIf { it > 0 && e.saved.isNotEmpty() }
@@ -868,6 +880,7 @@ class ScriptManager @Inject constructor(
         }
 
         scriptState = ScriptState.Started(entryPoint, recording)
+        accountFiles.isRunning = true
         accountFiles.isReading = entryPoint is AiAccount
         mock.isPutting = entryPoint is AiParty
         uiStateHolder.uiState = ScriptRunnerUIState.Running

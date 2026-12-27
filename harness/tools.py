@@ -482,7 +482,7 @@ class FGOToolbox:
 
     @_tool("Read the account from the lists of the game into the roster file. It opens lists, sorts and scrolls them, and never "
            "presses a button that enhances, sells or uses something. Start on the Terminal, My Room, Formation or Enhance menu. "
-           "Blocks: servants take 9 minutes, ces (craft essences) 4, resources (QP and items) 2. changes takes 2 and reads only "
+           "Blocks: servants take 9 minutes, ces (craft essences) 4, resources (QP and items) 2, mystic_codes 1. changes takes 2 and reads only "
            "the servants that are new or have grown, once all were read. embers takes 1 and only counts the cards that raise "
            "servants. A part that cannot be read with certainty is not saved.",
            parts={"type": "array", "items": {"type": "string", "enum": [*ACCOUNT_PARTS, UPDATE, EMBERS]}, "minItems": 1,
@@ -497,6 +497,7 @@ class FGOToolbox:
             out[part] = ({"owned": len(new["servants"]), "changes": changes(old, new)} if part in ("servants", UPDATE) else
                          {"kinds": len(new["_ces"]), "cards": sum(c["copies"] for c in new["_ces"])} if part == "ces" else
                          new["_materials"] if part == EMBERS else
+                         new["mystic_codes"] if part == "mystic_codes" else
                          {**new["_resources"], "items": len(new["_items"])})
         return out
 

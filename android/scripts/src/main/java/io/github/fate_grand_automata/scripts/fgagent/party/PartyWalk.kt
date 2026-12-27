@@ -254,7 +254,8 @@ class PartyWalk(
         throw ScreenLostException("Party $party does not open")
     }
 
-    private fun save(party: Int) {
+    /** Nothing happens without changes. @param party the one that is shown */
+    fun save(party: Int) {
         // Without Cancel, it is the party that was there before
         if (!afterChange().second) return
         tapFound(

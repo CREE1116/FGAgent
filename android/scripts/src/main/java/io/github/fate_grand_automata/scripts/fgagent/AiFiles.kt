@@ -3,6 +3,9 @@ package io.github.fate_grand_automata.scripts.fgagent
 import io.github.fate_grand_automata.scripts.ai.OnnxBattlePolicy
 import io.github.fate_grand_automata.scripts.ai.ServantTables
 
+/** What the user reads about each of the models */
+data class ModelVersions(val laplace: String, val sheba: String, val trismegistus: String)
+
 /** What a battle needs from outside of the screen. The model and the party can both be replaced without a new app. */
 interface AiFiles {
     /** What is known about servants, skills and Craft Essences */
@@ -24,8 +27,8 @@ interface AiFiles {
     /** For the weekly missions: what they say, and which quests have the enemies that they ask for */
     val missions: MissionFiles
 
-    /** For showing which model plays */
-    val modelName: String
+    /** For showing which models play */
+    val modelVersions: ModelVersions
 
     /**
      * What somebody has written down about a party, e.g. which option of a skill to choose. Nobody has to: who fights is on

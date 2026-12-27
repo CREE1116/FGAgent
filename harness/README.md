@@ -154,8 +154,9 @@ Copy-Item harness/config.example.json harness_config.json   # 파티, 적, 게�
 게임이 터미널, 지도, 퀘스트 목록에 붙이는 NEXT 표시를 따라 다음 스토리 퀘스트에 들어가 컷신, 서포트, 전투, 결과를 차례로 처리하고 다음 퀘스트로 넘어갑니다.
 전투 중간에 나오는 컷신도 처리합니다. 한국 서버에서는 터미널의 공지와 처음 들어간 화면의 안내를 오른쪽 위 X로 닫고, "화면을 터치해 주세요"가 나오면 누릅니다. 표시가 안 보이면 목록을 넘기거나 뒤로 나가서 찾고, 그래도 없으면 멈춥니다 (`harness/story_menu.py`).
 
-- 설정: `"story": { "skip_cutscenes": true, "max_steps": 200, "auto_pick_support": true, "auto_party": true }`. `max_steps`는 처리할 화면 수입니다.
+- 설정: `"story": { "skip_cutscenes": true, "max_steps": 200, "auto_pick_support": true, "auto_party": true, "auto_mystic_code": true }`. `max_steps`는 처리할 화면 수입니다.
 - **전투마다 프렌드와 파티를 시바(파티 모델)가 골라 넣습니다.** 버튼을 누를 필요가 없습니다. 끄려면 `story.auto_party: false`.
+- **그 파티에 가진 마스터 예장 중 가장 좋은 것도 입힙니다.** 순서는 `harness/mystic_codes.py`의 `PRIORITY`이고, 가진 것은 `roster --scan mystic_codes`로 읽습니다(읽은 적이 없으면 처음 넣을 때 봅니다). 끄려면 `story.auto_mystic_code: false`.
   1. 퀘스트 목록에서 NEXT가 붙은 줄의 이름과 진행 화살표를 읽어 어느 전투인지 압니다 (`harness/quest_row.py`). 정해지지 않으면 그 퀘스트에서 가장 어려운 전투로 봅니다.
   2. 이 전투에 가장 좋은 5성 서번트들을 먼저 정한 뒤(1~3초), 서포트 목록에서 그만큼 좋은 프렌드를 찾습니다 (`harness/story_party.py`).
      전체 탭, 찾는 서번트가 가장 많은 클래스 탭, 게임이 유리하다고 표시한 클래스 탭 순서로, 탭마다 네 번까지 스크롤합니다(스토리 게스트만 보이는 화면은 세지 않음).

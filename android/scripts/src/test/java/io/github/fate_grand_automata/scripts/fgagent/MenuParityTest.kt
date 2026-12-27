@@ -37,7 +37,13 @@ open class MenuParityTest {
     private val places = PartyPlaces(marks.getValue("party_cost"), marks.getValue("party_mystic_code"))
     private val parties = PartyScreenReader(pictures("Kr/party_digits"), places)
     private val cards by lazy {
-        PartyCardReader(faces, pictures("Kr/ces"), pictures("Kr/mystic_codes"), marks.getValue("limit_break"), places)
+        PartyCardReader(
+            faces,
+            pictures("Kr/ces"),
+            MysticCodeBook(pictures("Kr/mystic_codes")),
+            marks.getValue("limit_break"),
+            places,
+        )
     }
     private val figures by lazy { FigureFinder(faces, FigureFinder.BATTLE) }
     private val quests by lazy {

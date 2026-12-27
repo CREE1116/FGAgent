@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.scripts.fgagent.account
 import io.github.fate_grand_automata.scripts.enums.RefillResourceEnum
 import io.github.fate_grand_automata.scripts.fgagent.FaceBook
 import io.github.fate_grand_automata.scripts.fgagent.FarmQuest
+import io.github.fate_grand_automata.scripts.fgagent.MysticCodeBook
 import io.github.fate_grand_automata.scripts.fgagent.PartyCardReader
 import io.github.fate_grand_automata.scripts.fgagent.PartyPlaces
 import io.github.fate_grand_automata.scripts.fgagent.PartyScreenReader
@@ -232,6 +233,16 @@ class LiveGameTest {
         println("It has " + listOf(walk::servants, walk::craftEssences, walk::embers, walk::items)[who.single()]())
     }
 
+    /** Looks, and leaves the party with the one that it has */
+    @Test
+    fun `the Mystic Codes`() {
+        val marks = AccountSamples.pictures("marks")
+        val places = PartyPlaces(marks.getValue("party_cost"), marks.getValue("party_mystic_code"))
+        val book = MysticCodeBook(AccountSamples.pictures("mystic_codes"))
+
+        println(EquipmentWalk(phone, AccountSamples.readers.menus, book, places::equipmentButton).owned())
+    }
+
     /** Only looks at the party screen that is there */
     @Test
     fun `who is in the party`() {
@@ -240,7 +251,7 @@ class LiveGameTest {
         val cards = PartyCardReader(
             faces = FaceBook(File(assets, "faces/faces.bin").readBytes()),
             craftEssences = AccountSamples.pictures("ces"),
-            mysticCodes = AccountSamples.pictures("mystic_codes"),
+            MysticCodeBook(AccountSamples.pictures("mystic_codes")),
             limitBreak = marks.getValue("limit_break"),
             places,
         )

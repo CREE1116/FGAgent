@@ -378,6 +378,21 @@ class StoryParties @Inject constructor(
     private fun hasPut(members: List<PartyMember>) {
         accounts.setStoryParty(members)
         inGame = members
+        chooseMysticCode()
+    }
+
+    /**
+     * Puts on the best Mystic Code that the account has. The party is right already, so if this doesn't work, it goes with the one
+     * that it has.
+     */
+    private fun chooseMysticCode() {
+        if (!prefs.storyMysticCodes) return
+        try {
+            MysticCodeChoice(accounts, scanner.equipment::wear, ::log).wearBest(finder.mysticCode(hud.screenshot()))
+            walk.save(prefs.recommendedParty)
+        } catch (e: ScreenLostException) {
+            log("The Mystic Code was not changed: ${e.message}")
+        }
     }
 
     /** The one from before goes, if the party screen is still there. */

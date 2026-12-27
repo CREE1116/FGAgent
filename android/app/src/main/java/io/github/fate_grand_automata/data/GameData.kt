@@ -75,6 +75,7 @@ class GameData @Inject constructor(@ApplicationContext context: Context) : GameF
         deckStories
         sideQuests
         growthCosts
+        modelBook
         openDeckNet().close()
         openGrowthNet().close()
         OnnxBattlePolicy.load(null) { files.open(it) }.close()
@@ -107,9 +108,11 @@ class GameParts(private val files: GameFiles) {
     val sideQuests get() = SideQuests.parse(text("decks/quests.json"))
     val growthCosts get() = GrowthCosts.parse(text("account/costs.json"))
 
-    fun openDeckNet() = DeckNet(files.read("ai/deck_net.onnx"))
+    val modelBook get() = ModelBook.parse(text("ai/models.json"))
 
-    fun openGrowthNet() = GrowthNet(files.read("ai/trismegistus_mlp_v2.onnx"))
+    fun openDeckNet() = DeckNet(files.read(DECK_NET))
+
+    fun openGrowthNet() = GrowthNet(files.read(GROWTH_NET))
 
     /** @param file one of those in [STORY] */
     fun storyBattles(file: String) = StoryBattle.parse(text("$STORY/$file"))
@@ -117,5 +120,7 @@ class GameParts(private val files: GameFiles) {
     companion object {
         const val STORY = "story"
         const val FACES = "faces/faces.bin"
+        const val DECK_NET = "ai/deck_net.onnx"
+        const val GROWTH_NET = "ai/trismegistus_mlp_v2.onnx"
     }
 }

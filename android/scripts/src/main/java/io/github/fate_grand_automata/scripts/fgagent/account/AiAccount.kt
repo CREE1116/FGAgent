@@ -85,7 +85,12 @@ class AiAccount @Inject constructor(
     private fun read(scan: AccountScan) = scanner.showing(
         when (scan) {
             AccountScan.Everything -> AccountWalk.SERVANT_LISTS + 2
+
             AccountScan.Changes -> AccountWalk.SERVANT_LISTS
+
+            // It isn't a list
+            AccountScan.MysticCodes -> 0
+
             else -> 1
         },
     ) {
@@ -115,6 +120,10 @@ class AiAccount @Inject constructor(
             read(AccountPart.CraftEssences, AccountWalk::craftEssences)
         }
         if (scan == AccountScan.Items || scan == AccountScan.Everything) read(AccountPart.Items, AccountWalk::items)
+        if (scan == AccountScan.MysticCodes || scan == AccountScan.Everything) {
+            scanner.readMysticCodes()
+            saved += AccountPart.MysticCodes
+        }
     }
 
     companion object {

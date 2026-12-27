@@ -16,8 +16,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -30,6 +32,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.data.GameDataUpdates
 import io.github.fate_grand_automata.scripts.enums.RefillResourceEnum
@@ -37,6 +40,7 @@ import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
 import io.github.fate_grand_automata.scripts.fgagent.BattlePlan
 import io.github.fate_grand_automata.scripts.fgagent.BattleSetupException
+import io.github.fate_grand_automata.scripts.fgagent.ModelVersions
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountScan
 import io.github.fate_grand_automata.scripts.fgagent.account.AppleWalk
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
@@ -49,6 +53,8 @@ import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.laplace.LaplaceLook
 import io.github.fate_grand_automata.ui.laplace.MockBattle
 import io.github.fate_grand_automata.util.AndroidAccountFiles
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The [LaplaceSheet] with what can be started from this screen
@@ -80,14 +86,17 @@ fun LaplaceLauncher(
             },
         )
     }
-    val isAccountKnown = remember { accountFiles.account().isComplete }
-    var scan by remember {
+    // All that belongs to the account is looked up again when another one is chosen
+    var account by remember { mutableStateOf(accountFiles.chosen) }
+    var isChoosing by remember { mutableStateOf(false) }
+    val isAccountKnown = remember(account) { accountFiles.account().isComplete }
+    var scan by remember(account) {
         mutableStateOf(
             accountFiles.scan.takeIf { accountFiles.isAsked }
                 ?: if (isAccountKnown) AccountScan.Changes else AccountScan.Everything,
         )
     }
-    val names = remember { mock.names }
+    val names = remember(account) { mock.names }
     val problem = remember { aiFiles.problem() }
     // Only the farming decides by itself when it can start
     var canFarm by remember { mutableStateOf(false) }
@@ -117,11 +126,33 @@ fun LaplaceLauncher(
     LaplaceSheet(
         runs = runs,
         selected = run,
-        onSelect = { run = it },
+        onSelect = {
+            run = it
+            isChoosing = false
+        },
         onCancel = { onResponse(ScriptLauncherResponse.Cancel) },
-        onStart = response?.let { { onResponse(it) } },
-        news = { News(updates) },
+        onStart = response?.takeIf { !isChoosing }?.let { { onResponse(it) } },
+        news = {
+            News(updates)
+            Notice(account.name, stringResource(R.string.laplace_account_change).takeIf { accountFiles.hasOthers }) {
+                isChoosing = !isChoosing
+            }
+        },
     ) {
+        if (isChoosing) {
+            ScrollingPlate(run) {
+                About(stringResource(R.string.laplace_account_choose))
+                remember { accountFiles.entries }.forEach { entry ->
+                    Choice(entry.text(), isPicked = entry.id == account.id) {
+                        accountFiles.choose(entry.id)
+                        account = accountFiles.chosen
+                        isChoosing = false
+                    }
+                }
+            }
+            return@LaplaceSheet
+        }
+
         if (run == LaplaceRun.Farm) {
             About(stringResource(run.about))
             FarmPlate {
@@ -132,65 +163,77 @@ fun LaplaceLauncher(
         }
 
         ScrollingPlate(run) {
-            About(stringResource(run.about))
-            when {
-                run.isTool -> tool?.Settings()
+            key(account) {
+                About(stringResource(run.about))
+                when {
+                    run.isTool -> tool?.Settings()
 
-                run == LaplaceRun.Story -> if (problem ==
-                    null
-                ) {
-                    StoryFacts(prefs, aiFiles.modelName)
-                } else {
-                    Problem(problem)
-                }
-
-                run in LaplaceRun.quests && problem != null -> Problem(problem)
-
-                run in listOf(LaplaceRun.Quartz, LaplaceRun.Interludes) && !isBattle -> {
-                    PartyChoice(prefs)
-                    MissionRewards(prefs)
-                    Apples(prefs.freeQuestApples)
-                }
-
-                run == LaplaceRun.Daily && !isBattle -> {
-                    PartyChoice(prefs)
-                    DailyQuests(prefs.daily)
-                    MissionRewards(prefs)
-                    Apples(prefs.freeQuestApples)
-                }
-
-                run == LaplaceRun.Battle && !isBattle -> Note(stringResource(R.string.laplace_no_battle))
-
-                run == LaplaceRun.Battle -> {
-                    if (problem == null) {
-                        Note(stringResource(R.string.ai_battle_sees_party))
-                        Fact(stringResource(R.string.laplace_model), aiFiles.modelName)
+                    run == LaplaceRun.Story -> if (problem ==
+                        null
+                    ) {
+                        StoryFacts(prefs)
+                        Versions(aiFiles)
                     } else {
                         Problem(problem)
                     }
-                    if (scriptMode == ScriptModeEnum.SupportImageMaker) {
-                        TextButton(onClick = { onResponse(ScriptLauncherResponse.SupportImageMaker) }) {
-                            Text(
-                                stringResource(R.string.p_script_mode_support_image_maker),
-                                color = LaplaceLook.blue,
-                                fontSize = 13.sp,
-                            )
+
+                    run in LaplaceRun.quests && problem != null -> Problem(problem)
+
+                    run in listOf(LaplaceRun.Quartz, LaplaceRun.Interludes) && !isBattle -> {
+                        PartyChoice(prefs)
+                        MissionRewards(prefs)
+                        Apples(prefs.freeQuestApples)
+                        Versions(aiFiles)
+                    }
+
+                    run == LaplaceRun.Daily && !isBattle -> {
+                        PartyChoice(prefs)
+                        DailyQuests(prefs.daily)
+                        MissionRewards(prefs)
+                        Apples(prefs.freeQuestApples)
+                        Versions(aiFiles)
+                    }
+
+                    run == LaplaceRun.Battle && !isBattle -> Note(stringResource(R.string.laplace_no_battle))
+
+                    run == LaplaceRun.Battle -> {
+                        if (problem == null) {
+                            Note(stringResource(R.string.ai_battle_sees_party))
+                            Versions(aiFiles)
+                        } else {
+                            Problem(problem)
+                        }
+                        if (scriptMode == ScriptModeEnum.SupportImageMaker) {
+                            TextButton(onClick = { onResponse(ScriptLauncherResponse.SupportImageMaker) }) {
+                                Text(
+                                    stringResource(R.string.p_script_mode_support_image_maker),
+                                    color = LaplaceLook.blue,
+                                    fontSize = 13.sp,
+                                )
+                            }
                         }
                     }
-                }
 
-                isBattle -> Note(stringResource(R.string.laplace_no_menu))
+                    isBattle -> Note(stringResource(R.string.laplace_no_menu))
 
-                run == LaplaceRun.Party && names.isEmpty() -> Note(stringResource(R.string.laplace_party_none))
+                    run == LaplaceRun.Party && names.isEmpty() -> Note(stringResource(R.string.laplace_party_none))
 
-                run == LaplaceRun.Party -> PartyFacts(mock.number, names)
+                    run == LaplaceRun.Party -> PartyFacts(mock.number, names)
 
-                else -> AccountScan.entries.filter { it != AccountScan.Changes || isAccountKnown }.forEach {
-                    Choice(stringResource(it.text), isPicked = scan == it, onPick = { scan = it })
+                    else -> AccountScan.entries.filter { it != AccountScan.Changes || isAccountKnown }.forEach {
+                        Choice(stringResource(it.text), isPicked = scan == it, onPick = { scan = it })
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun AndroidAccountFiles.Entry.text() = if (readAt == null) {
+    stringResource(R.string.laplace_account_unread, name)
+} else {
+    stringResource(R.string.laplace_account_servants, name, servants)
 }
 
 /** That there is newer game data, with the button for it */
@@ -266,9 +309,23 @@ private fun PartyChoice(prefs: IPreferences) = Fact(
     },
 )
 
+/** Which models play, and which app this is */
+@Composable
+private fun Versions(files: AiFiles) {
+    // The files are read whole for it
+    val versions by produceState<ModelVersions?>(null) {
+        value = withContext(Dispatchers.IO) { files.modelVersions }
+    }
+
+    Fact(stringResource(R.string.laplace_model_laplace), versions?.laplace.orEmpty())
+    Fact(stringResource(R.string.laplace_model_sheba), versions?.sheba.orEmpty())
+    Fact(stringResource(R.string.laplace_model_trismegistus), versions?.trismegistus.orEmpty())
+    Fact(stringResource(R.string.laplace_app_version), BuildConfig.VERSION_NAME)
+}
+
 /** What the settings of the app say about a run through the story */
 @Composable
-private fun StoryFacts(prefs: IPreferences, model: String) {
+private fun StoryFacts(prefs: IPreferences) {
     val defeats = remember { prefs.storyMaxDefeats }
 
     PartyChoice(prefs)
@@ -291,7 +348,6 @@ private fun StoryFacts(prefs: IPreferences, model: String) {
             },
         ),
     )
-    Fact(stringResource(R.string.laplace_model), model)
 }
 
 /** How often to clear each kind, and how hard they may be. Kept at once, so that the run finds it. */
@@ -387,6 +443,7 @@ private val AccountScan.text
         AccountScan.Changes -> R.string.laplace_account_changes
         AccountScan.CraftEssences -> R.string.laplace_account_ces
         AccountScan.Items -> R.string.laplace_account_items
+        AccountScan.MysticCodes -> R.string.laplace_account_mystic_codes
     }
 
 /** The settings of FGA, on the white of the sheet */

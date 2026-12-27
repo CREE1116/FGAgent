@@ -11,6 +11,7 @@ enum class AccountScan {
     Changes,
     CraftEssences,
     Items,
+    MysticCodes,
 }
 
 /** The account as it was read last, and what is needed to read it */
@@ -35,6 +36,9 @@ interface AccountFiles {
 
     /** The own servants who are in the party of the game now. This is no news about the account either. */
     fun setStoryParty(members: List<PartyMember>)
+
+    /** Mystic Codes that were seen while a party was put in. It says nothing about when all of them were read. */
+    fun setMysticCodes(keys: List<String>)
 
     /** Nothing is left in a [chapter] but what its [number] is for, see [ChapterNotes]. No news about the account either. */
     fun setChapterDone(chapter: String, number: String)

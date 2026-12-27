@@ -2,8 +2,16 @@ package io.github.fate_grand_automata.scripts.fgagent.account
 
 import io.github.fate_grand_automata.scripts.fgagent.ServantLevels
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyMember
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonTransformingSerializer
 
 /**
  * A servant of the account. Somebody with several cards counts once, with the best of them.
@@ -53,11 +61,18 @@ data class OwnedMaterials(
 )
 
 /** What can be read on its own */
-enum class AccountPart { Servants, CraftEssences, Items }
+enum class AccountPart { Servants, CraftEssences, Items, MysticCodes }
+
+/** Also takes an object with the level of each */
+internal object MysticCodeKeys : JsonTransformingSerializer<List<String>>(ListSerializer(String.serializer())) {
+    override fun transformDeserialize(element: JsonElement) =
+        if (element is JsonObject) JsonArray(element.keys.map(::JsonPrimitive)) else element
+}
 
 /**
  * What the player has, as it was read from the game.
  *
+ * @param mysticCodes keys of those that the model knows. The roster of FGAgent has the same field, and it may have their levels too
  * @param partyLimit how much a party may cost. It grows with the level of the Master
  * @param storyParty the own servants who were put into the party of the game last, two for the front line first
  * @param isPartyOutdated whether a servant is new or stronger since then, so that the party has to be chosen again
@@ -75,6 +90,9 @@ data class Account(
     val items: List<OwnedItem> = emptyList(),
     val qp: Int? = null,
     val materials: OwnedMaterials = OwnedMaterials(),
+    @SerialName("mystic_codes")
+    @Serializable(with = MysticCodeKeys::class)
+    val mysticCodes: List<String> = emptyList(),
     val partyLimit: Int? = null,
     val storyParty: List<PartyMember> = emptyList(),
     val isPartyOutdated: Boolean = false,

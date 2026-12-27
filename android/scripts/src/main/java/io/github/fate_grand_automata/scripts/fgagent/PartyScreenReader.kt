@@ -1,6 +1,9 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
 import io.github.fate_grand_automata.scripts.fgagent.PartyPlaces.Card
+import io.github.fate_grand_automata.scripts.fgagent.account.MenuPicture
+import io.github.fate_grand_automata.scripts.fgagent.account.Point
+import io.github.fate_grand_automata.scripts.fgagent.account.Side
 import io.github.fate_grand_automata.scripts.hud.GrayImage
 import io.github.fate_grand_automata.scripts.hud.HsvCrop
 import io.github.fate_grand_automata.scripts.hud.HudArea
@@ -147,7 +150,15 @@ class PartyPlaces(cost: Pixels, mysticCode: Pixels) {
         )
     }
 
+    /** The middle of the button with the Mystic Code, which opens the Master Equipment. @param picture 720 pixels high */
+    internal fun equipmentButton(picture: MenuPicture) = mysticCode(picture.screen)?.let {
+        Point(((it.x + it.width / 2) * TO_MENU).round(), ((it.y + it.height / 2) * TO_MENU).round(), Side.Left)
+    }
+
     private companion object {
+        /** From script coordinates to those of the menus */
+        const val TO_MENU = 0.75
+
         /** Left ends of the cards from the middle of the screen */
         val CARDS = listOf(-1200, -800, -400, 29, 430, 829)
 

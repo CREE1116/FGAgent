@@ -40,6 +40,9 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
     TitleInterludes(1470, listOf(6..81, 84..141, 144..208, 230..290, 298..366, 370..428)),
     TitleRankUps(1475, listOf(11..87, 89..168, 194..260, 270..345, 348..422)),
     TitleParty(1490, listOf(8..84, 102..162, 232..297, 319..383), y = 12),
+
+    /** Where the Mystic Code of a party is chosen */
+    TitleEquipment(1410, listOf(13..89, 100..173, 190..248, 303..377, 393..453)),
     TitleChooseServant(1460, listOf(18..80, 99..158, 182..246, 277..340, 358..419)),
     TitleChooseCraftEssence(1370, listOf(14..77, 94..154, 176..240, 255..325, 361..424, 442..503)),
 
@@ -111,6 +114,7 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
             TitleInterludes -> "title_interludes"
             TitleRankUps -> "title_rank_ups"
             TitleParty -> "title_party"
+            TitleEquipment -> "title_equipment"
             TitleChooseServant -> "title_choose_servant"
             TitleChooseCraftEssence -> "title_choose_ce"
             SortedByLevel -> "sort_level"

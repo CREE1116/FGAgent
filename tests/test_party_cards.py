@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 import pytest
 
-from harness import figures, party_cards
+from harness import figures, mystic_codes, party_cards
 from harness import spirit_list as sl
 from harness.config import Config, parse_config
 from harness.face_cache import ORTENAUS, Face
@@ -81,7 +81,7 @@ def party_screen(servants: dict[int, int], ces: dict[int, int], limit_broken=(),
         put(star, LOC._party_card(slot, *party_cards.STAR))
     if mystic_code:
         code = Region(40, 1288, 140, 140).shift(0, -code_up)
-        put(load_template(f"mystic_codes/{mystic_code}", "Kr"), code)
+        put(mystic_codes.samples()[f"{mystic_code}+female"], code)
         put(load_template("marks/party_mystic_code", "Kr"), code.shift(170, 16))
     draw_costs(screen, LOC, servants)
     return Frame(screen, "Kr")
@@ -162,7 +162,7 @@ def test_the_pictures_for_the_app(monkeypatch, tmp_path):
         ("kaleidoscope", "kaleidoscope_mlb"): art(101, 1), (None, "golden_sumo"): art(102, 1)})
     assert port_menus.write_pictures(tmp_path) == len(list(tmp_path.rglob("*.png")))
     assert {p.name for p in (tmp_path / "ces").iterdir()} == {"kaleidoscope+kaleidoscope_mlb.png", "+golden_sumo.png"}
-    assert (tmp_path / "marks" / "next.png").is_file() and (tmp_path / "mystic_codes" / "chaldea.png").is_file()
+    assert (tmp_path / "marks" / "next.png").is_file() and (tmp_path / "mystic_codes" / "chaldea+female.png").is_file()
 
 
 def test_the_faces_of_mash_are_told_apart_for_the_app():

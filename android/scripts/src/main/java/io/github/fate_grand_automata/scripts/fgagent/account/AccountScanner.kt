@@ -4,6 +4,8 @@ import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.ScriptNotify
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
+import io.github.fate_grand_automata.scripts.fgagent.MysticCodeBook
+import io.github.fate_grand_automata.scripts.fgagent.PartyFinder
 import io.github.fate_grand_automata.scripts.fgagent.RunButton
 import io.github.lib_automata.dagger.ScriptScope
 import java.util.concurrent.TimeUnit
@@ -17,8 +19,10 @@ class AccountScanner @Inject constructor(
     private val files: AccountFiles,
     private val aiFiles: AiFiles,
     private val button: RunButton,
+    private val finder: PartyFinder,
 ) : IFgoAutomataApi by api {
     val readers by lazy { accountReaders(files, aiFiles, images) }
+    val equipment by lazy { EquipmentWalk(screen, readers.menus, finder.mysticCodes, finder::equipmentButton) }
 
     /**
      * Shows next to our button how far everything that [run] reads is.
@@ -62,6 +66,17 @@ class AccountScanner @Inject constructor(
         if (button.scan == null) return showing(AccountWalk.SERVANT_LISTS) { readChanges() }
 
         read(AccountPart.Servants, if (files.account().isComplete) AccountWalk::changes else AccountWalk::servants)
+    }
+
+    /** Which Mystic Codes the account has. Those that the model doesn't know are only in the log. */
+    fun readMysticCodes() = read(AccountPart.MysticCodes) {
+        val (known, others) = equipment.owned().partition(MysticCodeBook::isKnown)
+        say(
+            "마스터 예장: ${known.joinToString().ifEmpty { "없음" }}" +
+                if (others.isEmpty()) "" else ", 모델이 모르는 것 ${others.size}개",
+        )
+
+        files.account().copy(mysticCodes = known)
     }
 
     private fun say(text: String) = messages.log(ScriptLog.FgAgent("${AiAccount.MARK} $text"))

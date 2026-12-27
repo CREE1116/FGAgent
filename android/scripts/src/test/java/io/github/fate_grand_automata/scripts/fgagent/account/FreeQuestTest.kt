@@ -156,6 +156,9 @@ class FreeQuestTest {
         var quest: Triple<Int, Int, Int>? = null
             private set
 
+        /** The party screen that opens from the menu. It has the same button as the list of a place. */
+        var isParty = false
+
         fun win() {
             val (chapter, place, row) = quest!!
             chapters[chapter].places[place].rewards[row]--
@@ -171,6 +174,11 @@ class FreeQuestTest {
             val place = place
             when {
                 quest != null -> Unit
+
+                isParty -> {
+                    paste(MENUS.getValue("title_party"), 1490, 12)
+                    paste(MENUS.getValue("close_list"), 37, 28)
+                }
 
                 chapter == null && onGlobe != null -> {
                     paste(MENUS.getValue("title_ordeal"), 1643, 10)
@@ -322,6 +330,11 @@ class FreeQuestTest {
             when {
                 quest != null -> error("The quest is open already")
 
+                isParty -> {
+                    check(isBack)
+                    isParty = false
+                }
+
                 chapter == null && onGlobe != null -> if (isBack) {
                     onGlobe = null
                 } else {
@@ -422,6 +435,15 @@ class FreeQuestTest {
         }
 
         assertEquals(listOf(Triple(2, 0, 1), Triple(2, 0, 1), Triple(2, 2, 0), Triple(0, 0, 0)), opened)
+    }
+
+    /** It must not be taken for the quests of a place, from where the way back leads to a map. */
+    @Test
+    fun `starts at the parties`() {
+        val game = Game(Chapter(Place(700, 500, mutableListOf(1)))).apply { isParty = true }
+
+        assertTrue(walk(game).open())
+        assertEquals(Triple(0, 0, 0), game.quest)
     }
 
     /** The chapters of a finished part are in a list of their own, and those of the Ordeal Call behind the globe. */

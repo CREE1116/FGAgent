@@ -444,7 +444,7 @@ def test_why_the_account_was_not_read(said, shown):
 # -- account ------------------------------------------------------------------------------------
 def test_account(app):
     assert app.account() == {"exists": False, "servants": [], "materials": {}, "ces": [], "resources": {}, "items": [],
-                             "updated": None}
+                             "mystic_codes": [], "updated": None}
     app.roster_path.write_text(json.dumps({
         "servants": [{"name": "mash", "level": 80, "np_level": 5, "skill_levels": [10, 9, 9], "_name_kr": "마슈",
                       "_max_level": 80, "_append_skills": [0, 10, 0, 0, 0]}],

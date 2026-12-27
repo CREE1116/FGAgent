@@ -45,6 +45,9 @@ interface IPreferences {
     /** Whether the party model chooses the friend and the party before every battle of the story */
     val storyParties: Boolean
 
+    /** Whether the best Mystic Code of the account is put on with that party */
+    val storyMysticCodes: Boolean
+
     /** How many lost tries of one battle of the story to go on from by itself. 0 = none */
     val storyMaxDefeats: Int
 

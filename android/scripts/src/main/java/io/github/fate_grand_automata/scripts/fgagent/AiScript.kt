@@ -201,6 +201,9 @@ abstract class AiScript(
     /** From the party screen of this quest, `null` if that wasn't seen */
     private var setup: BattleSetup? = null
 
+    /** Whether one was chosen for the battle that comes. A quest that is repeated has no party screen after that. */
+    private var isNewSupport = false
+
     protected val wins get() = totals.wins
 
     /** That were begun */
@@ -344,7 +347,12 @@ abstract class AiScript(
             onDefeat()
         }
 
-        Screen.SupportList -> if (parts.questStart.pickSupport()) null else ExitReason.NoSupport
+        Screen.SupportList -> if (parts.questStart.pickSupport()) {
+            isNewSupport = true
+            null
+        } else {
+            ExitReason.NoSupport
+        }
 
         Screen.Party -> if (++starts > MAX_STARTS) {
             starts = 0
@@ -423,7 +431,7 @@ abstract class AiScript(
     }
 
     private fun newPlayer(story: List<StoryBattle>, policy: PolicyInference): TurnPlayer {
-        val setup = setup ?: parts.party.inBattle()
+        val setup = setup ?: parts.party.inBattle(isNewSupport)
         val plan = BattlePlan(setup, parts.files.tables)
         val player = TurnPlayer(plan, parts.files.tables, policy, parts.game, story, ::log)
         parts.game.start(setup.party)
@@ -441,6 +449,7 @@ abstract class AiScript(
         totals.fallbackTurns += player.fallbackTurns
         this.player = null
         setup = null
+        isNewSupport = false
         if (isWon) {
             totals.wins++
             onWin()

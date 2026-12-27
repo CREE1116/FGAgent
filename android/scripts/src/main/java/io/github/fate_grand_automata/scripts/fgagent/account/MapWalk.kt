@@ -34,8 +34,19 @@ abstract class MapWalk(private val map: MapScreen, menus: MenuFinder, private va
     protected fun here(): Here = steady { picture ->
         when {
             LISTS.any { picture.shows(it) } || picture.isRecord() || picture.isGlobe() -> Here.Other
-            picture.shows(MenuMark.CloseList) -> Here.Quests
+
+            // Others that open from the menu, like the parties, have the button too
+            picture.shows(MenuMark.CloseList) -> if (MenuMark.titles.any {
+                    picture.shows(it)
+                }
+            ) {
+                Here.Other
+            } else {
+                Here.Quests
+            }
+
             isMap(picture) -> Here.Map
+
             else -> null
         }
     } ?: Here.Other

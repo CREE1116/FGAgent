@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.laplace
 
+import io.github.fate_grand_automata.scripts.fgagent.MysticCodeBook
 import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
 import io.github.fate_grand_automata.scripts.fgagent.account.CardInfo
@@ -7,6 +8,7 @@ import io.github.fate_grand_automata.scripts.fgagent.account.Catalog
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -58,6 +60,11 @@ class AccountPage(private val catalog: Catalog) {
             putCounts("ce_exp", account.materials.ceExp)
         }
         putJsonObject("resources") { account.qp?.let { put("qp", it) } }
+        putJsonArray("mystic_codes") {
+            MysticCodeBook.PRIORITY.filter {
+                it in account.mysticCodes
+            }.forEach { add(MysticCodeBook.NAMES.getValue(it)) }
+        }
         putJsonArray("unclear") {
             for (card in account.unclear) {
                 addJsonObject {

@@ -60,9 +60,21 @@ class MockBattle @Inject constructor(
 
     /** The quest whose party the user wants to have in the game */
     private var asked = ""
+        get() = field.takeIf { askedFor == accounts.chosen.id }.orEmpty()
+        set(value) {
+            field = value
+            askedFor = accounts.chosen.id
+        }
+    private var askedFor = 0
 
     /** The quest whose party was put there last, and how that went */
     private var ended: Pair<String, String>? = null
+        get() = field?.takeIf { endedFor == accounts.chosen.id }
+        set(value) {
+            field = value
+            endedFor = accounts.chosen.id
+        }
+    private var endedFor = 0
 
     /** Whether a party is being put into the game right now */
     @Volatile

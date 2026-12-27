@@ -42,18 +42,16 @@ data class PartyCards(val members: List<Member>, val mysticCode: String?) {
  *
  * @param craftEssences portraits by their keys before and after all limit breaks, with a "+" between them. A part is empty if
  * nothing is known about that one.
- * @param mysticCodes by key
  * @param limitBreak the star of a Craft Essence with all limit breaks. Black pixels don't count.
  */
 class PartyCardReader(
     faces: FaceBook,
     craftEssences: Map<String, Pixels>,
-    mysticCodes: Map<String, Pixels>,
+    private val mysticCodes: MysticCodeBook,
     limitBreak: Pixels,
     private val places: PartyPlaces,
 ) {
     private val figures = FigureFinder(faces, FigureFinder.CARD)
-    private val mysticCodes = mysticCodes.mapValues { (_, picture) -> withoutBlack(picture) }
     private val star = withoutBlack(limitBreak)
     private val portraits = craftEssences.map { (keys, picture) ->
         val portrait = GrayImage.of(picture)
@@ -109,14 +107,9 @@ class PartyCardReader(
         return if (hasStar) keys.last() else keys.first()
     }
 
-    private fun mysticCode(screen: Pixels): String? {
-        val area = screen.gray(places.mysticCode(screen) ?: return null)
-
-        return mysticCodes.mapValues { (_, picture) -> picture.findIn(area)?.score ?: 0.0 }
-            .maxByOrNull { it.value }
-            ?.takeIf { it.value >= MIN_MYSTIC_CODE }
-            ?.key
-    }
+    /** Only one that the model knows */
+    internal fun mysticCode(screen: Pixels) = places.mysticCode(screen)?.let { mysticCodes.which(screen.gray(it)) }
+        ?.takeIf(MysticCodeBook::isKnown)
 
     private companion object {
         const val SCRIPT_TO_IMAGE = 0.5
@@ -136,7 +129,5 @@ class PartyCardReader(
 
         val STAR = HudArea(318.0, 976.0, 60.0, 64.0)
         const val MIN_STAR = 0.75
-
-        const val MIN_MYSTIC_CODE = 0.90
     }
 }
