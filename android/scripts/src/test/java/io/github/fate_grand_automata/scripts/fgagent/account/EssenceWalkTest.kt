@@ -65,7 +65,13 @@ class EssenceWalkTest {
 
         private fun Drawing.drawButtons() {
             if (at !in listOf("chosen", "empty")) return
-            fun word(word: MenuWord, at: Point) = MARKS.getValue(word.file).let { paste(it, at.x - it.width / 2, at.y - it.height / 2) }
+            fun word(word: MenuWord, at: Point) = MARKS.getValue(word.file).let {
+                paste(
+                    it,
+                    at.x - it.width / 2,
+                    at.y - it.height / 2,
+                )
+            }
             val light = if (levels > 0 && at == "chosen") 1.0 else .5
             word(MenuWord.Recommended, recommend)
             val (x, y) = recommend

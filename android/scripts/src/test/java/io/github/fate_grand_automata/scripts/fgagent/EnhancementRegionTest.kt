@@ -22,8 +22,12 @@ class EnhancementRegionTest {
         Grail("Kr/servant_palingenesis_banner", .7, { enhancementBannerRegion }),
         AutoSelect("Kr/servant_auto_select", .85, { servant.servantAutoSelectRegion }),
         AutoSelectOff("Kr/servant_auto_select_off", .85, { servant.servantAutoSelectRegion }),
-        ToAscension("Kr/servant_ascension_redirect_from_menu", .8, { servant.servantRedirectCheckRegion(GameServer.Kr) }),
-        ToGrail("Kr/servant_palingenesis_redirect_from_menu", .8, { servant.servantRedirectCheckRegion(GameServer.Kr) }),
+        ToAscension("Kr/servant_ascension_redirect_from_menu", .8, {
+            servant.servantRedirectCheckRegion(GameServer.Kr)
+        }),
+        ToGrail("Kr/servant_palingenesis_redirect_from_menu", .8, {
+            servant.servantRedirectCheckRegion(GameServer.Kr)
+        }),
         NoMaterials("Kr/skill_insufficient_mats", .8, { skill.insufficientMaterialsRegion }),
         NoQP("Kr/skill_insufficient_qp", .8, { skill.insufficientQPRegion }),
         Enhance("Kr/enhance", .8, { enhanceRegion }),

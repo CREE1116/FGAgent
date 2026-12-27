@@ -191,7 +191,11 @@ class OriginListReader(
             .let { xs -> xs to known.getOrPut(xs) { xs.map { Bands(view, it, start - ABOVE, end) } } }
 
         /** Those of the height that shows the most */
-        fun find(off: Double, step: Int = 1, isRight: (Bands, Int, Metal) -> Boolean = { _, _, _ -> true }): List<Tile> {
+        fun find(
+            off: Double,
+            step: Int = 1,
+            isRight: (Bands, Int, Metal) -> Boolean = { _, _, _ -> true },
+        ): List<Tile> {
             val (xs, bands) = bandsAt(off)
             val found = (-ABOVE until PITCH_Y.round() - ABOVE step step).map { phase ->
                 (0..3).map { (start + phase + PITCH_Y * it).round() }.filter { it + TILE_HEIGHT <= end }
@@ -267,7 +271,8 @@ class OriginListReader(
         val strip = List(3) { mean(it, STRIP) }
         fun difference(x: Int) = sqrt((0..2).sumOf { color -> (mean(color, x..x) - strip[color]).let { it * it } })
 
-        val before = (STRIP.first - 1 downTo EDGE.first + INTO_FRAME).firstOrNull { difference(it) >= MIN_EDGE } ?: return null
+        val before =
+            (STRIP.first - 1 downTo EDGE.first + INTO_FRAME).firstOrNull { difference(it) >= MIN_EDGE } ?: return null
         val half = difference(before - INTO_FRAME) / 2
         val x = (STRIP.first - 1 downTo EDGE.first).firstOrNull { difference(it) >= half } ?: return null
         val inside = difference(x + 1)

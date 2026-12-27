@@ -217,7 +217,10 @@ class CardListPhone(
     }
 
     override fun swipe(x: Int, fromY: Int, toY: Int) {
-        check(abs(x - layout.swipeX - left + layout.left) <= 2 && min(fromY, toY) > layout.view.first && max(fromY, toY) < Drawing.HEIGHT)
+        check(
+            abs(x - layout.swipeX - left + layout.left) <= 2 && min(fromY, toY) > layout.view.first &&
+                max(fromY, toY) < Drawing.HEIGHT,
+        )
         val by = fromY - toY
         val isIgnored = ignored(moves.size)
         moves += if (isIgnored) 0 else by

@@ -74,7 +74,14 @@ class EnhancePlacesTest {
 
     @Test
     fun `they are not found on other screens`() {
-        for (file in listOf("levels-01", "wide-menu", "wide-level-list", "wide-skill-list", "wide-skill-result-2", "wide-level-result-2")) {
+        for (file in listOf(
+            "levels-01",
+            "wide-menu",
+            "wide-level-list",
+            "wide-skill-list",
+            "wide-skill-result-2",
+            "wide-level-result-2",
+        )) {
             val picture = AccountSamples.picture("$file.png")
             assertNull(places.button(picture), file)
             assertNull(places.recommended(picture), file)

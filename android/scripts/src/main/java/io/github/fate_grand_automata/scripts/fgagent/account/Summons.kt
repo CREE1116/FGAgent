@@ -333,7 +333,8 @@ class SummonWalk(
     /** Empty if nobody is picked up here, or if it can't be read */
     private fun pickup(): List<Int> {
         if (steady { reader.screen(it, SummonKind.SaintQuartz) } != SummonReader.Screen.Banner) return emptyList()
-        val button = look { menus.find(it, MenuWord.SummonOwned, OWNED_ROWS, 0..it.stage.width / 3) } ?: return emptyList()
+        val button =
+            look { menus.find(it, MenuWord.SummonOwned, OWNED_ROWS, 0..it.stage.width / 3) } ?: return emptyList()
         screen.tap(button.x, button.y)
         screen.wait(AFTER_ACT)
         waitUntil("The page about the servants who are picked up did not open", reader::isPageOpen)

@@ -11,8 +11,8 @@ import io.github.fate_grand_automata.scripts.locations.ServantLevelLocations
 import io.github.fate_grand_automata.scripts.locations.SkillLocations
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.lib_automata.Location
-import io.github.lib_automata.PlatformImpl
 import io.github.lib_automata.Pixels
+import io.github.lib_automata.PlatformImpl
 import io.github.lib_automata.RealScale
 import io.github.lib_automata.Region
 import io.github.lib_automata.Size

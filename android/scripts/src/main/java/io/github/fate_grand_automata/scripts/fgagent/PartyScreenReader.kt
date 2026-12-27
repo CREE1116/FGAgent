@@ -113,7 +113,13 @@ class PartyPlaces(cost: Pixels, mysticCode: Pixels) {
     internal fun cards(screen: Pixels, centerX: Int): List<Card> {
         val lefts = CARDS.map { centerX + it }
         val best = lefts.mapNotNull { left ->
-            val area = HudArea(left + COST_X - SLACK, COST_ROWS.first.toDouble(), cost.width * 2 + 2 * SLACK, COST_ROWS.count().toDouble())
+            val area =
+                HudArea(
+                    left + COST_X - SLACK,
+                    COST_ROWS.first.toDouble(),
+                    cost.width * 2 + 2 * SLACK,
+                    COST_ROWS.count().toDouble(),
+                )
 
             cost.findFast(screen.gray(area), 1)
         }.maxByOrNull { it.score }?.takeIf { it.score >= MIN_SCORE } ?: return emptyList()
@@ -124,7 +130,13 @@ class PartyPlaces(cost: Pixels, mysticCode: Pixels) {
 
     /** Where the picture of the Mystic Code is. `null` if the button isn't there, as in a party with changes */
     internal fun mysticCode(screen: Pixels): HudArea? {
-        val rows = HudArea(0.0, MYSTIC_CODE_ROWS.first.toDouble(), screen.width.toDouble(), MYSTIC_CODE_ROWS.count().toDouble())
+        val rows =
+            HudArea(
+                0.0,
+                MYSTIC_CODE_ROWS.first.toDouble(),
+                screen.width.toDouble(),
+                MYSTIC_CODE_ROWS.count().toDouble(),
+            )
         val text = mysticCode.findFast(screen.gray(rows), 2)?.takeIf { it.score >= MIN_SCORE } ?: return null
 
         return HudArea(

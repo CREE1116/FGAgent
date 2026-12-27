@@ -354,7 +354,16 @@ class MenuFinder(pictures: Map<String, Pixels>) {
             val height = mark.rows?.let { it.last - it.first } ?: (2 * SLACK)
             picture.crop(left, top, sample.width + 2 * SLACK, sample.height + height)
         }
-        val match = sample.findFast(area, if (mark.at == null) 2 else if (mark.rows != null) 1 else 0) ?: return null
+        val match = sample.findFast(
+            area,
+            if (mark.at == null) {
+                2
+            } else if (mark.rows != null) {
+                1
+            } else {
+                0
+            },
+        ) ?: return null
         val seen = area.part(match.x, match.y, sample.width, sample.height)
         val min = if (mark == MenuMark.CloseList) MIN_CLOSE_LIST else MIN_LOOK
         if (match.score < min || seen.mean() < MIN_SHARE_BRIGHT * sample.mean()) return null

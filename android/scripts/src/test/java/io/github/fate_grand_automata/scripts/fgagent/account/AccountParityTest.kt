@@ -38,7 +38,13 @@ open class AccountParityTest {
         val picture = AccountSamples.picture("lists-bronze-wide.png")
         val tiles = AccountSamples.readers.lists.read(picture, ListLayout.Skills)
 
-        assertEquals(List(3) { 20 to 1 } + List(2) { 30 to 1 } + List(2) { 25 to 1 } + List(3) { 20 to 1 }, tiles.map { it.maxLevel to it.level })
+        assertEquals(
+            List(3) { 20 to 1 } + List(2) { 30 to 1 } + List(2) { 25 to 1 } + List(3) { 20 to 1 },
+            tiles.map {
+                it.maxLevel to
+                    it.level
+            },
+        )
         assertEquals(List(10) { listOf(1, 0, 0) }, tiles.map { it.skills })
         assert(tiles.all { it.card != null })
     }

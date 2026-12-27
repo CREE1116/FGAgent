@@ -63,7 +63,15 @@ class MissionWalkTest {
         override fun look() = Drawing(intArrayOf(60, 30, 10), stage).run {
             if (at == "terminal") {
                 paste(SAMPLES.getValue("title_terminal"), MenuMark.TitleTerminal.at!!)
-                if (hasMissions) SAMPLES.getValue("missions_button").let { paste(it, notepad.x - it.width / 2, notepad.y - it.height / 2) }
+                if (hasMissions) {
+                    SAMPLES.getValue("missions_button").let {
+                        paste(
+                            it,
+                            notepad.x - it.width / 2,
+                            notepad.y - it.height / 2,
+                        )
+                    }
+                }
             }
             val isBetween = at == "result" && looksToResult-- > 0
             if (at == "missions" || isBetween) {

@@ -37,7 +37,12 @@ class LiveGameTest {
     private val menu = BattleSamples.asset("En/menu.png").let(GrayImage::of)
 
     private val buttons by lazy {
-        RaiseButtons(listOf("ok-kr", "ok").map { BattleSamples.asset("Kr/$it.png") }, BattleSamples.asset("Kr/close.png"))
+        RaiseButtons(
+            listOf("ok-kr", "ok").map {
+                BattleSamples.asset("Kr/$it.png")
+            },
+            BattleSamples.asset("Kr/close.png"),
+        )
     }
 
     private fun raiseWalk() = RaiseWalk(phone, AccountSamples.readers, buttons)

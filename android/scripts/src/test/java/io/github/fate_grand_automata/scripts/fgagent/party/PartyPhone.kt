@@ -52,7 +52,12 @@ class PartyPhone(
 
     private val at = when (width) {
         Drawing.WIDTH -> Places(
-            Point(1753, if (isBattle) 1050 else 1006), Point(207, 1048), Point(48, 1008), dots = 74, up = 0, off = 0,
+            Point(1753, if (isBattle) 1050 else 1006),
+            Point(207, 1048),
+            Point(48, 1008),
+            dots = 74,
+            up = 0,
+            off = 0,
         )
 
         2340 -> Places(Point(2087, 961), Point(334, 1003), Point(185, 946), dots = 70, up = 37, off = 7)

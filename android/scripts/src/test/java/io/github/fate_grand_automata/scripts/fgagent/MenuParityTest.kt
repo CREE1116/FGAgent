@@ -112,7 +112,11 @@ open class MenuParityTest {
         val isWide = width > 1300
         val lefts = listOf(43, 243, 443, 657, 858, 1057)
         for (place in taken.split(' ').filter { it.isNotEmpty() }) {
-            paste(marks.getValue("party_cost"), lefts[place.toInt()] + (if (isWide) 140 else 0), if (isWide) 570 else 595)
+            paste(
+                marks.getValue("party_cost"),
+                lefts[place.toInt()] + (if (isWide) 140 else 0),
+                if (isWide) 570 else 595,
+            )
         }
         paste(marks.getValue("party_mystic_code"), if (isWide) 190 else 105, if (isWide) 622 else 652)
 

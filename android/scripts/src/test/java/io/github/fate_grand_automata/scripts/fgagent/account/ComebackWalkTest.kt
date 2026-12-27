@@ -317,7 +317,12 @@ class ComebackWalkTest {
         assert(x in 113..360 && y in 580..850) { "$x, $y" }
         // The recommended embers, OK, Enhance, OK
         assertEquals(4, phone.buttons.size)
-        for ((button, tap) in listOf(Point(1633, 253), Point(1260, 947), Point(1711, 1003), Point(1264, 881)).zip(phone.buttons)) {
+        for ((button, tap) in listOf(
+            Point(1633, 253),
+            Point(1260, 947),
+            Point(1711, 1003),
+            Point(1264, 881),
+        ).zip(phone.buttons)) {
             assertTrue(tap.isNear(button), "$tap instead of $button")
         }
     }
