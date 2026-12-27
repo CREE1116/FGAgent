@@ -31,8 +31,6 @@ import torch.nn.functional as nnf
 from server.advisor import PolicyRunner
 from sheba import deck_builder as db
 from sheba import deck_net as dn
-from sheba.exp_architectures import ShebaResEnsemble, ShebaResSwiGLU, _load_445d_datasets
-from sheba.exp_v4_bench import DEFAULT_CACHE, _eval_predictions
 from simulator import CRAFT_ESSENCES
 
 STORY_CAL_PATH = Path("data/sheba_story_cal_400.npz")
@@ -120,7 +118,7 @@ def collect_story_cal(
 class CalibratedEnsemble(nn.Module):
     """Wraps a 3-seed ShebaResEnsemble with post-hoc logit temperature & bias calibration on the win-rate head."""
 
-    def __init__(self, ens: ShebaResEnsemble, temp: float = 1.0, bias: float = 0.0) -> None:
+    def __init__(self, ens: nn.Module, temp: float = 1.0, bias: float = 0.0) -> None:
         super().__init__()
         self.ens = ens
         self.temp = nn.Parameter(torch.tensor(float(temp), dtype=torch.float32))
@@ -149,6 +147,8 @@ def train_and_calibrate(
     dim: int = 128,
     depth: int = 2,
 ) -> None:
+    from sheba.exp_architectures import ShebaResEnsemble, ShebaResSwiGLU, _load_445d_datasets
+    from sheba.exp_v4_bench import DEFAULT_CACHE, _eval_predictions
     from sheba.exp_v4_train import FRIEND_DS_445D, _train_listnet_member
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -251,12 +251,14 @@ def main() -> None:
     parser.add_argument("--n-eval", type=int, default=4)
     parser.add_argument("--workers", type=int, default=max(1, min(6, (os.cpu_count() or 4) // 2)))
     parser.add_argument("--skip-collect", action="store_true")
+    parser.add_argument("--collect-only", action="store_true")
     parser.add_argument("--export-onnx", type=Path, default=CAL_ONNX_PATH)
     args = parser.parse_args()
 
     if not args.skip_collect or not STORY_CAL_PATH.exists():
         collect_story_cal(n_quests=args.quests, n_eval=args.n_eval, workers=args.workers)
-    train_and_calibrate(export_onnx=args.export_onnx)
+    if not args.collect_only:
+        train_and_calibrate(export_onnx=args.export_onnx)
 
 
 if __name__ == "__main__":
