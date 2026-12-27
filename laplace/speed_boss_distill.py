@@ -35,16 +35,23 @@ from simulator.quests import STORY_QUESTS, load_quest, load_quest_rules
 
 
 class _SpeedToTheEnd(_ToTheEnd):
-    """Rollout search with stronger turn-speed penalty so fast clears strictly beat turn-dragging."""
+    """Rollout search with turn-speed AND skill-animation penalty so fast, clean clears beat turn/skill-dragging."""
 
-    def __init__(self, *args: Any, turn_weight: float = 0.035, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, turn_weight: float = 0.035, skill_weight: float = 0.003, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.turn_weight = turn_weight
+        self.skill_weight = skill_weight
+
+    def _start(self, plan: Any, k: int) -> _PlanEnv:
+        env = super()._start(plan, k)
+        env.skills_used = sum(1 for a in plan if a < 36)
+        return env
 
     def _outcome(self, env: _PlanEnv) -> float:  # type: ignore[override]
         eng = env.eng
         if eng.state == "win":
-            return max(0.25, 1.0 - self.turn_weight * eng.turn)
+            sk = getattr(env, "skills_used", 0)
+            return max(0.25, 1.0 - self.turn_weight * eng.turn - self.skill_weight * sk)
         waves = [sum(e.max_hp + sum(e.break_bars) for e in w) for w in eng.waves]
         left = sum(waves[eng.wave_idx + 1 :]) + sum(
             e.hp + sum(e.break_bars[e.bars_broken :]) for e in eng.enemies if e.alive
@@ -57,17 +64,20 @@ def _plan_fast_turn(
     runner: PolicyRunner,
     *,
     turn_weight: float,
+    skill_weight: float,
     rounds: tuple[tuple[int, int], ...],
     seed: int,
 ) -> list[int]:
     if env.eng.state != "ongoing" or env.terminated or env.truncated:
         return []
-    return list(_SpeedToTheEnd(env, runner, rounds, seed, None, 2, False, turn_weight=turn_weight).best())
+    return list(
+        _SpeedToTheEnd(env, runner, rounds, seed, None, 2, False, turn_weight=turn_weight, skill_weight=skill_weight).best()
+    )
 
 
-def _collect_worker(task: tuple[str, int, int, str, float]) -> dict[str, Any]:
+def _collect_worker(task: tuple[str, int, int, str, float, float]) -> dict[str, Any]:
     """Run a chunk of episodes in one worker process."""
-    bucket, start_idx, count, base_onnx, turn_weight = task
+    bucket, start_idx, count, base_onnx, turn_weight, skill_weight = task
     runner = PolicyRunner(base_onnx)
     sheba_sess = None
     if bucket == "boss":
@@ -133,7 +143,12 @@ def _collect_worker(task: tuple[str, int, int, str, float]) -> dict[str, Any]:
             mask = env.action_masks()
             if not plan_queue:
                 plan_queue = _plan_fast_turn(
-                    env, runner, turn_weight=turn_weight, rounds=rounds, seed=seed + env.eng.turn * 31
+                    env,
+                    runner,
+                    turn_weight=turn_weight,
+                    skill_weight=skill_weight,
+                    rounds=rounds,
+                    seed=seed + env.eng.turn * 31,
                 )
             act = plan_queue.pop(0) if plan_queue else int(runner.best_actions(obs[None], mask[None])[0])
             if not mask[act]:
@@ -171,15 +186,20 @@ def collect_demos(
     farming_eps: int = 80,
     normal_eps: int = 80,
     boss_eps: int = 36,
+    skill_weight: float = 0.003,
     base_onnx: str = "models/fgo_sim_token_v1_best.onnx",
     out_path: Path = Path("data/speed_boss_dagger_v2.npz"),
     workers: int = 4,
 ) -> Path:
-    tasks: list[tuple[str, int, int, str, float]] = []
+    tasks: list[tuple[str, int, int, str, float, float]] = []
     chunk = max(4, min(10, farming_eps // max(1, workers)))
-    for bucket, total, tw in (("farming", farming_eps, 0.04), ("normal", normal_eps, 0.03), ("boss", boss_eps, 0.012)):
+    for bucket, total, tw, sw in (
+        ("farming", farming_eps, 0.045, skill_weight),
+        ("normal", normal_eps, 0.032, skill_weight * 0.8),
+        ("boss", boss_eps, 0.012, skill_weight * 0.2),
+    ):
         for start in range(0, total, chunk):
-            tasks.append((bucket, start, min(chunk, total - start), base_onnx, tw))
+            tasks.append((bucket, start, min(chunk, total - start), base_onnx, tw, sw))
 
     all_obs, all_masks, all_acts = [], [], []
     stats: dict[str, list[int]] = {"farming": [], "normal": [], "boss": []}
@@ -230,6 +250,7 @@ def distill(
     batch_size: int = 256,
     lr: float = 1.5e-4,
     kl_coef: float = 0.20,
+    obs_noise: float = 0.10,
     device: str = "auto",
 ) -> None:
     from sb3_contrib import MaskablePPO
@@ -276,7 +297,12 @@ def distill(
         for s in range(0, n, batch_size):
             idx = perm[s : s + batch_size]
             idx_cpu = idx.cpu().numpy()
-            dist = policy.get_distribution(X[idx], action_masks=M[idx_cpu])
+            xb = X[idx]
+            # Simulate real-app partial observability (SimpleBuffTracker misses some enemy/NP buffs)
+            if obs_noise > 0.0:
+                drop = (torch.rand_like(xb) < obs_noise * 0.15)
+                xb = xb.masked_fill(drop, 0.0)
+            dist = policy.get_distribution(xb, action_masks=M[idx_cpu])
             logits = dist.distribution.logits
             ce = nnf.cross_entropy(logits, Y[idx])
             p_base = nnf.softmax(base_logits[idx], dim=-1)
@@ -356,6 +382,8 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=16)
     parser.add_argument("--kl", type=float, default=0.20)
     parser.add_argument("--lr", type=float, default=1.5e-4)
+    parser.add_argument("--skill-weight", type=float, default=0.003)
+    parser.add_argument("--obs-noise", type=float, default=0.10)
     parser.add_argument("--device", type=str, default="auto")
     parser.add_argument("--save-zip", type=Path, default=Path("models/experiments/laplace_token_v2_speed.zip"))
     parser.add_argument("--save-onnx", type=Path, default=Path("models/experiments/laplace_token_v2_speed.onnx"))
@@ -367,6 +395,7 @@ def main() -> None:
                 farming_eps=args.farming_eps,
                 normal_eps=args.normal_eps,
                 boss_eps=args.boss_eps,
+                skill_weight=args.skill_weight,
                 out_path=args.demo_path,
                 workers=args.workers,
             )
@@ -380,6 +409,7 @@ def main() -> None:
             epochs=args.epochs,
             lr=args.lr,
             kl_coef=args.kl,
+            obs_noise=args.obs_noise,
             device=args.device,
         )
     benchmark(v2_onnx=args.save_onnx)
