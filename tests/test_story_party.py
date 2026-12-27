@@ -478,4 +478,4 @@ def test_limited_battles():
     battles = {b.key: b for b in load_battles()}
     assert battles["3000403/1"].limited  # only Mash and one more
     assert not battles[BATTLE].limited and not battles["2000303/4"].limited  # the support has to be at the front, as always
-    assert sum(b.limited for b in battles.values()) == 310
+    assert sum(b.limited for b in battles.values()) == 388

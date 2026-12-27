@@ -24,7 +24,7 @@
 .\.venv\Scripts\python.exe -m harness.game_data update   # 받아서 앱의 파일까지 모두 다시 만들기 (10분쯤, 처음에는 더 걸림)
 ```
 
-`update`가 하는 일은 순서대로 15가지입니다. 앞의 결과를 뒤에서 쓰므로 하나씩 따로 돌리지 않는 것이 좋습니다. 중간에 멈추면 몇 번째였는지 알려 주고, 고친 뒤 `update --from <번호>`로 이어 갑니다.
+`update`가 하는 일은 순서대로 17가지입니다. 앞의 결과를 뒤에서 쓰므로 하나씩 따로 돌리지 않는 것이 좋습니다. 중간에 멈추면 몇 번째였는지 알려 주고, 고친 뒤 `update --from <번호>`로 이어 갑니다.
 
 | 번호 | 만드는 것 |
 |---|---|
@@ -33,16 +33,17 @@
 | 6 | 주간 미션의 단어, 프리 퀘스트와 요일 퀘스트의 적, 챕터 배너 |
 | 7~8 | 스토리 전투. 새 챕터는 스스로 찾아 받음 |
 | 9~15 | 퀘스트 이름의 글자, 얼굴, 그림, 목록, 파티, 전투 표 (앱이 쓰는 형태) |
+| 16~17 | 앱과 PC가 같은 답을 내는지 비교하는 시험 자료 |
 
 Windows의 Noto Sans KR 글꼴이 있어야 합니다. 모델은 건드리지 않습니다.
 
 확인할 것:
 
 - `git diff --stat`에서 서번트와 전투의 수가 늘기만 했는지 봅니다. 줄었으면 원본이 바뀐 것입니다.
-- `... is left out: unsupported enemy class ...`가 나온 전투는 시뮬레이터가 모르는 적이 있어 뺀 것입니다. 앱은 그 전투를 처음 보는 전투처럼 싸웁니다.
+- `... is left out: unsupported enemy class ...`가 나온 전투는 시뮬레이터가 모르는 적이 있어 뺀 것입니다. 앱은 그 전투를 처음 보는 전투처럼 싸우고, 학습용 목록(`story_db.list_battles`)에도 나오지 않습니다.
 - `6번`이 모르는 미션 문장이나 단어를 알려 주면 `harness/missions.py`의 `SENTENCES`나 `TRAITS`에 더합니다.
 - `parse_servant(데이터, skipped=목록)`으로 새 서번트의 스킬 중 시뮬레이터가 모르는 효과가 있는지 봅니다. 있으면 [KNOWN_GAPS.md](../simulator/docs/KNOWN_GAPS.md)에 적고, 전투를 좌우하는 효과면 학습 전에 시뮬레이터에 넣습니다.
-- 전투 표를 다시 만들면 앱과 PC를 비교하는 자료(`android/scripts/src/test/resources/ai`)도 함께 바뀝니다. 아래 3단계의 시험을 꼭 돌립니다.
+- 앱과 PC를 비교하는 자료(`android/scripts/src/test/resources`의 `ai`와 `decks`)도 함께 바뀝니다. 아래 3단계의 시험을 꼭 돌립니다.
 
 ## 2단계: 모델 재학습
 
@@ -97,10 +98,13 @@ Windows의 Noto Sans KR 글꼴이 있어야 합니다. 모델은 건드리지 �
 
 ## 3단계: 확인과 배포
 
-1. 시험: `.\.venv\Scripts\python.exe -m pytest -q`, `android` 폴더에서 `.\gradlew.bat spotlessCheck :scripts:test :app:testCiUnitTest`
-2. APK: `android` 폴더에서 `.\gradlew.bat :app:assembleDebug`
-3. 바뀐 것을 [PATCH_NOTES.md](PATCH_NOTES.md)에 적습니다.
-4. 커밋과 푸시, 배포는 사람이 확인한 뒤에 합니다.
+1. 서번트, 전투, 챕터의 수를 적어 둔 시험의 숫자를 새 수로 바꿉니다. 늘어난 만큼만 바꾸고, 줄었으면 이유부터 찾습니다.
+   - PC: `test_simulator_fidelity.py`, `test_android_parity.py`, `test_story_db_and_classes.py`, `test_story_party.py`
+   - 앱: `StoryFinderTest.kt`, `DeckParityTest.kt`
+2. 시험: `.\.venv\Scripts\python.exe -m pytest -q`, `android` 폴더에서 `.\gradlew.bat spotlessCheck :scripts:test :app:testCiUnitTest`
+3. APK: `android` 폴더에서 `.\gradlew.bat :app:assembleDebug`
+4. 바뀐 것을 [PATCH_NOTES.md](PATCH_NOTES.md)에 적습니다.
+5. 커밋과 푸시, 배포는 사람이 확인한 뒤에 합니다.
 
 ## 앱에서 받는 업데이트
 

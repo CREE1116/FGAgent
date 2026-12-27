@@ -216,7 +216,7 @@ def export(folder: Path = FOLDER) -> int:
     total = 0
     for war in story_db.list_wars():
         lines = []
-        for meta in story_db.list_battles(war_id=war):
+        for meta in story_db.list_battles(war_id=war, playable=False):
             battle = story_db.get_battle(meta["quest_id"], meta["phase"])
             try:
                 waves = _waves(battle)

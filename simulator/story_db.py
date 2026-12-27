@@ -12,7 +12,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from .models import Enemy
+from .formulas import VALID_CLASSES
+from .models import Enemy, normalize_class_name
 from .quests import load_quest, load_quest_field
 
 DEFAULT_DB_DIR = Path(__file__).resolve().parents[1] / "data" / "story_quests"
@@ -74,15 +75,29 @@ def _read_index(path: Path, mtime_ns: int) -> tuple[dict[str, Any], ...]:
                  for q in war["quests"] for phase in sorted(q["phases"], key=int))
 
 
+@lru_cache(maxsize=None)
+def _unplayable(path: Path, mtime_ns: int) -> frozenset[str]:
+    """The keys of the battles against an enemy whose class the simulator does not have: load_quest can't read them."""
+    return frozenset(f"{q['id']}/{phase}" for q in _read_war(path, mtime_ns)["quests"] for phase, battle in q["phases"].items()
+                     if any(normalize_class_name(e["svt"]["className"]) not in VALID_CLASSES
+                            for stage in battle.get("stages") or () for e in stage.get("enemies") or ()))
+
+
 def _war_file(war_id: int, db_dir: str | Path) -> tuple[Path, int]:
     path = war_path(war_id, db_dir).resolve()
     return path, path.stat().st_mtime_ns
 
 
-def list_battles(db_dir: str | Path = DEFAULT_DB_DIR, *, war_id: int | None = None) -> list[dict[str, Any]]:
+def list_battles(
+    db_dir: str | Path = DEFAULT_DB_DIR, *, war_id: int | None = None, playable: bool = True,
+) -> list[dict[str, Any]]:
     """What get_battle_meta tells, of every saved battle or those of one war. Without `war_id` the first call reads all
-    the files."""
-    return [dict(b) for war in list_wars(db_dir) if war_id is None or war == war_id for b in _read_index(*_war_file(war, db_dir))]
+    the files.
+
+    Battles against an enemy of a class that is too new for the simulator are only listed with `playable=False`, so that
+    whoever draws from this list never gets one that load_quest can't read."""
+    files = [_war_file(war, db_dir) for war in list_wars(db_dir) if war_id is None or war == war_id]
+    return [dict(b) for file in files for b in _read_index(*file) if not playable or b["key"] not in _unplayable(*file)]
 
 
 def _find(quest_id: int, phase: int, db_dir: str | Path) -> tuple[tuple[Path, int], dict[str, Any]]:

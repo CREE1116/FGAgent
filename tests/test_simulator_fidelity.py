@@ -2523,7 +2523,7 @@ def test_audit_accounts_for_every_skipped_effect(capsys):
     from simulator import audit
     audit.main(str(DATA / "atlas_servants_na.json"))  # raises if its categories do not add up to what the parser skips
     servants, read, skipped = (int(n) for n in re.findall(r"\d+", capsys.readouterr().out)[:3])
-    assert servants == 423 and read >= 5690 and skipped <= 110
+    assert servants == 424 and read >= 5690 and skipped <= 110
 
 
 def test_resistances_fields_and_traits_survive_random_battles_and_replays(tmp_path):
@@ -2610,7 +2610,7 @@ def chosen_and_random(name, k=2):
 def test_na_coverage_and_the_branches_that_are_read():
     from simulator import audit
     skipped = [f for data in atlas() for _, f in audit.skipped_functions(data)]
-    assert len(skipped) == 46 and not any(audit.categorize(f) == 3 for f in skipped)
+    assert len(skipped) == 47 and not any(audit.categorize(f) == 3 for f in skipped)
     assert [e.roll for e in chosen_and_random("Elisabeth Báthory (Brave)")] == [
         pytest.approx((i / 5, (i + 1) / 5)) for i in range(5)]
     assert [(e.roll, e.card) for e in parse_servant(by_number(346)).skills[2].effects if e.roll] == [((0, 0.5), A), ((0.5, 1), B)]

@@ -1162,8 +1162,12 @@ v9 모델, 미리 보기 없음, 파티 후보 8개이고, **게임이 아니라
 42번의 1단계를 명령 하나로 묶었습니다: `python -m harness.game_data update`. 결과는 `pack`으로 묶고, 사용자가 하라고 하면 `publish`로 GitHub 릴리스에 올립니다. 앱은 알림만 띄우고 `받기`를 눌러야 받습니다. 자세한 것은 [`docs/GAME_UPDATE.md`](GAME_UPDATE.md)에 있습니다.
 
 ### Antigravity가 알아 둘 것
-- `update`는 `data/`와 `simulator/data/`를 다시 씁니다. **학습하는 도중에는 돌리지 않습니다.** 아직 실제 저장소에서는 돌리지 않았고, 사본에서 확인만 했습니다.
-- 사본에서 나온 차이: 서번트 1기(Phantasmoon) 추가, 스토리 전투 137개(챕터 300, 402, 403, 404) 추가. 있던 서번트의 값은 바뀐 것이 없습니다. 넣을 때를 정해 주세요.
+- `update`는 `data/`와 `simulator/data/`를 다시 씁니다. **학습하는 도중에는 돌리지 않습니다.**
+- **2026-12-27에 사용자가 하라고 해서 실제 저장소에서 돌렸습니다.** 서번트 1기(Phantasmoon, 도감 431번) 추가로 NA 423명 → 424명, 스토리 전투 137개(챕터 300, 402, 403, 404) 추가로 1,195개 → 1,332개. 있던 서번트와 전투의 값은 하나도 바뀌지 않았습니다.
+- **전과 점수를 비교할 때 주의:** `sheba/deck_net.py`와 `trismegistus/campaign_env.py`는 스토리 전투 목록 전체에서 뽑으므로, **시드가 같아도 뽑히는 전투가 전과 다릅니다.** 지금까지의 점수(시바 벤치, 캠페인 120회 등)와 새 점수를 바로 비교하지 말고, 지금 모델도 새 데이터로 다시 재서 비교하세요. 이미 저장한 데이터셋(`*.npz`)은 그대로 쓸 수 있습니다. 정해 둔 보스 12종(`all_story`)은 바뀌지 않았습니다.
+- Phantasmoon은 목록의 423번째라 `atlas_na_train`(앞 360명)은 그대로이고 `atlas_na_unseen`이 63명에서 64명이 됩니다. 재학습은 하지 않았습니다.
+- Phantasmoon의 카드 종류 변경(`overwriteSvtCardType`)은 시뮬레이터가 읽지 않습니다([KNOWN_GAPS.md](../simulator/docs/KNOWN_GAPS.md)). 이 서번트로 학습하기 전에 넣는 것이 좋습니다.
 - `simulator.fetch_trigger_skills`와 `fetch_np_variants`는 **NA와 JP 자료를 함께** 줘야 합니다. NA만 주면 스킬 81개와 서번트 2명의 보구가 사라집니다. `update`는 둘 다 줍니다.
-- 챕터 404의 전투 2개는 적의 클래스 `beastEresh`를 시뮬레이터가 몰라서 뺐습니다. `simulator/quests.py`에 넣어 주시면 다음 `update`에서 들어갑니다.
+- 챕터 404의 전투 2개(`4000416/5`, `4000416/6`)는 적의 클래스 `beastEresh`를 시뮬레이터가 몰라서 뺐습니다. `simulator/models.py`의 적 클래스에 넣어 주시면 다음 `update`에서 들어갑니다.
+- **`simulator/story_db.py`를 고쳤습니다:** `list_battles()`는 이제 `load_quest`가 읽을 수 있는 전투만 줍니다. 그대로 두면 학습하다가 위의 두 전투를 뽑는 순간 `ValueError`로 멈춥니다. 빠진 것까지 보려면 `playable=False`를 주세요.
 - 모델 파일도 묶음에 들어갑니다. **입력 크기가 바뀌면 `SCHEMA`를 올리고 새 APK를 내야** 하니 바꾸기 전에 알려 주세요.

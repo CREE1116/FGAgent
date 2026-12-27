@@ -273,6 +273,21 @@ def test_builder_writes_what_the_loader_reads(atlas, tmp_path, capsys):
         story_db.load_battle_waves(1000004, 1, tmp_path)
 
 
+def test_battles_of_classes_that_are_too_new_are_not_listed(atlas, tmp_path):
+    """Training draws from this list. One battle that load_quest can't read would end it."""
+    build(tmp_path, "--wars", "100")
+    listed = [b["key"] for b in story_db.list_battles(tmp_path)]
+    assert listed == [b["key"] for b in story_db.list_battles(tmp_path, war_id=100)] == ["1000001/1", "1000001/2", "1000002/2"]
+    assert [b["key"] for b in story_db.list_battles(tmp_path, playable=False)] == [*listed, "1000004/1"]
+    assert story_db.get_battle_meta(1000004, 1, tmp_path)["key"] == "1000004/1"  # what is known of it can still be read
+
+
+def test_every_listed_battle_can_be_loaded():
+    for war in story_db.list_wars():
+        for b in story_db.list_battles(war_id=war):
+            assert story_db.load_battle_waves(b["quest_id"], b["phase"])[0], b["key"]
+
+
 def test_pillar_battle_from_the_database_is_playable(atlas, tmp_path):
     build(tmp_path, "--wars", "100")
     waves, field = story_db.load_battle_waves(1000001, 2, tmp_path)
@@ -455,7 +470,7 @@ def android_battles(android_file):
 def test_the_android_file_has_every_battle(android_file, android_battles):
     assert android_file.stat().st_size < 150_000
     metas = story_db.list_battles()
-    assert len(android_battles) == len(metas) == 1195 and len({b["warId"] for b in android_battles}) == 23
+    assert len(android_battles) == len(metas) == 1332 and len({b["warId"] for b in android_battles}) == 27
     names = {"key": "key", "warId": "war_id", "krName": "kr_name", "enName": "en_name", "recommendLv": "recommend_lv",
              "ap": "ap", "totalPhases": "total_phases", "hasGuestSupport": "has_guest_support",
              "hasPartyRestriction": "has_party_restriction"}

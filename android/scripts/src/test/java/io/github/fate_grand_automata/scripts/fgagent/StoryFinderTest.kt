@@ -134,7 +134,7 @@ class StoryFinderTest {
             assertTrue(shares.zipWithNext().all { (before, after) -> before < after })
             assertTrue(shares.all { it >= 0 && it < 1 })
         }
-        assertEquals(23, places.values.distinctBy { it.chapter }.size)
+        assertEquals(27, places.values.distinctBy { it.chapter }.size)
     }
 
     @Test

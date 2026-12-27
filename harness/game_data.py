@@ -83,7 +83,7 @@ def servants_of(region: str) -> Path:
 
 def steps(assets: Path) -> list[tuple[str, list[str]]]:
     """What to run, in this order: each one needs what those before it have written"""
-    out = assets.as_posix()
+    out, compared = assets.as_posix(), "android/scripts/src/test/resources"
     # What is in both counts as in the first
     servants, newer = str(servants_of("NA")), str(servants_of(SERVER_WITH_ALL))
     return [
@@ -102,6 +102,9 @@ def steps(assets: Path) -> list[tuple[str, list[str]]]:
         ("Lists for the app", ["-m", "harness.port_account", "assets", out]),
         ("Parties for the app", ["-m", "harness.port_decks", "assets", out]),
         ("Battle tables for the app", ["scripts/export_android_tables.py", "--tables", f"{out}/ai/fgo_android_tables.json"]),
+        # What Python makes of the new files. The tests of the app have to get the same
+        ("Moves to compare the app with", [f"{compared}/ai/export_policy_parity.py", f"{out}/ai/fgo_sim_ppo_v9_best.onnx"]),
+        ("Parties to compare the app with", ["-m", "harness.port_decks", "samples", f"{compared}/decks"]),
     ]
 
 

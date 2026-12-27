@@ -65,7 +65,7 @@ def skill_vector(skill, level, field=()):
 def test_every_servant_is_there(files, tables, records):
     assert files[0].stat().st_size < 1_500_000
     assert (tables["obs_dim"], tables["num_actions"]) == (OBS_DIM, NUM_ACTIONS) == (338, 56)
-    assert len(records) == 423 + 1 and len({d["id"] for d in records}) == len(records)
+    assert len(records) == 424 + 1 and len({d["id"] for d in records}) == len(records)
     keys = ("id", "collectionNo", "name", "className", "rarity", "hpMax", "atkMax")
     assert [[s[k] for k in ("id", "no", "name", "class", "rarity", "hp", "atk")] for s in tables["servants"]] == [
         [d[k] for k in keys] for d in records]

@@ -26,5 +26,5 @@ def test_what_the_model_sees_of_a_boss():
 def test_file(tmp_path):
     assert port_story.main([str(tmp_path), "--every", "600"]) == 0
     data = json.loads((tmp_path / "story_enemies.json").read_text(encoding="utf-8"))
-    assert [b["key"] for b in data["battles"]][-1] == "config" and len(data["battles"]) == 3
+    assert [b["key"] for b in data["battles"]][-1] == "config" and len(data["battles"]) == len(range(0, len(BATTLES), 600)) + 1
     assert all(len(look["expected"]) == 4 + 3 * 17 for b in data["battles"] for look in b["looks"])

@@ -9,6 +9,7 @@ font (Noto Sans KR) that looks almost like that of the game. The FGAgent app has
 from __future__ import annotations
 
 import json
+import re
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -37,7 +38,8 @@ SIZE, SPACE, HALF, MAX_W = 28 * 2 / 3, 0.36, 0.55, 312.0
 NARROW = "《》【】・"  # these are half as wide in the game
 
 FLOOR = 50  # the letters are white and the row has a strong colour, so its darkest channel is below this
-MIN_INK, GAP = 50, 27  # a column with a letter in it, and the widest space inside a name
+MIN_INK, GAP = 50, 27  # a column with a letter in it, and the widest space inside a usual name
+BESIDE = 10  # pixels that a gap may be wider than its spaces
 ROWS, ROW_GAP = (10, 25), 3  # pixels at height 720 of a line of letters, and of a gap inside of it
 WIDTH_OFF = 5, 0.03  # pixels, or a share of the width, that a name may differ
 SLACK = 3  # pixels that a letter may be off, one more or less than the letter before
@@ -150,12 +152,18 @@ def steady(frame: Frame, at: Point) -> Point | None:
     return None
 
 
-def _line(frame: Frame, at: Point) -> _Line | None:
+def _gap(name: str) -> int:
+    """The widest space inside this name. One has a blank in place of a word: "설령, 그것이       라고 해도"."""
+    return max(GAP, round(max(map(len, re.findall(" +", name)), default=0) * SPACE * SIZE) + BESIDE)
+
+
+def _line(frame: Frame, at: Point, gap: int = GAP) -> _Line | None:
+    """What comes after more than `gap` pixels without a letter is something else."""
     ink = _ink(frame.crop_colour(NAME.shift(*at)))
     columns = np.flatnonzero(ink.max(axis=0) >= MIN_INK)
     if not len(columns):
         return None
-    ends = np.flatnonzero(np.diff(columns) > GAP)
+    ends = np.flatnonzero(np.diff(columns) > gap)
     end = columns[ends[0]] if len(ends) else columns[-1]
     side = 12
     ink = cv2.copyMakeBorder(ink, 2, 2, side, side, cv2.BORDER_CONSTANT)
@@ -164,10 +172,12 @@ def _line(frame: Frame, at: Point) -> _Line | None:
 
 def scores(frame: Frame, at: Point, names: Sequence[str]) -> list[tuple[float, str]]:
     """How well each name fits the row, the best first. `at` is from `steady`."""
-    line, known = _line(frame, at), letters()
-    if line is None:
+    known = letters()
+    lines = {gap: _line(frame, at, gap) for gap in {_gap(name) for name in names}}
+    if any(line is None for line in lines.values()):
         return []
-    return sorted(((line.score(name, known), name) for name in names if all(c == " " or c in known for c in name)), reverse=True)
+    return sorted(((lines[_gap(name)].score(name, known), name) for name in names if all(c == " " or c in known for c in name)),
+                  reverse=True)
 
 
 def read_names(frame: Frame, at: Point, names: Sequence[str]) -> list[str]:

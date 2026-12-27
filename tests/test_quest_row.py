@@ -114,6 +114,13 @@ def test_every_name_of_the_story_is_read(part):
     assert several <= 3
 
 
+def test_a_name_with_a_blank_in_it():
+    name = "설령, 그것이       라고 해도"
+    assert name in NAMES and q._gap(name) > q.GAP
+    assert {q._gap(other) for other in NAMES if other != name} == {q.GAP}
+    assert q.read_quest(drawn_row(name), AT).name == name
+
+
 def test_the_battle_follows_from_the_arrows():
     quests = q._by_name()
     name = next(n for n, bs in quests.items() if len({b.key.split("/")[0] for b in bs}) == 1 and len(bs) == bs[0].phases == 4)

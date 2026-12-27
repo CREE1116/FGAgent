@@ -190,9 +190,12 @@ class QuestRowReader(private val letters: QuestLetters, battles: List<StoryBattl
 
     /** How well each name fits, the best first */
     internal fun scores(screen: Pixels, at: Location): List<Pair<String, Double>> {
-        val line = line(screen, at) ?: return emptyList()
+        val part = ink(screen, at, NAME) ?: return emptyList()
+        val lines = quests.keys.map(::gap).distinct().associateWith { gap ->
+            NameLine.of(letters, part, gap) ?: return emptyList()
+        }
 
-        return quests.keys.filter(letters::hasAll).map { it to line.score(it) }
+        return quests.keys.filter(letters::hasAll).map { it to lines.getValue(gap(it)).score(it) }
             .sortedWith(compareByDescending<Pair<String, Double>> { it.second }.thenByDescending { it.first })
     }
 
@@ -213,12 +216,6 @@ class QuestRowReader(private val letters: QuestLetters, battles: List<StoryBattl
                 max((0..2).minOf { c -> screen[left + i % width, top + i / width, c] } - FLOOR, 0).toFloat()
             },
         )
-    }
-
-    /** @param at see [steady] */
-    private fun line(screen: Pixels, at: Location): NameLine? {
-        val part = ink(screen, at, NAME) ?: return null
-        return NameLine.of(letters, part, GAP)
     }
 
     // -- the progress -----------------------------------------------------------------------------
@@ -260,36 +257,48 @@ class QuestRowReader(private val letters: QuestLetters, battles: List<StoryBattl
         return found
     }
 
-    private companion object {
-        const val SCRIPT_TO_IMAGE = 0.5
+    internal companion object {
+        /** The widest space inside this name. One has a blank in place of a word: "설령, 그것이       라고 해도". */
+        fun gap(name: String): Int {
+            val spaces = SPACES.findAll(name).maxOfOrNull { it.value.length } ?: 0
+
+            return max(GAP, (spaces * NameLine.SPACE * NameLine.SIZE).round() + BESIDE)
+        }
+
+        private val SPACES = Regex(" +")
+
+        private const val SCRIPT_TO_IMAGE = 0.5
 
         // From where to tap for the quest, in script coordinates. See [steady]
-        val NAME = HudArea(155.0, -157.0, 706.0, 56.0)
+        private val NAME = HudArea(155.0, -157.0, 706.0, 56.0)
 
         /** Through the points of the arrows. There is one for each battle of the quest. */
-        val PROGRESS = HudArea(436.0, 10.0, 372.0, 10.0)
+        private val PROGRESS = HudArea(436.0, 10.0, 372.0, 10.0)
 
         /** Has all of the name wherever the mark is, and the end of a label above it */
-        val AROUND = HudArea(155.0, -175.0, 706.0, 85.0)
+        private val AROUND = HudArea(155.0, -175.0, 706.0, 85.0)
 
-        const val FLOOR = 50
-        const val MIN_INK = NameLine.MIN_INK
+        private const val FLOOR = 50
+        private const val MIN_INK = NameLine.MIN_INK
 
         /** Pixels of a line of letters, and of a gap inside of it */
-        val ROWS = 10..25
-        const val ROW_GAP = 3
+        private val ROWS = 10..25
+        private const val ROW_GAP = 3
+
+        /** The widest space inside of a usual name, and how much wider than its spaces a gap may be */
         const val GAP = 27
+        private const val BESIDE = 10
 
         // See `quest_row.py`
-        const val MIN_SCORE = 0.70
-        const val MIN_LEAD = 0.008
+        private const val MIN_SCORE = 0.70
+        private const val MIN_LEAD = 0.008
 
-        const val MIN_ARROW = 6
+        private const val MIN_ARROW = 6
 
         /** A chest covers the arrows after them. */
-        const val ROOM = 7
-        val WON_HUE = 95..115
-        const val WON_SATURATION = 110
-        const val DARK = 150
+        private const val ROOM = 7
+        private val WON_HUE = 95..115
+        private const val WON_SATURATION = 110
+        private const val DARK = 150
     }
 }

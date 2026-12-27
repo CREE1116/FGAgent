@@ -260,7 +260,7 @@ class DeckParityTest {
     @Test
     fun `every servant and battle can be used`() {
         assertEquals(12, Decks.book.bosses.size)
-        assertEquals(23, Decks.stories.wars.size)
+        assertEquals(27, Decks.stories.wars.size)
         for (battle in Decks.stories.wars.flatMap { it.battles }) {
             assertTrue(battle.title.isNotBlank(), battle.key)
             assertTrue(Decks.stories.quest(battle).waves.isNotEmpty())
