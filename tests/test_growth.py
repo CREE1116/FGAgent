@@ -11,6 +11,7 @@ import pytest
 from trismegistus import trismegistus_v2 as tm
 from harness import growth, tools
 from harness.materials import ITEM_KEYS, LORE, ascension_cost, skill_cost
+from harness.party_setup import member, total_cost
 from test_harness import needs_faces
 from test_harness_tools import box, data, error
 
@@ -22,8 +23,9 @@ def servant(name, level, cap, skills=(1, 1, 1), **more):
     return {"name": name, "level": level, "np_level": 1, "skill_levels": list(skills), "_max_level": cap, **more}
 
 
-BEGINNER = [servant("mash", 20, 40), servant("Euryale", 30, 30), servant("arash", 12, 20), servant("cu_chulainn", 25, 30),
-            servant("Medea", 10, 30), servant("Hans Christian Andersen", 5, 25), servant("ushiwakamaru", 8, 30)]
+# Before the first ascension only the first skill is open
+BEGINNER = [servant("mash", 20, 40), servant("Euryale", 30, 30, _locked_skills=[2, 3]), servant("arash", 12, 20),
+            servant("cu_chulainn", 25, 30), servant("Medea", 10, 30), servant("Hans Christian Andersen", 5, 25), servant("ushiwakamaru", 8, 30)]
 
 
 @pytest.fixture
@@ -35,6 +37,18 @@ def account(tmp_path):
         return path
 
     return write
+
+
+@pytest.fixture
+def rated(monkeypatch):
+    """Takes the place of Sheba where only what the harness does with its ratings is checked, so that a new model breaks none of
+    these tests. Every level of somebody in the party helps a little, 40 of them by 4%, and those of the third skill the most."""
+    def rate(encoder, parties):
+        wins = [sum(o.level + sum(n * level for n, level in enumerate(o.servant.skill_levels, start=1)) for o in who) / 1000
+                for who, _ in parties]
+        return np.array([(win, win / 2) for win in wins])
+
+    monkeypatch.setattr(growth, "_rate", rate)
 
 
 def seen(roster, quest=HARD, **known):
@@ -96,13 +110,17 @@ def test_the_skill_that_helps_most_is_raised(account):
     assert not look.state.candidates[0].can_skill_now and look.skills == (None,)
 
 
-def test_what_is_missing_for_the_party(account):
+def test_what_is_missing_for_the_party(account, rated, monkeypatch):
     look = growth.outlook(account(), HARD)
     assert look.state.has_mat_shortage and "archer" in look.classes  # Euryale cannot go on without them
     look = growth.outlook(account(_items=EVERYTHING), HARD)
     assert not look.state.has_mat_shortage and not look.classes
     # In its lessons embers and QP came first
     assert not seen(account(embers=0)).has_mat_shortage and not seen(account(qp=1000)).has_mat_shortage
+    # Nobody needs materials who would change nothing with them
+    monkeypatch.setattr(growth, "MIN_GAIN", 0.9)
+    look = growth.outlook(account(), HARD)
+    assert not look.state.has_mat_shortage and not look.classes
 
 
 def test_without_embers(account):
@@ -126,10 +144,12 @@ def test_the_smallest_account(account):
 
 
 @needs_faces
-def test_the_cost_of_a_party_counts(account):
-    free = seen(account())
-    tight = seen(account(_party_limit=30), HARD)
-    assert tight.current_strength <= free.current_strength + 1e-6
+def test_the_cost_of_a_party_counts(account, rated):
+    def cost(now):
+        return total_cost([member(o.entry.key) for o in now.party[0]])
+
+    free, tight = growth.standing(account(), HARD), growth.standing(account(_party_limit=30), HARD)
+    assert cost(tight) <= 30 < cost(free) and tight.strength < free.strength  # Hans has to come instead of Medea
     with pytest.raises(ValueError, match="cost"):
         seen(account([s for s in BEGINNER if s["name"] != "mash"], _party_limit=3), HARD)
 
@@ -148,7 +168,7 @@ def step_for(account, action, items=EVERYTHING, **known):
     return growth.as_step(growth.outlook(account(_items=items), HARD, **known), action)
 
 
-def test_every_action_has_its_tools(account):
+def test_every_action_has_its_tools(account, rated):
     level = step_for(account, tm.ACTION_LEVEL_BASE + [c.can_level_now for c in seen(account()).candidates].index(True))
     assert [name for name, _ in level.calls] == ["open_screen", "enhance_servant_embers"]
     assert level.calls[0][1]["screen"] == "servant_level" and level.spends == ("embers", "qp")
@@ -165,7 +185,7 @@ def test_every_action_has_its_tools(account):
     assert json.loads(json.dumps(skill.to_json()))["calls"][0]["tool"] == "raise_skill"
 
 
-def test_every_call_is_a_tool_with_these_arguments(account):
+def test_every_call_is_a_tool_with_these_arguments(account, rated):
     schemas = {t["name"]: t["inputSchema"] for t in tools.TOOL_SCHEMAS}
     for action in range(tm.ACTION_RANKUP_BASE):
         if 0 < action < tm.ACTION_FARM_EMBER and (action - 1) % 12 >= len(BEGINNER):
@@ -176,7 +196,7 @@ def test_every_call_is_a_tool_with_these_arguments(account):
 
 # -- the tool ----------------------------------------------------------------------------------------
 @pytest.fixture
-def told(monkeypatch):
+def told(monkeypatch, rated):
     """Makes the tool say this, and notes the tools that it uses."""
     def tell(account, action, answers=(), **over):
         t, calls, left = box(**over), [], list(answers)
@@ -221,7 +241,7 @@ def test_a_servant_who_changes_nothing_is_not_raised(account, told, monkeypatch)
     assert not step.helps and "hardly" in error(t.next_growth_step(HARD, run=True)) and not calls
 
 
-def test_farming_helps_only_what_is_missing(account):
+def test_farming_helps_only_what_is_missing(account, rated):
     look = growth.outlook(account(), HARD)
     for action, name in ((tm.ACTION_FARM_EMBER, "has_ember_shortage"), (tm.ACTION_FARM_QP, "has_qp_shortage"),
                          (tm.ACTION_FARM_MAT, "has_mat_shortage")):

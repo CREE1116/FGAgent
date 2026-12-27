@@ -5,6 +5,7 @@ import json
 from dataclasses import replace
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from harness import navigator, story_party as sp
@@ -15,12 +16,15 @@ from harness.party_setup import Member, PartyError, total_cost
 from harness.quest_row import NextQuest
 from harness.roster_scanner import load_roster, save_roster
 from harness.story_battles import load_battles
+from sheba import deck_net
+from trismegistus.orchestrator import load_account
 from test_harness import FakeWorld, navigate, needs_faces
 from test_support_pick import Lists, servant
 
 BATTLE = "1000008/1"
 FAR = ((37,), .9)  # the model would like somebody better than all who are there, on the tab "caster"
 OWN = [(1, 40), (12, 80), (15, 60), (17, 50), (26, 60), (35, 30), (38, 70), (47, 60), (64, 60)]
+IN_GAME = [Member(35, 1), Member(26), Member(17)]  # the levels are those of today
 
 
 @pytest.fixture
@@ -88,27 +92,54 @@ def test_friends_whom_the_simulator_does_not_know(roster):
         sp.plan(roster, BATTLE, [sp.Friend(99999, 120)])
 
 
+@pytest.fixture
+def rated(monkeypatch):
+    """Takes the place of Sheba, so that a new model does not change what is checked here. The function gets the chance to win
+    and the strength of the party in the game. All others win 90% with a strength of 0.8, and 0.02 more with Artoria."""
+    in_game = {o.servant.name for o in load_account({"servants": [{"name": str(m.servant)} for m in IN_GAME]})[0]}
+    [artoria] = load_account({"servants": [{"name": "2"}]})[0]
+
+    def ratings(in_the_game):
+        def rate(parties):
+            out = []
+            for who, _ in parties:
+                own = {s.name for i, s in enumerate(who) if i != sp.FRIEND_PLACE}
+                win, strength = in_the_game if own == in_game else (.9, .8)
+                out.append((win, strength + .02 * (who[sp.FRIEND_PLACE].name == artoria.servant.name)))
+            return np.array(out)
+
+        monkeypatch.setattr(deck_net.DeckEncoder, "encode", lambda self, parties: parties)
+        monkeypatch.setattr(sp, "rate", rate)
+
+    return ratings
+
+
 @needs_faces
-def test_the_party_of_the_last_battle_stays_if_it_is_about_as_good(roster, monkeypatch):
+@pytest.mark.parametrize("less_win, less_strength, stays", [
+    (0, 0, True),
+    (sp.KEEP_WITHIN - .01, sp.KEEP_WITHIN_STRENGTH - .01, True),
+    (0, sp.KEEP_WITHIN_STRENGTH + .01, False),  # it wins as often, but that says little in an easy battle
+    (sp.KEEP_WITHIN + .01, 0, False),
+])
+def test_the_party_of_the_last_battle_stays_if_it_is_about_as_good(roster, rated, less_win, less_strength, stays):
+    rated((.9 - less_win, .8 - less_strength))
     friends = [sp.Friend(37, 80), sp.Friend(2, 90)]
     best = sp.plan(roster, BATTLE, friends)
-    assert best.before is None and not best.kept and {f for f, _ in best.friends} == set(friends)
-    other = [Member(35, 1), Member(26), Member(17)]  # the levels are those of today
-
-    monkeypatch.setattr(sp, "KEEP_WITHIN", 1.0)
-    weaker = sp.plan(roster, BATTLE, friends, current=other)  # it wins as often, but that says little in an easy battle
-    assert not weaker.kept and weaker.before[1] < weaker.after[1] - sp.KEEP_WITHIN_STRENGTH
-    monkeypatch.setattr(sp, "KEEP_WITHIN_STRENGTH", 1.0)
-    kept = sp.plan(roster, BATTLE, friends, current=other)
-    assert kept.kept and kept.before == (kept.win, kept.strength) and kept.after == (best.win, best.strength) and [(m.servant, m.level) for m in kept.members] == [(35, 30), (26, 60), (17, 50)]
-    monkeypatch.setattr(sp, "KEEP_WITHIN", -1.0)
-    new = sp.plan(roster, BATTLE, friends, current=other)
-    assert not new.kept and new.before == kept.before and (new.members, new.friend) == (best.members, best.friend)
+    assert best.before is None and not best.kept and [f for f, _ in best.friends] == friends[::-1]
+    plan = sp.plan(roster, BATTLE, friends, current=IN_GAME)
+    assert plan.kept is stays and plan.friend == best.friend == friends[1]
+    assert plan.before == pytest.approx((.9 - less_win, .82 - less_strength)) and plan.after == (best.win, best.strength)
+    if stays:
+        assert (plan.win, plan.strength) == plan.before
+        assert [(m.servant, m.level) for m in plan.members] == [(35, 30), (26, 60), (17, 50)]
+    else:
+        assert (plan.win, plan.strength, plan.members) == (*plan.after, best.members)
 
 
 @needs_faces
 def test_a_party_that_the_account_does_not_have_any_more(roster, monkeypatch):
     monkeypatch.setattr(sp, "KEEP_WITHIN", 1.0)
+    monkeypatch.setattr(sp, "KEEP_WITHIN_STRENGTH", 1.0)
     friend = [sp.Friend(2, 90)]
     for gone in ([Member(35), Member(2)], [Member(35)], [Member(35, ce=1), Member(26)], [Member(12), Member(35, ce=34), Member(26, ce=34)]):
         assert sp.plan(roster, BATTLE, friend, current=gone).before is None

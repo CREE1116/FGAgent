@@ -55,31 +55,73 @@ class StoryPlannerTest {
         assertFailsWith<IllegalArgumentException> { planner.plan(roster(1, 12, 351), quest, emptyList()) }
     }
 
+    /**
+     * Takes the place of Sheba where only what the planner does with its ratings is checked, so that a new model breaks none
+     * of these tests. The parties come friend by friend, as many with each.
+     *
+     * @param worth of a party with this friend, and whether it is the one of the game
+     */
+    private fun rating(friends: List<StoryFriend>, worth: (StoryFriend, Boolean) -> DeckForecast) =
+        DeckRating { parties ->
+            val own = roster(*inGame.map { it.servant }.toIntArray()).servants
+            val there = friends.map { friend ->
+                val guest = checkNotNull(Decks.book.servant(friend.servant, friend.growth))
+                val party = own.take(2) + guest + own.drop(2)
+                DeckEncoder(Decks.book, quest).encode(Deck(party, party.map { null }))
+            }
+
+            parties.mapIndexed { i, numbers ->
+                worth(friends[i * friends.size / parties.size], there.any { it.contentEquals(numbers) })
+            }
+        }
+
+    private val inGame = listOf(PartyMember(15, 1), PartyMember(64, 1), PartyMember(17, 1))
+
     @Test
     fun `the party of the last battle stays if it is about as good`() {
         val account = roster(1, 12, 351, 15, 64, 17, 26)
         val friends = listOf(StoryFriend(37, 80), StoryFriend(2, 90))
-        val best = planner.plan(account, quest, friends)
-        val other = listOf(PartyMember(15, 1), PartyMember(64, 1), PartyMember(17, 1))
-        fun with(within: Double, party: List<PartyMember> = other) =
-            StoryPlanner(Decks.book, Decks.net, within, within).plan(account, quest, friends, current = party)
 
-        assertNull(best.before)
-        val kept = with(1.0)
-        assertTrue(kept.isKept && kept.before == kept.forecast)
-        assertEquals(listOf(15 to 50, 64 to 50, 17 to 50), kept.members.map { it.servant to it.level })
-        val new = with(-1.0)
-        assertFalse(new.isKept)
-        assertEquals(kept.before, new.before)
-        assertEquals(best.members to best.friend, new.members to new.friend)
+        /** How much worse the party of the game is than the best one */
+        fun stays(lessWin: Float, lessStrength: Float): Boolean {
+            val planner = StoryPlanner(
+                Decks.book,
+                rating(friends) { friend, isInGame ->
+                    val strength = if (friend == friends[1]) .82f else .8f
+                    if (isInGame) DeckForecast(.9f - lessWin, strength - lessStrength) else DeckForecast(.9f, strength)
+                },
+            )
+            val best = planner.plan(account, quest, friends)
+            val plan = planner.plan(account, quest, friends, current = inGame)
+
+            assertNull(best.before)
+            assertEquals(friends[1] to friends[1], best.friend to plan.friend)
+            assertEquals(DeckForecast(.9f - lessWin, .82f - lessStrength) to best.forecast, plan.before to plan.after)
+            assertEquals(if (plan.isKept) plan.before else plan.after, plan.forecast)
+            assertEquals(
+                if (plan.isKept) listOf(15 to 50, 64 to 50, 17 to 50) else best.members.map { it.servant to it.level },
+                plan.members.map { it.servant to it.level },
+            )
+            return plan.isKept
+        }
+
+        assertTrue(stays(0f, 0f))
+        // It may win 10% less often and be 5 points weaker
+        assertTrue(stays(.09f, .04f))
+        assertFalse(stays(.11f, 0f))
         // Even if it wins as often, it goes if it is much weaker
-        assertTrue(kept.before!!.strength < best.forecast.strength)
-        assertFalse(
-            StoryPlanner(Decks.book, Decks.net, 1.0, 0.0).plan(account, quest, friends, current = other).isKept,
-        )
-        // The account does not have these any more
-        assertNull(with(1.0, other + PartyMember(2, 1)).before)
-        assertNull(with(1.0, listOf(PartyMember(15, 1), PartyMember(64, 1, craftEssence = 34))).before)
+        assertFalse(stays(0f, .06f))
+    }
+
+    @Test
+    fun `a party that the account does not have any more does not stay`() {
+        val account = roster(1, 12, 351, 15, 64, 17, 26)
+        fun before(party: List<PartyMember>) = StoryPlanner(Decks.book, Decks.net, 1.0, 1.0)
+            .plan(account, quest, listOf(StoryFriend(2, 90)), current = party).before
+
+        assertTrue(before(inGame) != null)
+        assertNull(before(inGame + PartyMember(2, 1)))
+        assertNull(before(listOf(PartyMember(15, 1), PartyMember(64, 1, craftEssence = 34))))
     }
 
     @Test
@@ -103,23 +145,24 @@ class StoryPlannerTest {
     @Test
     fun `supporters go first if they are about as good`() {
         val account = roster(1, 12, 351, 15, 64)
-        val friends = Decks.book.servants(rarity = 5).map { StoryFriend(it, 90) }
-        val usual = planner.plan(account, quest, friends)
-        val (best, strongest) = usual.friends.first()
-        fun strengthOf(friend: StoryFriend) = usual.friends.single { it.first == friend }.second
-        fun with(vararg supporters: Int) =
-            StoryPlanner(Decks.book, Decks.net, supporters = supporters.toSet()).plan(account, quest, friends)
+        val friends = Decks.book.servants(rarity = 5).take(8).map { StoryFriend(it, 90) }
+        // Each is half a point weaker than the one before, and a supporter may be 2 points weaker
+        val rating = rating(friends) { friend, _ -> DeckForecast(.9f, .8f - .005f * friends.indexOf(friend)) }
+        fun with(vararg supporters: StoryFriend) =
+            StoryPlanner(Decks.book, rating, supporters = supporters.map { it.servant }.toSet())
+                .plan(account, quest, friends)
 
-        val near = usual.friends.last { strongest - it.second < .018f }.first
-        val far = usual.friends.first { strongest - it.second > .022f }.first
-        assertTrue(near != best)
-        assertEquals(near, with(near.servant).friend)
-        assertEquals(near, with(near.servant, far.servant).friend)
-        assertEquals(best, with(far.servant).friend)
-        assertEquals(best, with(near.servant, best.servant).friend)
+        val usual = with()
+        val (best, near, far) = listOf(friends[0], friends[3], friends[5])
+        assertEquals(friends, usual.friends.map { it.first })
+        assertEquals(best, usual.friend)
+        assertEquals(near, with(near).friend)
+        assertEquals(near, with(near, far).friend)
+        assertEquals(best, with(far).friend)
+        assertEquals(best, with(near, best).friend)
         // What the model expects is still said as it is
-        assertEquals(strengthOf(near), with(near.servant).forecast.strength)
-        assertTrue("서포터를 먼저 고름" in with(near.servant).reasons { "$it" }.first())
+        assertEquals(.785f, with(near).forecast.strength)
+        assertTrue("서포터를 먼저 고름" in with(near).reasons { "$it" }.first())
         assertTrue("가장 높음" in usual.reasons { "$it" }.first())
     }
 
