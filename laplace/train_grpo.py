@@ -26,6 +26,7 @@ import torch
 import torch.nn.functional as nnf
 
 from env.fgo_sim_env import FGOSimEnv
+from laplace.bench_double_support import OC_MYSTIC_CODES, make_double_support_battle
 from laplace.boss_distill import HARD_BOSSES
 from server.advisor import PolicyRunner
 from sheba import deck_builder as db
@@ -64,21 +65,26 @@ def _sample_battle_spec(
     rng: np.random.Generator,
     sheba_sess: ort.InferenceSession,
     friends: list[tuple[Any, str]],
+    double_support_prob: float = 0.35,
 ) -> tuple[str, dict[str, Any], int]:
-    """Sample a battle configuration across farming, normal/newbie, and winnable Part 2 bosses."""
+    """Sample a battle configuration across double-supporter 3T, farming, normal/newbie, and Part 2 bosses."""
     r = float(rng.random())
     seed = int(rng.integers(10_000, 999_999))
-    if r < 0.35:
+    if r < double_support_prob:
+        _, env_kw = make_double_support_battle(rng)
+        return "double_support", env_kw, seed
+    rem = (r - double_support_prob) / max(1.0 - double_support_prob, 1e-6)
+    if rem < 0.38:
         return "farming", dict(
             pool_mode="atlas_na_all",
             rich_obs=True,
             farming_prob=1.0,
             ce_prob=0.85,
-            meta_prob=0.6,
+            meta_prob=0.75,
             speed_clear_mode=True,
         ), seed
-    if r < 0.70:
-        newbie = 1.0 if rng.random() < 0.45 else 0.0
+    if rem < 0.70:
+        newbie = 1.0 if rng.random() < 0.50 else 0.0
         return "normal", dict(
             pool_mode="atlas_na_all",
             rich_obs=True,
@@ -116,12 +122,23 @@ def _sample_battle_spec(
 
 
 def _outcome_reward(env: FGOSimEnv, info: dict[str, Any]) -> float:
-    """Pure outcome reward: win + speed + survivors, or enemy HP progress on loss."""
+    """Pure outcome reward: win + non-linear speed/3T clear bonus + survivors, or HP progress on loss.
+    Zero skill penalty (skills are free to use; buff stacking that lowers clear turn is directly rewarded).
+    """
     eng = env.eng
     if info.get("win"):
+        turn = int(info.get("turn", eng.turn))
         survivors = sum(1 for s in (*eng.party, *eng.reserve) if s.alive)
-        speed = max(0, 16 - eng.turn) * 0.04
-        return 1.0 + speed + 0.015 * survivors
+        speed = max(0, 16 - turn) * 0.07
+        fast_bonus = 0.0
+        if len(eng.waves) >= 3:
+            if turn <= 3:
+                fast_bonus = 0.45
+            elif turn == 4:
+                fast_bonus = 0.22
+            elif turn == 5:
+                fast_bonus = 0.08
+        return 1.0 + speed + fast_bonus + 0.015 * survivors
     total_hp = sum(e.max_hp + sum(e.break_bars) for w in eng.waves for e in w)
     rem_waves = sum(e.max_hp + sum(e.break_bars) for w in eng.waves[eng.wave_idx + 1 :] for e in w)
     rem_cur = sum(e.hp + sum(e.break_bars[e.bars_broken :]) for e in eng.enemies if e.alive)
@@ -190,18 +207,18 @@ def _rollout_group(
             "act": np.array(trajs[i]["act"], dtype=np.int64),
             "logp": np.array(trajs[i]["logp"], dtype=np.float32),
             "win": bool(infos[i].get("win", False)),
-            "turn": int(envs[i].eng.turn),
+            "turn": int(infos[i].get("turn", envs[i].eng.turn)),
         })
     return packed, rewards
 
 
 @torch.inference_mode()
-def _quick_eval(policy: Any, device: str, n_eps: int = 24) -> dict[str, float]:
-    """Fast eval on unseen farming + newbie story to track progress & guard against forgetting."""
+def _quick_eval(policy: Any, device: str, n_eps: int = 20) -> dict[str, float]:
+    """Fast eval on unseen farming + newbie story + double-supporter 3T to track progress & guard forgetting."""
     policy.eval()
     out: dict[str, float] = {}
     for label, kw in (
-        ("farm", dict(pool_mode="atlas_na_unseen", rich_obs=True, farming_prob=1.0, ce_prob=0.8)),
+        ("farm", dict(pool_mode="atlas_na_unseen", rich_obs=True, farming_prob=1.0, ce_prob=0.8, fixed_total_waves=3)),
         ("newbie", dict(pool_mode="atlas_na_train", rich_obs=True, newbie_prob=1.0)),
     ):
         wins, turns = [], []
@@ -217,9 +234,38 @@ def _quick_eval(policy: Any, device: str, n_eps: int = 24) -> dict[str, float]:
                 obs, _, term, trunc, info = env.step(act)
                 done = term or trunc
             wins.append(int(info["win"]))
-            turns.append(env.eng.turn)
+            turns.append(int(info.get("turn", env.eng.turn)))
         out[f"{label}_win"] = float(np.mean(wins))
         out[f"{label}_turn"] = float(np.mean(turns))
+
+    # Double-supporter 3T quick slice (18 eps: 6 Buster / 6 Arts / 6 Quick)
+    ds_wins, ds_3t, ds_turns, ds_oc = [], [], [], []
+    for ai, arch in enumerate(("buster", "arts", "quick")):
+        for ep in range(6):
+            rng = np.random.default_rng(9500 + ai * 100 + ep)
+            _, kw = make_double_support_battle(rng, archetype=arch, mc_key=OC_MYSTIC_CODES[ep % len(OC_MYSTIC_CODES)])
+            env = FGOSimEnv(enable_logging=False, **kw)
+            obs, _ = env.reset(seed=9500 + ai * 100 + ep)
+            done, used_oc = False, False
+            while not done:
+                mask = env.action_masks()
+                ob_t = torch.from_numpy(obs[None].astype(np.float32)).to(device)
+                logits = policy.get_distribution(ob_t, action_masks=mask[None]).distribution.logits
+                act = int(logits.argmax(dim=-1).item())
+                if 36 <= act < 45:
+                    used_oc = True
+                obs, _, term, trunc, info = env.step(act)
+                done = term or trunc
+            w = bool(info["win"])
+            t = int(info.get("turn", env.eng.turn))
+            ds_wins.append(int(w))
+            ds_3t.append(int(w and t <= 3))
+            ds_turns.append(t)
+            ds_oc.append(int(used_oc))
+    out["ds_win"] = float(np.mean(ds_wins))
+    out["ds_3t"] = float(np.mean(ds_3t))
+    out["ds_turn"] = float(np.mean(ds_turns))
+    out["ds_oc"] = float(np.mean(ds_oc))
     return out
 
 
@@ -228,10 +274,12 @@ def train_grpo(args: argparse.Namespace) -> None:
     import laplace.token_policy  # noqa: F401
     from laplace.export_onnx import export_model
 
+    torch.set_num_threads(min(4, max(1, args.cpu_threads)))
     device = ("cuda" if torch.cuda.is_available() else "cpu") if args.device == "auto" else args.device
     print(
-        f"[GRPO] device={device} | rounds={args.rounds} | battles/round={args.battles_per_round} | "
-        f"G={args.group_size} | temp={args.temperature} | lr={args.lr} | kl={args.kl_coef}",
+        f"[GRPO] device={device} | threads={torch.get_num_threads()} | rounds={args.rounds} | "
+        f"battles/round={args.battles_per_round} | G={args.group_size} | temp={args.temperature} | "
+        f"lr={args.lr} | kl={args.kl_coef} | ds_prob={args.double_support_prob}",
         flush=True,
     )
 
@@ -255,13 +303,20 @@ def train_grpo(args: argparse.Namespace) -> None:
     friends = [(db._support_member(spec, "friend")[0], "kaleidoscope_mlb") for spec in dn.FRIEND_SUPPORTS]
 
     rng = np.random.default_rng(args.seed)
-    base_eval = _quick_eval(policy, device, n_eps=24)
+    base_eval = _quick_eval(policy, device, n_eps=20)
     print(
-        f"  [Init Eval] farm_win={base_eval['farm_win']*100:.1f}% (avgT={base_eval['farm_turn']:.2f}) | "
-        f"newbie_win={base_eval['newbie_win']*100:.1f}% (avgT={base_eval['newbie_turn']:.2f})",
+        f"  [Init Eval] farm={base_eval['farm_win']*100:.1f}% (T={base_eval['farm_turn']:.2f}) | "
+        f"newbie={base_eval['newbie_win']*100:.1f}% (T={base_eval['newbie_turn']:.2f}) | "
+        f"ds3T={base_eval['ds_3t']*100:.1f}% (T={base_eval['ds_turn']:.2f}, OC={base_eval['ds_oc']*100:.0f}%)",
         flush=True,
     )
-    best_score = base_eval["newbie_win"] * 1.0 + base_eval["farm_win"] * 0.5 - base_eval["farm_turn"] * 0.03
+    best_score = (
+        base_eval["newbie_win"] * 1.0
+        + base_eval["farm_win"] * 0.5
+        - base_eval["farm_turn"] * 0.03
+        + base_eval["ds_3t"] * 0.8
+        - base_eval["ds_turn"] * 0.08
+    )
     t0 = time.perf_counter()
 
     for rnd in range(1, args.rounds + 1):
@@ -270,7 +325,9 @@ def train_grpo(args: argparse.Namespace) -> None:
         greedy_wins, best_wins, turns_greedy, turns_best = [], [], [], []
 
         for _ in range(args.battles_per_round):
-            _, env_kw, bseed = _sample_battle_spec(rng, sheba_sess, friends)
+            _, env_kw, bseed = _sample_battle_spec(
+                rng, sheba_sess, friends, double_support_prob=args.double_support_prob
+            )
             trajs, rewards = _rollout_group(policy, env_kw, bseed, args.group_size, args.temperature, device)
             greedy_wins.append(int(trajs[0]["win"]))
             best_wins.append(int(any(t["win"] for t in trajs)))
@@ -355,12 +412,19 @@ def train_grpo(args: argparse.Namespace) -> None:
         )
 
         if rnd % args.eval_every == 0 or rnd == args.rounds:
-            ev = _quick_eval(policy, device, n_eps=24)
-            sc = ev["newbie_win"] * 1.0 + ev["farm_win"] * 0.5 - ev["farm_turn"] * 0.03
+            ev = _quick_eval(policy, device, n_eps=20)
+            sc = (
+                ev["newbie_win"] * 1.0
+                + ev["farm_win"] * 0.5
+                - ev["farm_turn"] * 0.03
+                + ev["ds_3t"] * 0.8
+                - ev["ds_turn"] * 0.08
+            )
             tag = " *BEST*" if sc >= best_score else ""
             print(
                 f"    >> [Eval R{rnd}] farm={ev['farm_win']*100:.1f}% (T={ev['farm_turn']:.2f}) | "
-                f"newbie={ev['newbie_win']*100:.1f}% (T={ev['newbie_turn']:.2f}) | sc={sc:.3f}{tag}",
+                f"newbie={ev['newbie_win']*100:.1f}% (T={ev['newbie_turn']:.2f}) | "
+                f"ds3T={ev['ds_3t']*100:.1f}% (T={ev['ds_turn']:.2f}, OC={ev['ds_oc']*100:.0f}%) | sc={sc:.3f}{tag}",
                 flush=True,
             )
             args.save_zip.parent.mkdir(parents=True, exist_ok=True)
@@ -397,6 +461,8 @@ def main() -> None:
     parser.add_argument("--eval-every", type=int, default=5)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--device", type=str, default="auto")
+    parser.add_argument("--double-support-prob", type=float, default=0.35)
+    parser.add_argument("--cpu-threads", type=int, default=4)
     args = parser.parse_args()
     train_grpo(args)
 
