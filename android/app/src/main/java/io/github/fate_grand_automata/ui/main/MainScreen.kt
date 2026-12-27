@@ -136,6 +136,11 @@ fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDesti
 
     LaunchedEffect(phone.steps, isServiceOn) { page.refresh() }
 
+    LaunchedEffect(vm.isAccountAsked) {
+        if (vm.isAccountAsked) page.showAccount()
+        vm.isAccountAsked = false
+    }
+
     LaplaceWeb(page, phone, vm.laplace, onLeave)
 }
 

@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.scripts.fgagent.account
 
+import io.github.lib_automata.Pixels
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -11,6 +12,7 @@ import kotlin.time.Duration.Companion.milliseconds
  *
  * @param isDated for a list that shows dates instead of levels
  * @param servantsOnly the materials behind the servants don't matter. Not every order of the list shows their level.
+ * @param look a picture of one card, for the user if it stays unclear
  * @param read what a picture shows
  */
 internal class PageReader(
@@ -19,6 +21,7 @@ internal class PageReader(
     private val isDated: Boolean = false,
     private val servantsOnly: Boolean = false,
     private val uncover: (MenuPicture) -> Boolean = { false },
+    private val look: (MenuPicture, Tile) -> Pixels? = { _, _ -> null },
     private val read: (MenuPicture) -> List<Tile>,
 ) {
     val pages = mutableListOf<ListPage>()
@@ -36,16 +39,34 @@ internal class PageReader(
         else -> agreed(tiles)?.isUnclear(layout, isDated) ?: true
     }
 
+    private fun place(firstRow: Int, tile: Tile) = (firstRow + tile.row) * layout.columns + tile.column
+
     fun add(firstRow: Int, picture: MenuPicture) {
         val tiles = read(picture)
+        val page = pages.size
         add(ListPage(firstRow, tiles))
-        val places = tiles.map { firstRow * layout.columns + it.row * layout.columns + it.column }.toSet()
+        lookAgain(firstRow, tiles)
+
+        // Whoever is asked about a card wants to see it
+        val left = unclear.toSet()
+        if (tiles.none { place(firstRow, it) in left }) return
+        pages[page] = ListPage(
+            firstRow,
+            tiles.map {
+                val isAsked = place(firstRow, it) in left && it.maxLevel != 1
+                if (isAsked) it.copy(look = look(picture, it)) else it
+            },
+        )
+    }
+
+    private fun lookAgain(firstRow: Int, tiles: List<Tile>) {
+        val places = tiles.map { place(firstRow, it) }.toSet()
         repeat(MORE_LOOKS) {
             if (unclear.none { it in places }) return
             screen.wait(LOOK_WAIT)
-            val look = screen.look()
-            if (uncover(look)) return@repeat
-            val again = read(look)
+            val now = screen.look()
+            if (uncover(now)) return@repeat
+            val again = read(now)
             if (!isSamePage(tiles, again)) return
             add(ListPage(firstRow, again))
         }
@@ -54,7 +75,7 @@ internal class PageReader(
     private fun add(page: ListPage) {
         pages += page
         for (tile in page.tiles) {
-            seen.getOrPut((page.firstRow + tile.row) * layout.columns + tile.column) { mutableListOf() } += tile
+            seen.getOrPut(place(page.firstRow, tile)) { mutableListOf() } += tile
         }
     }
 
@@ -62,18 +83,29 @@ internal class PageReader(
         .all { (a, b) -> a.row == b.row && a.column == b.column && abs(a.y - b.y) <= STILL }
 
     /**
-     * To stop right away, rather than at the end of the list.
+     * To stop right away, rather than at the end of the list. A few unclear cards don't matter, as the user is asked about them.
      *
-     * @throws ScanException if a card above this row is not certain, so that nobody will see it again
+     * @throws ScanException if there are too many above this row, where nobody will see them again
      */
     fun checkAbove(row: Int) {
-        val lost = unclear.firstOrNull { it / layout.columns < row } ?: return
+        val end = row * layout.columns
+        val lost = unclear.filter { it < end }
+        val isUsual =
+            lost.size <= FEW || (lost.size <= MOST_UNCLEAR && lost.size * USUAL_SHARE <= seen.headMap(end).size)
+        if (isUsual) return
 
-        throw ScanException("A card is not certain: ${describe(lost, seen.getValue(lost).last(), layout.columns)}")
+        throw ScanException(
+            "${lost.size} cards are not certain, e.g. " +
+                describe(lost[0], seen.getValue(lost[0]).last(), layout.columns),
+        )
     }
 
     private companion object {
         const val MORE_LOOKS = 3
+
+        /** So many unclear cards are nothing special, and above that one of so many cards */
+        const val FEW = 12
+        const val USUAL_SHARE = 4
         val LOOK_WAIT = 400.milliseconds
 
         /** Pixels that the list may seem to move while it stands still */

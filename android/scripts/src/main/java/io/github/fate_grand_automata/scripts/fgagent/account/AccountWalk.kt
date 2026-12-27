@@ -27,6 +27,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /** What the scan has to know about the pictures of the lists */
 class AccountReaders(
+    val catalog: Catalog,
     val menus: MenuFinder,
     val lists: OriginListReader,
     val items: ItemListReader,
@@ -61,6 +62,7 @@ class AccountReaders(
             val menus = pictures("account")
 
             return AccountReaders(
+                catalog,
                 MenuFinder(menus),
                 OriginListReader(
                     CardBook(servants, catalog.servants::get),
@@ -280,7 +282,14 @@ open class AccountWalk(
         expected: Int? = null,
         isEnough: ((List<ListPage>) -> Boolean)? = null,
     ): List<ListPage> {
-        val reader = PageReader(screen, layout, isDated, servantsOnly = isEnough != null, ::uncover) {
+        val reader = PageReader(
+            screen,
+            layout,
+            isDated,
+            servantsOnly = isEnough != null,
+            ::uncover,
+            look = { picture, tile -> readers.lists.look(picture, layout, tile) },
+        ) {
             if (cards == null) readers.lists.read(it, layout) else readers.lists.read(it, layout, cards)
         }
         report.restart()
@@ -302,6 +311,18 @@ open class AccountWalk(
         return reader.pages
     }
 
+    /** With what the user said about unclear cards after the last scans */
+    private fun Cards.answered(part: AccountPart = AccountPart.Servants): Cards {
+        val answers = saved.answers[part] ?: return this
+        val known = if (part == AccountPart.Servants) readers.catalog.servants else readers.catalog.craftEssences
+
+        return mapValues { (_, tile) ->
+            val answer = if (tile.isDoubt) known[answers[tile.likely?.number]] else null
+
+            if (answer == null) tile else tile.copy(card = answer, likely = answer)
+        }
+    }
+
     /**
      * All cards of the open list. It may be in any order, and the cards show what they are sorted by: a date or the ATK instead
      * of the level. So the order can't stay as it is.
@@ -311,7 +332,10 @@ open class AccountWalk(
         layout: ListLayout,
         cards: CardBook? = null,
         places: SortPlaces = sortPlaces(title),
-    ) = sorted(title, places.keys.first(), first = null, places) { collect(pages(layout, cards), layout) }
+    ) = sorted(title, places.keys.first(), first = null, places) {
+        collect(pages(layout, cards), layout)
+            .answered(if (cards == null) AccountPart.Servants else AccountPart.CraftEssences)
+    }
 
     /** The cards of the open list that are above level 1, or NP level 1 */
     private fun top(title: MenuMark, key: Point, layout: ListLayout, expected: Int? = null) =
@@ -320,7 +344,7 @@ open class AccountWalk(
                 it.last().tiles.any { tile -> tile.isMaterial || tile.level == 1 }
             }
 
-            collectTop(pages, layout)
+            collectTop(pages, layout).answered()
         }
 
     /**
@@ -330,7 +354,7 @@ open class AccountWalk(
      * @param enough this many cards are enough
      */
     private fun newest(known: List<Int>, enough: Int = Int.MAX_VALUE): Cards {
-        fun cards(pages: List<ListPage>) = collect(pages, ListLayout.Skills, isDated = true)
+        fun cards(pages: List<ListPage>) = collect(pages, ListLayout.Skills).answered()
 
         return sorted(TitleSkills, BY_DATE, NewestFirst) {
             cards(
@@ -375,7 +399,7 @@ open class AccountWalk(
         openTab(SERVANT_TAB)
         val byLevel = originsSorted(BY_LEVEL, SortedByLevel) {
             report.begin("서번트 레벨, 재료")
-            collect(pages(ListLayout.Origins), ListLayout.Origins)
+            collect(pages(ListLayout.Origins), ListLayout.Origins).answered()
         }
         check(byLevel)
         val byNp = originsSorted(BY_NP, SortedByNp) {
@@ -383,7 +407,7 @@ open class AccountWalk(
             val pages = pages(ListLayout.Origins, expected = byLevel.values.count { !it.isMaterial }) {
                 it.last().tiles.all { tile -> tile.isMaterial || tile.card == null }
             }
-            collect(pages, ListLayout.Origins, servantsOnly = true)
+            collect(pages, ListLayout.Origins, servantsOnly = true).answered()
         }
 
         toMenu(TitleEnhance, ENHANCE)

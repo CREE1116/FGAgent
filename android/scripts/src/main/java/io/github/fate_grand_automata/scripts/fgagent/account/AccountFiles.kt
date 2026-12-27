@@ -27,6 +27,7 @@ interface AccountFiles {
     /** An empty one if nothing was read yet */
     fun account(): Account
 
+    /** The pictures of [unclear cards][Account.unclear] are kept too. */
     fun save(account: Account)
 
     /** How much a party may cost now. It says nothing about what the account has. */

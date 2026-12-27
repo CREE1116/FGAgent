@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.ui.laplace
 
 import io.github.fate_grand_automata.scripts.fgagent.account.Account
+import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
 import io.github.fate_grand_automata.scripts.fgagent.account.CardInfo
 import io.github.fate_grand_automata.scripts.fgagent.account.Catalog
 import kotlinx.serialization.json.JsonObject
@@ -19,8 +20,7 @@ class AccountPage(private val catalog: Catalog) {
         putJsonArray("servants") {
             for (servant in account.servants) {
                 addJsonObject {
-                    putCard(servant.number, catalog.servants[servant.number])
-                    put("class", catalog.servants[servant.number]?.className.orEmpty())
+                    putInfo(servant.number, catalog.servants[servant.number])
                     put("level", servant.level)
                     put("max_level", servant.maxLevel)
                     put("np_level", servant.np)
@@ -58,8 +58,33 @@ class AccountPage(private val catalog: Catalog) {
             putCounts("ce_exp", account.materials.ceExp)
         }
         putJsonObject("resources") { account.qp?.let { put("qp", it) } }
+        putJsonArray("unclear") {
+            for (card in account.unclear) {
+                addJsonObject {
+                    put("part", PARTS.entries.first { it.value == card.part }.key)
+                    put("guess", card.guess)
+                    putInfo(card.guess, catalog.cards(card.part)[card.guess])
+                    put("known", card.isKnown)
+                    put("look", card.picture.takeIf { it.isNotEmpty() }?.let { "$it.bmp" })
+                    put("cards", card.cards)
+                    put("level", card.level)
+                    put("max_level", card.maxLevel)
+                    put("np_level", card.np)
+                    card.skills?.let { putNumbers("skill_levels", it) }
+                    card.appends?.let { putNumbers("append_skills", it) }
+                    put("limit_breaks", card.limitBreaks)
+                }
+            }
+        }
         put("updatable", account.isComplete)
         put("updated", account.readAt.values.maxOrNull())
+    }
+
+    /** All that a card can be, for the user to choose from */
+    fun everyCard(part: AccountPart) = buildJsonObject {
+        putJsonArray("cards") {
+            catalog.cards(part).forEach { (number, card) -> addJsonObject { putInfo(number, card) } }
+        }
     }
 
     private fun JsonObjectBuilder.putCounts(name: String, counts: Map<*, Int>) = putJsonObject(name) {
@@ -77,6 +102,12 @@ private fun JsonObjectBuilder.putCard(number: Int, card: CardInfo?) {
     put("name", card?.name ?: "No.$number")
     put("rarity", card?.rarity)
     put("face", card?.face)
+}
+
+/** The same with the class of a servant */
+private fun JsonObjectBuilder.putInfo(number: Int, card: CardInfo?) {
+    putCard(number, card)
+    put("class", card?.className.orEmpty())
 }
 
 /** What the pages ask for behind `api/face/` */

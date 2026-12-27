@@ -17,6 +17,7 @@ import io.github.fate_grand_automata.di.script.ScriptComponentBuilder
 import io.github.fate_grand_automata.di.script.ScriptEntryPoint
 import io.github.fate_grand_automata.di.service.ServiceCoroutineScope
 import io.github.fate_grand_automata.prefs.core.PrefsCore
+import io.github.fate_grand_automata.scripts.ScriptNotify
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.entrypoints.AutoCraftEssence
 import io.github.fate_grand_automata.scripts.entrypoints.AutoFriendGacha
@@ -287,6 +288,10 @@ class ScriptManager @Inject constructor(
             is AiAccount.ExitException -> {
                 val msg = accountMessage(e)
                 RunLog.add("${AiAccount.MARK} $msg")
+                // The other one only comes for cards that were not there before
+                if (e.saved.isNotEmpty() && e.account.unclear.isNotEmpty()) {
+                    messages.notify(ScriptNotify.UnclearCards(e.account.unclear.size))
+                }
 
                 if (e.reason !is AiAccount.ExitReason.Abort) {
                     messages.notify(msg)
@@ -571,10 +576,12 @@ class ScriptManager @Inject constructor(
                 AccountPart.Items -> context.getString(R.string.account_items, e.account.items.size)
             }
         }
+        val unclear = e.account.unclear.size.takeIf { it > 0 && e.saved.isNotEmpty() }
+            ?.let { context.getString(R.string.account_unclear, it) }
         val at = context.getString(R.string.account_stopped_at, e.at)
             .takeIf { e.reason != AiAccount.ExitReason.Done && e.at.isNotEmpty() }
 
-        return (listOfNotNull(result, at) + saved).joinToString("\n")
+        return (listOfNotNull(result, at) + saved + listOfNotNull(unclear)).joinToString("\n")
     }
 
     private fun partyMessage(e: AiParty.ExitException): String {

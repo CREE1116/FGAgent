@@ -59,6 +59,9 @@ class LaplacePage {
     /** Shows [text] for a moment, and everything else anew. */
     fun tell(text: String) = run("laplaceTells?.(${JsonPrimitive(text)})")
 
+    /** Opens the tab with the account anew. */
+    fun showAccount() = run("laplaceShows?.('account')")
+
     internal fun moveEdges(to: List<Float>) {
         edges = to
         run("laplaceEdges?.(${to.joinToString()})")
@@ -232,6 +235,7 @@ private class PagesClient(
         "js" -> "text/javascript"
         "png" -> "image/png"
         "webp" -> "image/webp"
+        "bmp" -> "image/bmp"
         "svg" -> "image/svg+xml"
         "ttf" -> "font/ttf"
         else -> "application/octet-stream"

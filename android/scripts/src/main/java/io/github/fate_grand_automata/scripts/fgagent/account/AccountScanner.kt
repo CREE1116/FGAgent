@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.scripts.fgagent.account
 
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.ScriptLog
+import io.github.fate_grand_automata.scripts.ScriptNotify
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
 import io.github.fate_grand_automata.scripts.fgagent.RunButton
 import io.github.lib_automata.dagger.ScriptScope
@@ -35,10 +36,25 @@ class AccountScanner @Inject constructor(
 
     fun read(part: AccountPart, read: AccountWalk.() -> Account) {
         val report = button.scan ?: return showing(lists = 0) { read(part, read) }
-        val account = AccountWalk(screen, readers, files.account(), report).read()
+        val before = files.account()
+        val account = AccountWalk(screen, readers, before, report).read()
         val now = TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis())
 
         files.save(account.copy(readAt = account.readAt + (part to now)))
+        ask(before, account)
+    }
+
+    /** About cards that were not certain, unless the user has already heard of them */
+    private fun ask(before: Account, now: Account) {
+        val known = before.unclear.map { it.part to it.guess }.toSet()
+        val new = now.unclear.filter { (it.part to it.guess) !in known }
+        for (card in new) {
+            val cards = if (card.part == AccountPart.Servants) files.catalog.servants else files.catalog.craftEssences
+            say(
+                "확실하지 않은 카드: ${cards[card.guess] ?: "모름"}${if (card.isKnown) "" else "?"}, ${card.level}/${card.maxLevel}",
+            )
+        }
+        if (new.isNotEmpty()) messages.notify(ScriptNotify.UnclearCards(now.unclear.size))
     }
 
     /** Servants that are new or were raised, or all of them if they were never read */

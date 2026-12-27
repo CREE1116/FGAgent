@@ -417,6 +417,128 @@ function ceSheet(c) {
       ["최대 돌파한 것", c.copies > 1 && c.mlb_copies ? `${c.mlb_copies}장` : null]]));
 }
 
+// -- cards that the scan could not read for certain ----------------------------------------------
+// Only the app asks about them. The PC still stops at the first one
+const VALUES = {
+  servants: { level: "레벨", max_level: "최대 레벨", np_level: "보구", skill_levels: "스킬", append_skills: "어펜드 스킬" },
+  ces: { limit_breaks: "한계돌파", level: "레벨" },
+};
+const missing = (card) => Object.keys(VALUES[card.part]).filter((k) => card[k] == null);
+/** The highest levels that a servant can have, the first ones by ascension and the others with Grails */
+function highestLevels(rarity) {
+  const first = { 5: 50, 4: 40, 3: 30, 1: 20 }[rarity] ?? 25, all = [0, 10, 20, 30, 40].map((n) => first + n);
+  while (all.at(-1) < 120) all.push(all.at(-1) + (all.at(-1) < 90 ? 5 : 2));
+  return all;
+}
+const CE_LEVELS = { 5: [20, 40, 60, 80, 100], 4: [20, 35, 50, 65, 80], 3: [20, 30, 40, 50, 60], 2: [15, 25, 35, 45, 55], 1: [10, 20, 30, 40, 50] };
+const lookArt = (card) => (card.look ? h("img", { class: "look", src: `api/unclear/${card.look}`, alt: "게임에 나온 카드" })
+  : h("span", { class: "look" }, "그림 없음"));
+const guessArt = (card, info = card) => (card.part === "ces" ? art(info, card.limit_breaks == null ? "" : `${card.limit_breaks}돌`)
+  : servantArt({ ...info, level: card.level, max_level: card.max_level }));
+
+/** What the user says goes to the account, and the next scan knows it. `reload` shows the account again. */
+async function answerCard(card, values, reload) {
+  await api("card", { part: card.part, guess: card.guess, ...values });
+  say(values.number == null ? "카드를 뺐습니다" : "저장했습니다. 다음에 읽을 때는 알아봅니다");
+  const at = scrollY;
+  await reload();
+  scrollTo(0, at);
+}
+
+function unclearCards(account, reload) {
+  const cards = account.unclear ?? [];
+  if (!cards.length) return null;
+  const row = (card) => {
+    const lost = missing(card), who = card.part === "ces" ? "예장" : "서번트";
+    const fix = (label, look) => h("button", { type: "button", class: look, onclick: attempt(() => cardSheet(card, account, reload)) }, label);
+    const about = !card.guess ? `어떤 ${who}인지 모르겠습니다` : [!card.known && `이 ${who}가 맞나요?`.replace("예장가", "예장이"),
+      lost.length && `못 읽은 것: ${lost.filter((k) => k !== "max_level" || !lost.includes("level")).map((k) => VALUES[card.part][k]).join(", ")}`].filter(Boolean).join(" ");
+    return h("li", {}, lookArt(card), h("div", {}, h("strong", {}, card.guess ? card.name : "모르는 카드"),
+      h("small", {}, about),
+      h("div", { class: "pair" }, card.guess && !lost.length
+        ? [h("button", { type: "button", class: "small", onclick: attempt(() => answerCard(card, { number: card.guess, ...card }, reload)) }, "맞아요"), fix("고치기", "small quiet")]
+        : fix(card.guess ? "채우기" : "고르기", "small"))),
+    card.guess ? guessArt(card) : null);
+  };
+  return h("section", { class: "plate" }, h("h2", { class: "ribbon" }, `확인할 카드 ${cards.length}`),
+    h("p", { class: "hint" }, "확실하지 않아 빼고 저장한 카드입니다. 왼쪽이 게임에 나온 모습입니다"), h("ul", { class: "doubts" }, cards.map(row)));
+}
+
+/** To say which card it is and what it has. What was read is filled in already. */
+async function cardSheet(card, account, reload) {
+  const isCe = card.part === "ces", title = h("h2", {}), body = h("div"), lost = missing(card);
+  let chosen = card.guess ? card : null, values = {};
+
+  /** What was read, and otherwise what the account had, or a card that is new */
+  function start() {
+    const own = account[card.part].find((o) => o.collection_no === chosen.collection_no);
+    const shown = own && !isCe && { ...own, skill_levels: own.skill_levels.map((n, i) => (own.locked_skills.includes(i + 1) ? 0 : n)) };
+    const other = (account.unclear ?? []).find((o) => o !== card && o.part === card.part && o.known && o.guess === chosen.collection_no);
+    const usual = isCe ? { limit_breaks: 0, level: 1 } : { level: 1, max_level: highestLevels(chosen.rarity)[0], np_level: 1, skill_levels: [1, 0, 0], append_skills: [0, 0, 0, 0, 0] };
+    values = Object.fromEntries(Object.keys(VALUES[card.part]).map((k) => [k, card[k] ?? other?.[k] ?? shown?.[k] ?? usual[k]]));
+  }
+
+  const row = (name, input) => h("div", { class: "row stack" }, what(VALUES[card.part][name], lost.includes(name) && h("span", { class: "wrong" }, "못 읽었습니다. 게임에서 보고 골라 주세요")), input);
+  const levels = (name, first) => h("div", { class: "levels" }, values[name].map((now, i) => h("select", { "aria-label": `${VALUES.servants[name]} ${i + 1}`,
+    onchange: (e) => { values[name] = values[name].with(i, Number(e.target.value)); } },
+  Array.from({ length: 11 - first }, (_, n) => n + first).map((n) => h("option", { value: n, selected: n === now }, n || "잠김")))));
+
+  const leaveOut = () => h("button", { type: "button", class: "small quiet", onclick: attempt(() => answerCard(card, { number: null }, reload)) }, "이 카드 빼기");
+
+  function show() {
+    title.textContent = chosen.name;
+    const parts = [h("div", { class: "who" }, lookArt(card), isCe ? art(chosen, "") : servantArt({ ...chosen, ...values }),
+      h("div", {}, title, stars(chosen.rarity))),
+    h("div", { class: "pair" }, h("button", { type: "button", class: "small quiet", onclick: attempt(choose) }, `다른 ${isCe ? "예장이에요" : "서번트예요"}`))];
+    if (isCe) {
+      const most = () => CE_LEVELS[chosen.rarity]?.[values.limit_breaks] ?? 100;
+      const level = h("div");
+      const showLevel = () => {
+        values.level = Math.min(values.level, most());
+        level.replaceChildren(stepper({ value: values.level, min: 1, max: most(), label: "레벨", onchange: (n) => { values.level = n; } }));
+      };
+      showLevel();
+      parts.push(row("limit_breaks", chips({ label: "한계돌파", picked: values.limit_breaks, options: [0, 1, 2, 3, 4].map((n) => ({ value: n, label: n === 4 ? "풀돌" : `${n}돌` })),
+        onpick: (n) => { values.limit_breaks = n; showLevel(); } })), h("div", { class: "row" }, what("레벨"), level));
+    } else {
+      const most = h("select", { "aria-label": "최대 레벨", onchange: () => { values.max_level = Number(most.value); showLevel(); } },
+        [...new Set([...highestLevels(chosen.rarity), values.max_level])].sort((a, b) => a - b).map((n) => h("option", { value: n, selected: n === values.max_level }, `/ ${n}`)));
+      const level = h("span", { class: "level" });
+      const showLevel = () => {
+        values.level = Math.min(values.level, values.max_level);
+        level.replaceChildren(stepper({ value: values.level, min: 1, max: values.max_level, label: "레벨", onchange: (n) => { values.level = n; } }), most);
+      };
+      showLevel();
+      parts.push(h("div", { class: "row" }, what("레벨", lost.includes("level") && h("span", { class: "wrong" }, "못 읽었습니다")), level),
+        row("np_level", chips({ label: "보구", picked: values.np_level, options: [1, 2, 3, 4, 5].map((n) => ({ value: n, label: `${n}` })), onpick: (n) => { values.np_level = n; } })),
+        row("skill_levels", levels("skill_levels", 0)), row("append_skills", levels("append_skills", 0)));
+    }
+    parts.push(h("div", { class: "pair" }, h("button", { type: "button", class: "small", onclick: attempt(() => answerCard(card, { ...values, number: chosen.collection_no }, reload)) }, "저장"),
+      leaveOut()));
+    body.replaceChildren(...parts);
+  }
+
+  async function choose() {
+    const { cards } = await api("cards", { part: card.part }), found = h("ul", { class: "found" });
+    const plain = (text) => text.toLowerCase().replace(/\s/g, "");
+    const input = h("input", { type: "search", class: "search", placeholder: "이름으로 찾기", "aria-label": "이름", enterKeyHint: "search", autocomplete: "off", oninput: () => list() });
+    function list() {
+      const text = plain(input.value), hits = cards.filter((c) => plain(c.name).includes(text) || String(c.collection_no) === text);
+      found.replaceChildren(...hits.slice(0, 40).map((c) => h("li", {}, h("button", { type: "button", class: "row", onclick: () => { chosen = c; start(); show(); } },
+        c.face && h("img", { class: "thumb", src: faceUrl(c.face), alt: "", loading: "lazy", decoding: "async" }),
+        what(c.name, [c.class && className(c.class), `${"★".repeat(c.rarity)} No.${c.collection_no}`].filter(Boolean).join(" "))))));
+      if (!hits.length) found.replaceChildren(h("li", { class: "empty" }, "그런 이름의 카드가 없습니다"));
+      else if (hits.length > 40) found.append(h("li", { class: "empty" }, `${number(hits.length - 40)}장이 더 있습니다. 이름을 더 입력하세요`));
+    }
+    list();
+    title.textContent = "어떤 카드인가요?";
+    body.replaceChildren(h("div", { class: "who" }, lookArt(card), title), input, found, chosen ? "" : h("div", { class: "pair" }, leaveOut()));
+  }
+
+  if (chosen) { start(); show(); } else await choose();
+  openSheet(title, body);
+}
+
 const EMBERS = { embers: "종화", fous: "포우 카드", np_up: "보구 강화", ce_exp: "예장 EXP" };
 const count = (value) => (typeof value === "number" ? value : Object.values(value ?? {}).reduce((a, b) => a + count(b), 0));
 
@@ -485,6 +607,7 @@ async function accountScreen(view) {
   fill(view,
     top_("내 계정", `${new Date(account.updated * 1000).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })}에 읽음`),
     scan.dock,
+    unclearCards(account, open),
     group(null, scan.news, scan.steps,
       have.length ? h("dl", { class: "stock" }, have.map(([label, n]) => h("div", { class: label === "QP" ? "wide" : "" }, h("dt", {}, label), h("dd", {}, n)))) : null,
       scan.row,
@@ -760,6 +883,7 @@ async function open() {
 // What the Android app asks for: its state has changed; something that took longer is done; the back button (true if there
 // was something to go back from); and how much of each edge the system covers
 window.laplaceRefresh = () => { current.refresh?.().catch(() => {}); };
+window.laplaceShows = (name) => { if (location.hash === `#${name}`) open(); else location.hash = `#${name}`; };
 window.laplaceTells = (text) => { say(text); open(); };
 window.laplaceBack = () => {
   if (sheet.open) sheet.close();

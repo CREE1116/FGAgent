@@ -18,6 +18,7 @@ import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -78,6 +79,10 @@ fun FgaApp(vm: MainScreenViewModel, supportVm: SupportViewModel) {
             vm.storageProvider.setRoot(it)
             backStack.add(Route.BattleConfigList)
         }
+    }
+
+    LaunchedEffect(vm.isAccountAsked) {
+        if (vm.isAccountAsked) while (backStack.size > 1) backStack.removeLastOrNull()
     }
 
     // Every screen but the first one can be left, so its Heading gets a back arrow

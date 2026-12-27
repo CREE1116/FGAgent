@@ -92,6 +92,8 @@
     <string name="party_not_in_list">%1$s is not in the list of the game. A filter may hide it, or the account has changed since it was read. Please turn the filter off, or read the account again.</string>
     <string name="laplace_no_menu">This does not start in a battle or on the support list. Open the Terminal in the game, and press ▶ again.</string>
     <string name="account_done">The account was read.</string>
+    <string name="account_unclear_title">Some cards need a look</string>
+    <string name="account_unclear">%1$d cards were not certain and were left out. Please check them in the Laplace app under My Account.</string>
     <string name="account_other_server">Only the Korean server can be read.</string>
     <string name="account_other_account">The game shows another account than the saved one, so nothing was changed. To read this one, first delete the saved account in the settings of Laplace.</string>
     <string name="account_unreadable">Something could not be read for certain, so this part was not saved. Please try again. %1$s</string>

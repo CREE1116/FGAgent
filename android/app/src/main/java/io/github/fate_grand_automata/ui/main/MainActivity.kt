@@ -59,6 +59,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(SHOWS_ACCOUNT, false)) vm.isAccountAsked = true
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         cutoutManager.applyCutout(this)
@@ -131,5 +136,10 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         appUpdateManager.unregisterListener(installStateUpdatedListener)
+    }
+
+    companion object {
+        /** In an intent that leads to the account. It is the first tab, so this only matters while the app is open. */
+        const val SHOWS_ACCOUNT = "shows_account"
     }
 }

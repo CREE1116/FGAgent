@@ -94,7 +94,11 @@ class LaplaceApi @Inject constructor(
     fun picture(path: String): ByteArray? {
         val (_, kind, name) = PICTURE.matchEntire(path)?.groupValues ?: return null
 
-        return if (kind == "face") accounts.portrait(name) else accounts.item(name)
+        return when (kind) {
+            "face" -> accounts.portrait(name)
+            "item" -> accounts.item(name)
+            else -> accounts.look(name)
+        }
     }
 
     private suspend fun answerOrThrow(path: String, body: JsonObject?, phone: Phone): JsonObject {
@@ -116,6 +120,11 @@ class LaplaceApi @Inject constructor(
             "action" -> return doAction(body.text("key"), phone)
 
             "account" -> return accountPage.toJson(accounts.account())
+
+            // To choose one for a card that the scan could not read
+            "cards" -> return accountPage.everyCard(part(body))
+
+            "card" -> answerCard(body ?: throw LaplaceException("카드를 다시 골라 주세요"))
 
             // The button over the game reads it, because it needs the screen
             "scan" -> {
@@ -152,6 +161,17 @@ class LaplaceApi @Inject constructor(
         }
 
         return onMain { state(phone) }
+    }
+
+    private fun part(body: JsonObject?) = PARTS[body.text("part")] ?: throw LaplaceException("카드를 다시 골라 주세요")
+
+    private fun answerCard(body: JsonObject) {
+        // It would be lost when the scan saves what it has read
+        if (accounts.isReading) throw LaplaceException("계정을 다 읽은 뒤에 해 주세요")
+        val answer = CardAnswer(accounts.catalog, body)
+        if (!accounts.answer(part(body), body.text("guess").toIntOrNull() ?: 0, answer::about)) {
+            throw LaplaceException("이미 정리된 카드입니다")
+        }
     }
 
     private suspend fun <T> onMain(block: () -> T) = withContext(Dispatchers.Main) { block() }
@@ -341,7 +361,7 @@ class LaplaceApi @Inject constructor(
         }
 
         private val DONE = buildJsonObject { put("done", true) }
-        private val PICTURE = Regex("""(face|item)/([\w-]+)\.(?:webp|png)""")
+        private val PICTURE = Regex("""(face|item|unclear)/([\w-]+)\.(?:webp|png|bmp)""")
 
         private fun error(text: String?) = buildJsonObject { put("error", text ?: "알 수 없는 문제입니다") }
 

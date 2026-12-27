@@ -159,6 +159,8 @@ class ScriptMessages @Inject constructor(
             toast(msg)
         }
 
+        is ScriptNotify.UnclearCards -> notification.askAboutCards(action.count)
+
         is ScriptNotify.BondLevelUp -> {
             notify(
                 context.getString(R.string.bond_level_up),

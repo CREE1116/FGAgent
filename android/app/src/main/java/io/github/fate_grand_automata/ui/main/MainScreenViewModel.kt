@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
@@ -79,6 +82,9 @@ class MainScreenViewModel @Inject constructor(
             prefsCore.autoStartService.get() &&
                 oncePerActivityStart.getAndSet(false) &&
                 !ScriptRunnerService.serviceStarted.value
+
+    /** Whether the user has tapped a notification about the account */
+    var isAccountAsked by mutableStateOf(false)
 
     private val oncePerActivityStart = AtomicBoolean(false)
     fun activityStarted() = oncePerActivityStart.set(true)

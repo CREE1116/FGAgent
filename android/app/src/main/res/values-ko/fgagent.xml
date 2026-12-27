@@ -92,6 +92,8 @@
     <string name="party_not_in_list">게임의 목록에 %1$s 카드가 없습니다. 필터에 가려졌거나, 계정을 읽은 뒤로 바뀌었습니다. 필터를 끄거나 계정을 다시 읽어 주세요.</string>
     <string name="laplace_no_menu">전투나 서포트 선택 화면에서는 시작할 수 없습니다. 게임에서 터미널을 열고 ▶를 다시 누르세요.</string>
     <string name="account_done">계정을 읽었습니다.</string>
+    <string name="account_unclear_title">확인할 카드가 있습니다</string>
+    <string name="account_unclear">확실하지 않은 카드 %1$d장은 빼고 저장했습니다. 라플라스 앱의 ‘내 계정’에서 맞는지 확인해 주세요.</string>
     <string name="account_other_server">한국 서버만 읽을 수 있습니다.</string>
     <string name="account_other_account">저장된 계정과 다른 계정입니다. 아무것도 바꾸지 않았습니다. 이 계정을 읽으려면 라플라스의 설정에서 저장된 계정을 먼저 지우세요.</string>
     <string name="account_unreadable">확실하지 않은 것이 있어 이 부분은 저장하지 않았습니다. 다시 시도해 주세요. %1$s</string>

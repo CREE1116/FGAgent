@@ -82,7 +82,12 @@ class PageReaderTest {
     private fun reader(vararg pages: String, servantsOnly: Boolean = false, y: (Int) -> Int = { 300 }): PageReader {
         var look = 0
 
-        return PageReader(screen, ListLayout.Origins, servantsOnly = servantsOnly) {
+        return PageReader(
+            screen,
+            ListLayout.Origins,
+            servantsOnly = servantsOnly,
+            look = { _, _ -> Pixels(1, 1, ByteArray(3)) },
+        ) {
             pages[look].mapIndexed { i, char ->
                 Tile(
                     i / 8,
@@ -124,16 +129,27 @@ class PageReaderTest {
     }
 
     @Test
-    fun `it stops as soon as nobody will see the card again`() {
+    fun `it goes on without a card that stays unclear`() {
         val reader = reader(*Array(9) { "x?xxxxxx" })
         reader.add(3, picture)
 
         assertEquals(3, screen.looks)
         assertEquals(listOf(25), reader.unclear)
-        // The next page may still show it
-        reader.checkAbove(3)
-        val problem = assertFailsWith<ScanException> { reader.checkAbove(4) }
-        assertTrue("row 4, column 2" in problem.message!!, problem.message)
+        reader.checkAbove(4)
+        // Whoever is asked about it later sees it
+        val tiles = reader.pages[0].tiles
+        assertEquals(listOf(1), tiles.indices.filter { tiles[it].look != null })
+    }
+
+    @Test
+    fun `it stops as soon as too much is unclear`() {
+        val reader = reader(*Array(9) { "?".repeat(16) + "xxxxxxxx" })
+        reader.add(3, picture)
+
+        // The next page may still show them
+        reader.checkAbove(4)
+        val problem = assertFailsWith<ScanException> { reader.checkAbove(5) }
+        assertTrue("16 cards" in problem.message!! && "row 4, column 1" in problem.message!!, problem.message)
     }
 
     @Test

@@ -154,9 +154,10 @@ enum class Metal(vararg val color: Int, val noise: Int = Metal.FLAT) {
  * @param level and [maxLevel] `null` if they could not be read
  * @param skills of three skills or five append skills, 0 = not unlocked yet. `null` if they could not be read
  * @param card `null` if it isn't certain which one it is
- * @param guess for the log, if [card] is not certain
+ * @param likely the one that it looks like most, whether that is certain or not
  * @param isNpUp a card that only raises the Noble Phantasm of the servant
  * @param className of an ember or Fou, "ALL" = for every class. `null` if it isn't certain
+ * @param look a picture of the card, for the user. Only if something about it is not certain
  * @param isInParty a member of the party in a list that is there to change it, or another card of the same servant. Can't be
  * chosen
  */
@@ -170,11 +171,12 @@ data class Tile(
     val maxLevel: Int? = null,
     val skills: List<Int>? = null,
     val card: CardInfo? = null,
-    val guess: String = "",
+    val likely: CardInfo? = card,
     val score: Double = 0.0,
     val isNpUp: Boolean = false,
     val className: String? = null,
     val isInParty: Boolean = false,
+    val look: Pixels? = null,
 ) {
     /** Embers, Fous and cards for a Noble Phantasm: nothing that fights */
     val isMaterial get() = isNpUp || (card != null && card.kind != CardInfo.Kind.Card)
@@ -557,6 +559,7 @@ class OriginListReader(
                 if (material.isSure() && material.score > who.score && Metal.of(material.card!!.rarity) == tile.metal) {
                     return@mapAtOnce tile.copy(
                         card = material.card,
+                        likely = material.card,
                         score = material.score,
                         className = className(view, tile),
                     )
@@ -565,12 +568,16 @@ class OriginListReader(
 
             tile.copy(
                 card = who.card.takeIf { isSure },
-                guess = if (isSure) "" else "${who.card}?",
+                likely = who.card,
                 score = who.score,
                 isNpUp = isSure && tile.maxLevel == 1 && cards === servants,
             )
         }
     }
+
+    /** What the game shows there, for the user */
+    fun look(picture: MenuPicture, layout: ListLayout, tile: Tile) =
+        pixelsOf(View(picture, layout).colors(tile.x, tile.y, TILE_WIDTH, TILE_HEIGHT))
 
     private fun hasRightMetal(card: CardInfo, tile: Tile, isServant: Boolean) =
         if (isServant) Metal.isRight(card.rarity, tile) else Metal.of(card.rarity) == tile.metal
@@ -582,6 +589,7 @@ class OriginListReader(
     private fun Found.isSure() = card != null && score >= MIN_SCORE
 
     private companion object {
+        const val TILE_WIDTH = 184
         const val TILE_HEIGHT = 201
 
         /** A card may start this much above the view: only its frame is cut off. */

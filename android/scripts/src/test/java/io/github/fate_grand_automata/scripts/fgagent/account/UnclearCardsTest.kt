@@ -1,0 +1,375 @@
+package io.github.fate_grand_automata.scripts.fgagent.account
+
+import io.github.lib_automata.Pixels
+import java.io.ByteArrayInputStream
+import javax.imageio.ImageIO
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** A few cards that are not certain don't stop the scan. The user says in the app what they are. */
+class UnclearCardsTest {
+    private val infos = mutableMapOf<Pair<Int, Int>, CardInfo>()
+
+    /** There is only one of each, as in the catalog */
+    private fun info(number: Int, rarity: Int = 5) =
+        infos.getOrPut(number to rarity) { CardInfo(number, "No.$number", rarity, "saber") }
+    private val look = Pixels(1, 1, ByteArray(3))
+
+    /** Of the servant [number]. @param isSure whether that is certain */
+    private fun card(
+        number: Int,
+        level: Int? = 90,
+        most: Int? = 90,
+        skills: List<Int>? = null,
+        isSure: Boolean = true,
+        rarity: Int = 5,
+    ) = Tile(
+        0, 0, 0, 0, Metal.Gold, level, most, skills,
+        card = info(number, rarity).takeIf { isSure },
+        likely = info(number, rarity),
+        look = look.takeIf { !isSure || level == null },
+    )
+
+    private val ember = Tile(
+        0, 0, 0, 0, Metal.Gold, 1, 1,
+        card = CardInfo(0, "Ember", 5, kind = CardInfo.Kind.Ember), className = "ALL",
+    )
+
+    private fun listOf(cards: List<Tile>): Cards = cards.withIndex().associate { (i, tile) -> i to tile }
+
+    /** Everybody is at level 90 with the same skills */
+    private fun lists(
+        numbers: List<Int> = (1..10).toList(),
+        levels: (Int) -> Tile = { card(it) },
+        nps: (Int) -> Tile = { card(it, 2, 5) },
+        skills: (Int) -> Tile = { card(it, skills = listOf(10, 6, 0)) },
+        appends: (Int) -> Tile = { card(it, skills = listOf(0, 10, 0, 0, 0)) },
+    ) = ServantLists(
+        listOf(numbers.map(levels) + ember),
+        listOf(numbers.map(nps)),
+        listOf(numbers.map(skills)),
+        listOf(numbers.map(appends)),
+        listOf(numbers.map(skills)),
+    )
+
+    private fun usual(number: Int) = OwnedServant(
+        number,
+        90,
+        90,
+        2,
+        listOf(10, 6, 1),
+        lockedSkills = listOf(3),
+        appends = listOf(0, 10, 0, 0, 0),
+    )
+
+    @Test
+    fun `nothing is asked if all is certain`() {
+        val account = Account().with(lists())
+
+        assertEquals((1..10).map(::usual), account.servants)
+        assertEquals(emptyList(), account.unclear)
+        assertEquals(mapOf("5*/ALL" to 1), account.materials.embers)
+    }
+
+    @Test
+    fun `another list tells who it is`() {
+        // The text over the portrait hides much of it in the list of skills
+        val account = Account().with(lists(skills = { card(it, skills = listOf(10, 6, 0), isSure = it != 4) }))
+
+        assertEquals((1..10).map(::usual), account.servants)
+        assertEquals(emptyList(), account.unclear)
+    }
+
+    @Test
+    fun `somebody who is not certain in any list is left out and asked about`() {
+        fun isSure(number: Int) = number != 4
+        val account = Account().with(
+            lists(
+                levels = { card(it, isSure = isSure(it)) },
+                nps = { card(it, 2, 5, isSure = isSure(it)) },
+                skills = { card(it, skills = listOf(10, 6, 0), isSure = isSure(it)) },
+                appends = { card(it, skills = listOf(0, 10, 0, 0, 0), isSure = isSure(it)) },
+            ),
+        )
+
+        assertEquals((1..10).filter(::isSure).map(::usual), account.servants)
+        val asked = account.unclear.single()
+        assertEquals(
+            UnclearCard(
+                AccountPart.Servants, 4, isKnown = false, 90, 90, 2,
+                listOf(
+                    10,
+                    6,
+                    0,
+                ),
+                listOf(0, 10, 0, 0, 0), look = look,
+            ),
+            asked,
+        )
+
+        // It is somebody else, and stays that
+        val answered = account.with(asked, usual(40))
+        assertEquals(usual(40), answered.servants.last())
+        assertEquals(emptyList(), answered.unclear)
+        assertEquals(mapOf(4 to 40), answered.answers[AccountPart.Servants])
+    }
+
+    @Test
+    fun `a card like that of another servant is not mixed up with them`() {
+        fun list(tile: Tile, doubt: Tile) =
+            listOf((1..10).map { tile.copy(card = info(it), likely = info(it)) } + doubt)
+        fun list(skills: List<Int>) =
+            list(card(1, skills = skills), card(4, 100, 100, skills = List(skills.size) { 10 }, isSure = false))
+        val account = Account().with(
+            ServantLists(
+                list(card(1), card(4, 100, 100, isSure = false)),
+                list(card(1, 2, 5), card(4, 5, 5, isSure = false)),
+                list(listOf(10, 6, 0)),
+                list(listOf(0, 10, 0, 0, 0)),
+                list(listOf(10, 6, 0)),
+            ),
+        )
+
+        assertEquals((1..10).map(::usual), account.servants)
+        val asked = account.unclear.single()
+        assertEquals(listOf(4, 100, 5, listOf(10, 10, 10)), listOf(asked.guess, asked.level, asked.np, asked.skills))
+        assertEquals(false, asked.isKnown)
+        // If it is a second card of the same servant, the best of both counts
+        val both = account.with(asked, OwnedServant(4, 100, 100, 1)).servants[3]
+        assertEquals(listOf(4, 100, 2), listOf(both.number, both.level, both.np))
+    }
+
+    @Test
+    fun `a level that nobody can read is asked for, and the old one stays until then`() {
+        val old = usual(4).copy(level = 80)
+        val account = Account(listOf(old)).with(
+            lists(
+                levels = { card(it, level = 90.takeIf { _ -> it != 4 }, most = 90.takeIf { _ -> it != 4 }) },
+                skills = { number ->
+                    val level = 90.takeIf { number != 4 }
+                    card(number, level, level, skills = listOf(10, 6, 0))
+                },
+                nps = { card(it, 2.takeIf { _ -> it != 5 }, 5) },
+            ),
+        )
+
+        // The list of append skills shows the level of number 4 too
+        assertEquals(usual(4), account.servants.first { it.number == 4 })
+        val asked = account.unclear.single()
+        assertEquals(listOf(5, true, 90, null), listOf(asked.guess, asked.isKnown, asked.level, asked.np))
+        assertTrue(account.servants.none { it.number == 5 })
+
+        val answered = account.with(asked, usual(5).copy(np = 5))
+        assertEquals(5, answered.servants.last().np)
+        assertEquals(emptyMap(), answered.answers)
+        assertEquals(
+            listOf(usual(5)),
+            Account(listOf(usual(5))).with(
+                lists(listOf(5), nps = {
+                    card(it, null, 5)
+                }),
+            ).servants,
+        )
+    }
+
+    @Test
+    fun `a servant who is taken for another one in one list`() {
+        val account = Account().with(lists(nps = { card(if (it == 4) 77 else it, 2, 5) }))
+
+        assertEquals(listOf(4 to true, 77 to false), account.unclear.map { it.guess to it.isKnown })
+        // Whoever corrects one of them doesn't have to do the other one too
+        val (known, wrong) = account.unclear
+        assertEquals(listOf(wrong), account.with(known, usual(4)).unclear)
+        assertEquals(emptyList(), account.with(wrong, usual(4)).unclear)
+        assertEquals(listOf(known), account.without(wrong).unclear)
+    }
+
+    @Test
+    fun `lists that hardly fit together are still refused`() {
+        assertFailsWith<ScanException> { Account().with(lists(nps = { card(it + 100, 2, 5) })) }
+        val all = (1..70).toList()
+        assertFailsWith<ScanException> {
+            Account().with(
+                lists(
+                    all,
+                    { card(it, isSure = false) },
+                    { card(it, 1, 5, isSure = false) },
+                    { card(it, skills = listOf(1, 0, 0), isSure = false) },
+                    { card(it, skills = List(5) { 0 }, isSure = false) },
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `embers that are not certain are not counted and not asked about`() {
+        val odd = ember.copy(card = null, className = null, likely = info(3), level = null, maxLevel = null)
+        val lists = lists()
+        val levels = lists.byLevel + mapOf(20 to odd, 21 to ember, 22 to ember.copy(className = null))
+        val account = Account().with(ServantLists(levels, lists.byNp, lists.bySkill, lists.byAppend, lists.newest))
+
+        assertEquals(emptyList(), account.unclear)
+        assertEquals(mapOf("5*/ALL" to 2), account.materials.embers)
+    }
+
+    // -- only what is new -------------------------------------------------------------------------
+
+    private val before = Account(
+        (1..10).map(::usual) + (11..30).map { OwnedServant(it, 1, 50, lockedSkills = listOf(2, 3)) },
+        newest = (30 downTo 1).toList(),
+    )
+
+    private fun changes(newest: List<Tile> = emptyList(), top: List<Tile> = emptyList(), isUnread: Boolean = false) =
+        ServantChanges(
+            listOf(newest + (30 downTo 1).map { card(it, skills = listOf(1, 0, 0)) }),
+            listOf((1..10).map { card(it, skills = listOf(10, 6, 0)) } + top.map { it.copy(skills = listOf(4, 4, 4)) }),
+            listOf(
+                (1..10).map { card(it, skills = listOf(0, 10, 0, 0, 0)) } +
+                    top.map { it.copy(skills = List(5) { 0 }.takeIf { !isUnread }) },
+            ),
+            listOf((1..10).map { card(it, 2, 5) }),
+        )
+
+    @Test
+    fun `a new servant who is not certain is asked about after a short scan too`() {
+        val known = before.with(changes())
+        assertEquals(before.servants, known.servants)
+        assertEquals(emptyList(), known.unclear)
+
+        val account = before.with(
+            changes(
+                listOf(card(50, null, null, listOf(1, 0, 0), isSure = false, rarity = 4)),
+                listOf(card(51, 60, isSure = false)),
+            ),
+        )
+        assertEquals(before.servants, account.servants)
+        val (raised, new) = account.unclear.sortedByDescending { it.guess }
+        assertEquals(
+            listOf(50, 1, 40, 1, listOf(1, 0, 0)),
+            listOf(new.guess, new.level, new.maxLevel, new.np, new.skills),
+        )
+        assertEquals(
+            listOf(51, 60, 90, 1, listOf(4, 4, 4)),
+            with(raised) {
+                listOf(guess, level, maxLevel, np, skills)
+            },
+        )
+        assertEquals(50, account.newest[0])
+
+        // The questions stay until they are answered
+        assertEquals(account.unclear, account.with(changes()).unclear)
+    }
+
+    @Test
+    fun `append skills that nobody can read don't change what is known`() {
+        val account = before.with(changes(top = listOf(card(11, 60)), isUnread = true))
+
+        assertEquals(before.servants, account.servants)
+        val asked = account.unclear.single()
+        assertEquals(listOf(11, true, 60, null), listOf(asked.guess, asked.isKnown, asked.level, asked.appends))
+        assertEquals(60, account.with(asked, OwnedServant(11, 60, 90)).servants.first { it.number == 11 }.level)
+    }
+
+    // -- Craft Essences ---------------------------------------------------------------------------
+
+    @Test
+    fun `Craft Essences that are not certain`() {
+        val exp = card(9, 1, 1, rarity = 3)
+        val account = Account().withCraftEssences(
+            listOf(
+                listOf(
+                    card(34, 20, 100),
+                    card(34, 20, 20),
+                    card(35, 20, 33),
+                    card(36, 100, 100, isSure = false),
+                    card(37, null, null, isSure = false),
+                    exp,
+                    exp.copy(card = null),
+                ),
+            ),
+        )
+
+        assertEquals(listOf(OwnedCraftEssence(34, 2, 4, 20, 1)), account.craftEssences)
+        assertEquals(mapOf("3*" to 1), account.materials.ceExp)
+        assertEquals(
+            listOf(listOf(35, true, 20, null), listOf(36, false, 100, 4), listOf(37, false, null, null)),
+            account.unclear.map { listOf(it.guess, it.isKnown, it.level, it.limitBreaks) },
+        )
+        val more = account.with(account.unclear[1], 34, limitBreaks = 4, level = 100)
+        assertEquals(listOf(OwnedCraftEssence(34, 3, 4, 100, 2)), more.craftEssences)
+        assertEquals(mapOf(36 to 34), more.answers[AccountPart.CraftEssences])
+    }
+
+    // -- the pages of a list ----------------------------------------------------------------------
+
+    private fun page(vararg cards: Tile) =
+        ListPage(0, cards.mapIndexed { i, tile -> tile.copy(row = i / 8, column = i % 8) })
+
+    @Test
+    fun `what was read in two ways is not certain`() {
+        val cards = collect(
+            listOf(page(card(1), card(2), card(3)), page(card(1), card(9), card(3, 80))),
+            ListLayout.Origins,
+        )
+
+        assertEquals(listOf(1, null, 3), cards.values.map { it.card?.number })
+        assertEquals(listOf(90, 90, null), cards.values.map { it.level })
+    }
+
+    @Test
+    fun `light behind the last card is no card`() {
+        val light = card(5, null, null, isSure = false)
+
+        assertEquals(2, collect(listOf(page(card(1), card(2), light, light)), ListLayout.Origins).size)
+        assertEquals(3, collect(listOf(page(card(1), light, card(2))), ListLayout.Origins).size)
+        assertFailsWith<ScanException> { collect(listOf(page(light, light)), ListLayout.Origins) }
+        // A list of servants in the order of the Noble Phantasms has the materials at its end
+        val odd = card(6, 1, 5, isSure = false)
+        val servants = collect(listOf(page(card(1), light, card(2), odd, light, light)), ListLayout.Origins, true)
+        assertEquals(listOf(1, 5, 2, 6), numbersOf(servants))
+    }
+
+    // -- how it is kept ---------------------------------------------------------------------------
+
+    @Test
+    fun `the questions and answers are saved without the pictures`() {
+        val card = UnclearCard(AccountPart.Servants, 4, level = 90, picture = "servants-4-1", look = look)
+        val account = Account(unclear = listOf(card), answers = mapOf(AccountPart.Servants to mapOf(4 to 40)))
+        val saved = Account.parse(account.toJson())
+
+        assertEquals(card.copy(look = null), saved.unclear.single())
+        assertEquals(account.answers, saved.answers)
+        assertEquals(emptyList(), Account.parse("""{"servants":[{"number":12}]}""").unclear)
+    }
+
+    @Test
+    fun `a picture that every browser can show`() {
+        val pixels = Pixels(3, 2, ByteArray(18) { (it * 10).toByte() })
+        val picture = assertNotNull(ImageIO.read(ByteArrayInputStream(pixels.toBmp())))
+
+        assertEquals(3 to 2, picture.width to picture.height)
+        for (y in 0..1) {
+            for (x in 0..2) {
+                val color = picture.getRGB(x, y)
+                assertEquals((0..2).map { pixels[x, y, it] }, (0..2).map { color shr (8 * it) and 0xFF })
+            }
+        }
+    }
+
+    @Test
+    fun `the picture of a card is the card`() {
+        val picture = AccountSamples.picture("lists-bronze-wide.png")
+        val lists = AccountSamples.readers.lists
+        val tile = lists.read(picture, ListLayout.Skills)[0]
+        val look = lists.look(picture, ListLayout.Skills, tile)
+
+        assertEquals(184 to 201, look.width to look.height)
+        assertNull(tile.look)
+        // The strip under the portrait
+        for (c in 0..2) assertTrue(kotlin.math.abs(look[13, 189, c] - Metal.Bronze.color[c]) < 20)
+    }
+}

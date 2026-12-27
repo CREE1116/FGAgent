@@ -19,6 +19,9 @@ sealed class ScriptNotify {
     class SupportListUpdatingIn(val time: Duration) : ScriptNotify()
     class BetweenRuns(val refills: Int, val runs: Int, val ceDrops: Int) : ScriptNotify()
     data object BondLevelUp : ScriptNotify()
+
+    /** Some cards of the account were not certain, so the user has to say in the app what they are. */
+    class UnclearCards(val count: Int) : ScriptNotify()
 }
 
 sealed class ScriptLog {
