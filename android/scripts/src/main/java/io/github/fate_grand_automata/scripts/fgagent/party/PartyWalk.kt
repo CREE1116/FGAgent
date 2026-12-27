@@ -138,7 +138,8 @@ class PartyWalk(
         repeat(SHOWN_LOOKS) { look ->
             // The pictures of the servants may still be loading
             if (look > 0) screen.wait(1.seconds)
-            val shown = read(unchanged())
+            // The cost tells whether those who aren't recognised are the ones from before
+            val shown = read(unchanged()).filledFrom(known, support)
             val own = (shown - support).values.filterNotNull()
             if (own.size == (shown - support).size && own.sumOf { costs.of(it.servant, it.craftEssence) } == cost) {
                 return members.staying(shown, support, known)

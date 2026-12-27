@@ -98,7 +98,10 @@ open class MenuParityTest {
         assertEquals(mysticCode, seen.mysticCode ?: "-")
     }
 
-    /** The samples are black where nothing was read when they were made. These words stand there on every such screen. */
+    /**
+     * Older samples are black where nothing was read when they were made. These words stand there on every such screen. Newer
+     * ones have them.
+     */
     private fun Pixels.withLabels(taken: String): Pixels {
         val data = data.copyOf()
         fun paste(label: Pixels, left: Int, top: Int) {
@@ -111,6 +114,8 @@ open class MenuParityTest {
         // As in the captures `battle_party_before` and `battle_party_before_wide`
         val isWide = width > 1300
         val lefts = listOf(43, 243, 443, 657, 858, 1057)
+        val (x, y) = if (isWide) lefts[2] + 160 to 575 else lefts[2] + 20 to 600
+        if ((0..2).any { this[x, y, it] > 0 }) return this
         for (place in taken.split(' ').filter { it.isNotEmpty() }) {
             paste(
                 marks.getValue("party_cost"),

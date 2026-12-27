@@ -9,7 +9,7 @@ All positions are pixels of a 1920x1080 screen, measured on the Korean server.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any, TypeVar
 
@@ -20,6 +20,7 @@ from . import battle_ocr
 from .account_scan import CE_MAX_LEVELS, SIMULATED_CES
 from .account_walk import CLOSE, FORMATION, LOOK_S, LOOKS, MIN_WORD, MenuWalk, _sample, find, shows
 from .executor import ScreenLost
+from .face_cache import Face
 from .geometry import Geometry, Point
 from .list_scroll import ListScroller
 from .locations import PARTY_COUNT, Locations
@@ -165,6 +166,40 @@ def staying(members: Sequence[Member], shown: Sequence[PartyMember], support: in
             if (m.servant, m.ce) == who and (m.ce_mlb is None or limit_breaks.get(who) in (None, m.ce_mlb)):
                 out[card.slot] = m
     return out
+
+
+def filled(shown: Sequence[PartyMember], support: int | None, known: Sequence[Member]) -> list[PartyMember]:
+    """The party on the screen, with those who were not recognised filled in if everybody else is still where they were put in
+    last. Then nothing says that the party was changed, and putting it in again takes more than a minute."""
+    shown = list(shown)
+    own = [card for card in shown if card.slot != support]
+    strangers, seen = sorted(card.slot for card in own if not card.face), staying(known, shown, support, known)
+    # Without most of the others, this may be another party, or a screen that is still loading
+    if support is None or not strangers or len(seen) <= len(strangers) or len(seen) + len(strangers) != len(own):
+        return shown
+    front, new = FRONT - (support < FRONT), {}
+    for group, slots in ((known[:front], [s for s in strangers if s < FRONT]), (known[front:], [s for s in strangers if s >= FRONT])):
+        missing = [m for m in group if m not in seen.values()]
+        if len(missing) != len(slots):
+            return shown
+        new |= {slot: Face(m.servant, str(m.servant), "", 0, "") for slot, m in zip(slots, missing)}
+    return [replace(card, face=new.get(card.slot, card.face)) for card in shown]
+
+
+def difference(members: Sequence[Member], shown: Sequence[PartyMember], support: int | None, known: Sequence[Member]) -> str:
+    """Why these own servants do not count as the ones in the party, for the log."""
+    if support is None:
+        return "the place of the support is not clear"
+
+    def text(servant: int, ce: int | None) -> str:
+        return f"No.{servant}" + (f" + CE {ce}" if ce else "")
+
+    same = staying(members, shown, support, known)
+    out = [f"place {card.slot + 1} has " + (text(card.face.collection_no, ce_number(card.ce)) if card.face else "somebody who is not recognised")
+           for card in sorted(shown, key=lambda card: card.slot) if card.slot != support and card.slot not in same]
+    if missing := [text(m.servant, m.ce) + " with all limit breaks" * bool(m.ce_mlb) for m in members if m not in same.values()]:
+        out.append("missing: " + ", ".join(missing))
+    return "; ".join(out)
 
 
 def _slots(image: np.ndarray, word: str) -> list[int]:
@@ -430,7 +465,8 @@ class PartyWalk(MenuWalk):
     def _staying(self, members: Sequence[Member], support: int, known: Sequence[Member]) -> dict[int, Member]:
         """Nobody if the game shows another cost than that of the servants and craft essences that were recognised."""
         _, frame, loc = self._party()
-        shown = [card for card in read_members(frame, loc) if card.slot != support]
+        # The cost tells whether those who are not recognised are the ones from before
+        shown = [card for card in filled(read_members(frame, loc), support, known) if card.slot != support]
         if not (stay := staying(members, shown, support, known)) or not all(card.face for card in shown):
             return {}
         now = total_cost([Member(card.face.collection_no, ce=ce_number(card.ce)) for card in shown])

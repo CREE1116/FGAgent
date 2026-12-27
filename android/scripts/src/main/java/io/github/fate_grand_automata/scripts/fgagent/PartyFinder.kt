@@ -8,6 +8,7 @@ import io.github.fate_grand_automata.scripts.modules.BattleHudReader
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Pixels
 import io.github.lib_automata.dagger.ScriptScope
+import java.util.Locale
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -37,8 +38,24 @@ class PartyFinder @Inject constructor(
     private fun pictures(folder: String) =
         images.loadPictures(folder).mapValues { (_, picture) -> picture.use(Pattern::pixels) }
 
+    /** What the log said last about those who weren't recognised. The same party is read several times in a row. */
+    private var lastUnsure = emptyList<String>()
+
     /** @param places those with a servant on the party [screen] */
-    fun onPartyScreen(screen: Pixels, places: List<Int>) = cards.read(screen, locations.scriptArea.center.x, places)
+    fun onPartyScreen(screen: Pixels, places: List<Int>): PartyCards {
+        val unsure = mutableListOf<String>()
+        val party = cards.read(screen, locations.scriptArea.center.x, places) { place, figure ->
+            val name = files.tables.find(figure.name)?.name ?: figure.name
+            unsure += "Place ${place + 1} is nobody who is known. The most similar is $name with " +
+                "${figure.score.toText()}, ${figure.lead.toText()} ahead of the next"
+        }
+        if (unsure != lastUnsure) unsure.forEach(::log)
+        lastUnsure = unsure
+
+        return party
+    }
+
+    private fun Double.toText() = String.format(Locale.ROOT, "%.2f", this)
 
     /**
      * For a battle that was already going on: the party that was last seen on the party screen, or the one in

@@ -126,6 +126,24 @@ class PartyWalkTest {
     }
 
     @Test
+    fun `somebody who is not known stays if the party costs the same as before`() {
+        val before = listOf(FIVE[0], FIVE[1], FIVE[2], FIVE[3])
+        val phone = phone(FULL, isBattle = true).apply { stranger = 4 }
+        fun put(members: List<PartyMember>) =
+            PartyWalk(phone, phone.readers, costs) {}.putHere(PARTIES, before) { members }
+
+        put(before.take(3) + FIVE[4])
+        assertEquals(listOf(4), phone.emptied)
+        assertEquals(1, phone.saved)
+
+        // The game shows the cost of another one
+        val other = phone(FULL + (4 to Worn(2)), isBattle = true).apply { stranger = 4 }
+        PartyWalk(other, other.readers, costs) {}.putHere(PARTIES, before) { before }
+        assertEquals(listOf(0, 1, 3, 4), other.emptied)
+        assertEquals(before.toSet(), other.members().values.toSet())
+    }
+
+    @Test
     fun `if the short way fails everybody is put in again`() {
         val phone = phone(mapOf(0 to Worn(1, 1), 1 to Worn(0), 3 to Worn(2)))
         val said = mutableListOf<String>()

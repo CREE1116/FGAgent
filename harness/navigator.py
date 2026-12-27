@@ -28,7 +28,7 @@ from .party_reader import (
     PartySlotRead, choose_best_support_class, party_places, party_support_slot, read_party_from_frames, support_tab,
 )
 from .party_cards import read_members, read_mystic_code, with_party
-from .party_setup import PartyError, PartyWalk
+from .party_setup import PartyError, PartyWalk, difference, filled
 from .policy import may_eat
 from .quest_row import NextQuest, read_quest
 from .recorder import FrameRecorder
@@ -576,6 +576,11 @@ class Navigator:
             there = read_members(shown, self.ex.loc), party_support_slot(shown, self.ex.loc)
             if plan.is_in(*there, known):
                 return None
+            # Somebody who is not recognised in the first look may only have been loading
+            if look and plan.is_in(filled(*there, known), there[1], known):
+                log.info("Not everybody is recognised, but everybody else is where they were put in last")
+                return None
+        log.info("The party in the game is another one: %s", difference(plan.members, *there, known))
         return there
 
     def _select_party(self, frame: Frame) -> Frame:

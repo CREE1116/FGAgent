@@ -47,6 +47,50 @@ internal fun List<PartyMember>.staying(
     }.toMap()
 }
 
+/**
+ * Fills in those who weren't recognised, if everybody else is still where they were put in last: then nothing says that the
+ * party was changed, and putting it in again takes more than a minute. Otherwise it stays as it is.
+ *
+ * @param known the party that was put in last
+ */
+internal fun ShownParty.filledFrom(known: List<PartyMember>, support: Int): ShownParty {
+    val own = this - support
+    val (frontStrangers, reserveStrangers) = own.filterValues { it == null }.keys.sorted().partition { it < FRONT }
+    val strangers = frontStrangers.size + reserveStrangers.size
+    val seen = known.staying(this, support, known)
+    // Without most of the others, this may be another party, or a screen that is still loading
+    if (strangers == 0 || seen.size <= strangers || seen.size + strangers != own.size) return this
+
+    val front = if (support < FRONT) FRONT - 1 else FRONT
+    val missingFront = known.take(front) - seen.values.toSet()
+    val missingReserve = known.drop(front) - seen.values.toSet()
+    if (missingFront.size != frontStrangers.size || missingReserve.size != reserveStrangers.size) return this
+
+    return this + (frontStrangers.zip(missingFront) + reserveStrangers.zip(missingReserve))
+        .associate { (place, who) -> place to who.shown }
+}
+
+/** Why these own servants don't count as the ones in the party, for the log. */
+internal fun List<PartyMember>.differenceTo(shown: ShownParty, support: Int?, known: List<PartyMember>): String {
+    if (support == null) return "the place of the support is not clear"
+
+    val same = staying(shown, support, known)
+    val others = (shown - support - same.keys).toSortedMap().map { (place, who) ->
+        "place ${place + 1} has ${who?.text ?: "somebody who is not recognised"}"
+    }
+    val missing = filter { it !in same.values }.map { it.shown.text + if (it.isFull) " with all limit breaks" else "" }
+
+    return (
+        others + listOfNotNull(
+            missing.takeIf {
+                it.isNotEmpty()
+            }?.joinToString(prefix = "missing: "),
+        )
+        ).joinToString("; ")
+}
+
+private val ShownMember.text get() = "No.$servant" + (craftEssence?.let { " + CE $it" } ?: "")
+
 /** Whether exactly these own servants are in the party. See [staying]. */
 fun List<PartyMember>.areIn(shown: ShownParty, support: Int, known: List<PartyMember> = emptyList()): Boolean {
     val same = staying(shown, support, known).size

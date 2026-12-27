@@ -45,7 +45,8 @@ def paste(screen: np.ndarray, picture: np.ndarray, scale: float, x: float, y: fl
 
 
 @pytest.mark.parametrize("window, scale, dx, dy", [
-    (figures.CARD, 1.4, -17, 20), (figures.CARD, 1.6, 11, 45), (figures.BATTLE, 1.15, 20, -170)])
+    (figures.CARD, 1.4, -17, 20), (figures.CARD, 1.6, 11, 45), (figures.BATTLE, 1.15, 20, -170),
+    (figures.CARD, 2.0, -24, 44)])  # Asterios
 def test_a_servant_is_found_wherever_the_picture_is(matcher, window, scale, dx, dy):
     screen = np.full((720, 1280, 3), 40, np.uint8)
     paste(screen, art(5), scale, 400 + dx, 300 + dy)

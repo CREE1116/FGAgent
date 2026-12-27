@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from harness import navigator, story_party as sp
+from harness import navigator, party_setup as ps, story_party as sp
 from harness.face_cache import Face
 from harness.geometry import Point
 from harness.party_cards import PartyMember
@@ -213,6 +213,39 @@ def test_a_party_that_is_there_already():
     assert not full.is_in(there, 2, [Member(12, None, 34, False)])  # the one of the last battle has no limit breaks
 
 
+def test_somebody_who_is_not_recognised_is_the_one_from_before_if_the_others_are_still_there():
+    """Same cases as in ShownPartyTest: some have a picture on the card that is too different from their portrait."""
+    plan = sp.StoryParty(BATTLE, sp.Friend(2, 90), (Member(12, 50, 34, False), Member(35), Member(15), Member(64)), 1.0, 1.0)
+    ce = "kaleidoscope"
+    there = {0: (35, None), 1: (12, ce), 2: (2, None), 3: (64, None), 5: (15, None)}
+
+    def is_in(changes, support=2, known=plan.members):
+        cards = on_screen(*((slot, *card) for slot, card in sorted((there | changes).items()) if card))
+        return plan.is_in(ps.filled(cards, support, known), support, known)
+
+    assert is_in({5: (None, None)}) and is_in({1: (None, ce)})
+    assert not is_in({1: (None, None)})  # another craft essence
+    assert not is_in({3: (17, None), 5: (None, None)}) and not is_in({5: (None, None), 4: (None, None)})
+    assert not is_in({3: (None, None), 5: None}) and not is_in({4: (None, None)})
+    assert not is_in({1: (15, None), 5: (None, None)})  # in the other group
+    assert not is_in({5: (None, None)}, known=()) and not is_in({5: (None, None)}, support=None)
+    assert not is_in({0: (None, None), 1: (None, ce)})  # too few others to tell
+
+
+def test_the_log_says_what_is_different():
+    party = (Member(12, 50, 34, False), Member(35), Member(15), Member(64))
+    cards = {0: (35, None), 1: (12, "kaleidoscope"), 2: (2, None), 3: (64, None), 5: (15, None)}
+
+    def difference(changes, support=2):
+        there = on_screen(*((slot, *card) for slot, card in (cards | changes).items() if card))
+        return ps.difference(party, there, support, party)
+
+    assert difference({}, None) == "the place of the support is not clear"
+    assert difference({5: (None, None)}) == "place 6 has somebody who is not recognised; missing: No.15"
+    assert difference({1: (12, "black_grail")}) == "place 2 has No.12 + CE 48; missing: No.12 + CE 34"
+    assert difference({5: None}) == "missing: No.15"
+
+
 def test_a_party_that_the_player_has_changed(roster):
     """Same cases as in ShownPartyTest."""
     sp.remember_party(roster, (Member(12, 80, 34, False), Member(35), Member(15), Member(64)))
@@ -373,6 +406,17 @@ def test_a_second_look_before_the_same_party_is_put_in_again(monkeypatch, roster
     monkeypatch.setattr(navigator, "read_members", lambda frame, loc: looks.pop(0) if len(looks) > 1 else looks[0])
     game.run()
     assert game.walk.done == ["show 15"]
+
+
+def test_the_same_party_with_somebody_who_is_not_recognised_is_not_put_in_again(monkeypatch, roster, caplog):
+    caplog.set_level("INFO", "harness")
+    sp.remember_party(roster, (Member(12), Member(17), Member(1)))
+    game = Game(monkeypatch, roster, there=on_screen((0, 12, None), (1, 17, None), (2, 15, None), (3, None, None)))
+    game.run()
+    assert game.walk.done == ["show 15"]
+    game = Game(monkeypatch, roster, there=on_screen((0, 12, None), (1, 35, None), (2, 15, None), (3, None, None)))
+    game.run()
+    assert (15, [12, 17, 1]) in game.walk.done and "place 2 has No.35; place 4 has somebody who is not recognised" in caplog.text
 
 
 def test_an_unknown_cost_limit_is_read_first(monkeypatch, roster):

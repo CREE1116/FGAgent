@@ -68,6 +68,16 @@ class StoryParties @Inject constructor(
         PartyWalk(screen, readers, costs, ::log)
     }
 
+    private val check = PartyCheck(
+        look = {
+            val picture = hud.screenshot()
+
+            PartyCheck.Seen(shown.read(picture), finder.partyScreen.supportPlace(picture, centerX = picture.width))
+        },
+        wait = { 1.seconds.wait() },
+        ::log,
+    )
+
     private val supporters by lazy { Supporters(decks.deckBook) }
 
     /**
@@ -331,7 +341,7 @@ class StoryParties @Inject constructor(
             val account = accounts.account()
             val known = account.storyParty
             var keep = partyToKeep(target)
-            val there = insteadOf(plan, known)
+            val there = check.insteadOf(plan.members, known)
             if (there == null) {
                 log("Party $party is the right one already")
                 hasPut(plan.members)
@@ -388,30 +398,9 @@ class StoryParties @Inject constructor(
         }
     }
 
-    /** @param support its place, `null` if that isn't clear */
-    private class Seen(val party: ShownParty, val support: Int?)
-
-    /**
-     * What is on the screen instead of the party of the plan, `null` if it has the same servants and Craft Essences. If it seems
-     * to be another one, the pictures may still be loading: a second look costs much less than to put somebody in again.
-     */
-    private fun insteadOf(plan: StoryParty, known: List<PartyMember>): Seen? {
-        var seen: Seen? = null
-        repeat(LOOKS) { look ->
-            if (look > 0) 1.seconds.wait()
-            val picture = hud.screenshot()
-            val now = Seen(shown.read(picture), finder.partyScreen.supportPlace(picture, centerX = picture.width))
-            if (now.support != null && plan.members.areIn(now.party, now.support, known)) return null
-            seen = now
-        }
-
-        return seen
-    }
-
     private fun log(text: String) = messages.log(ScriptLog.FgAgent(text))
 
     private companion object {
-        const val LOOKS = 3
         const val FRONT_LINE = 3
     }
 }

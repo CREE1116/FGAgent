@@ -73,14 +73,21 @@ class PartyCardReader(
      * @param screen the game area at 720p, in color
      * @param centerX the middle of the screen in script coordinates
      * @param taken the places with a servant, see [PartyScreen.places]
+     * @param unsure gets who is the most similar at a place where it isn't certain who it is
      */
-    fun read(screen: Pixels, centerX: Int, taken: List<Int>): PartyCards {
+    fun read(
+        screen: Pixels,
+        centerX: Int,
+        taken: List<Int>,
+        unsure: (place: Int, FigureFinder.Match) -> Unit = { _, _ -> },
+    ): PartyCards {
         val cards = places.cards(screen, centerX).ifEmpty { return PartyCards(emptyList(), mysticCode(screen)) }
 
         return PartyCards(
             taken.map { place ->
                 val corner = cards[place].part(CORNER)
                 val figure = figures.find(screen, corner.x * SCRIPT_TO_IMAGE, corner.y * SCRIPT_TO_IMAGE)
+                if (!figure.isSure) unsure(place, figure)
 
                 PartyCards.Member(figure.name.takeIf { figure.isSure }, craftEssence(screen, cards[place]))
             },
