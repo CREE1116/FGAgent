@@ -6,6 +6,7 @@ import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.CloseList
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.CloseMenu
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.CloseNews
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.CloseNotice
+import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.GoBack
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.SortDialog
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.TitleEnhance
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.TitleFormation
@@ -292,7 +293,7 @@ abstract class MenuWalk(protected val screen: MenuScreen, protected val menus: M
         /** Every so many looks for something that should be there, two look for a window over it. */
         const val STUCK_AFTER = 6
 
-        val WAYS_BACK = listOf(ToTerminal, CloseList)
+        val WAYS_BACK = listOf(ToTerminal, CloseList, GoBack)
         val WITH_MENU = listOf(TitleFormation, TitleEnhance, TitleMyRoom, TitleTerminal)
         val CLOSE = Point(137, 63, Side.Left)
         val MENU = Point(1845, 975, Side.Right)

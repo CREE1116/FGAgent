@@ -35,4 +35,7 @@ interface AccountFiles {
 
     /** The own servants who are in the party of the game now. This is no news about the account either. */
     fun setStoryParty(members: List<PartyMember>)
+
+    /** Nothing is left in a [chapter] but what its [number] is for, see [ChapterNotes]. No news about the account either. */
+    fun setChapterDone(chapter: String, number: String)
 }

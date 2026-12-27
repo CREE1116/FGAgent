@@ -157,6 +157,11 @@ class LiveGameTest {
                 phone,
                 AccountSamples.readers.menus,
                 FreeQuestReader(AccountSamples.pictures("free_quests")),
+                ChapterReader(AccountSamples.pictures("banners")),
+                object : ChapterNotes {
+                    override fun get(chapter: String) = null
+                    override fun save(chapter: String, number: String) = Unit
+                },
                 ::println,
             ) {
                 AccountSamples.readers.menus.find(phone.look(), MenuMark.CloseList) == null

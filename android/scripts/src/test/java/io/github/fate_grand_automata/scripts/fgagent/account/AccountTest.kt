@@ -40,4 +40,11 @@ class AccountTest {
         assertFalse(old.isPartyOutdated)
         assertTrue(Account.parse(old.copy(isPartyOutdated = true).toJson()).isPartyOutdated)
     }
+
+    @Test
+    fun `finished chapters are kept in the account`() {
+        assertEquals(emptyMap(), Account.parse("""{"servants":[]}""").doneChapters)
+        val done = mapOf("100" to "0f3a", "record_1_5" to "ffee")
+        assertEquals(done, Account.parse(Account(doneChapters = done).toJson()).doneChapters)
+    }
 }

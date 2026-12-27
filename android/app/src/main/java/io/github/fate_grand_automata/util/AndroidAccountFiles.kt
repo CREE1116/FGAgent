@@ -113,6 +113,15 @@ class AndroidAccountFiles @Inject constructor(
         if (exists && new != account) write(new)
     }
 
+    @Synchronized
+    override fun setChapterDone(chapter: String, number: String) {
+        val account = account()
+        // Without a file, there is no account that it could be of
+        if (exists && account.doneChapters[chapter] != number) {
+            write(account.copy(doneChapters = account.doneChapters + (chapter to number)))
+        }
+    }
+
     private fun write(account: Account) {
         // Nobody may see half of it, also not if the app ends right now
         val part = File(context.filesDir, "account.part")

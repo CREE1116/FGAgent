@@ -71,6 +71,9 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
     ToTerminal(Point(37, 28, Side.Left)),
     CloseList(Point(37, 28, Side.Left)),
 
+    /** The word on that button on the maps of the Ordeal Call, on its globe, and where a party is chosen for a battle */
+    GoBack(Point(105, 42, Side.Left)),
+
     /** The button below [CloseList] if an interlude led to this place. It goes straight back to the list of them. */
     ToInterludes(Point(75, 180, Side.Left)),
 
@@ -125,6 +128,7 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
             ConfirmCancel -> "cancel_party"
             ToTerminal -> "to_terminal"
             CloseList -> "close_list"
+            GoBack -> "go_back"
             ToInterludes -> "to_interludes"
             EntrySkills -> "entry_skill"
             EntryAppends -> "entry_append"
@@ -171,6 +175,15 @@ enum class MenuWord(internal val file: String, internal val sizes: List<Double> 
 
     /** At the lower end of the card of everybody in a party */
     PartyCost("party_cost"),
+
+    /** The title of the list with the chapters of a part that is finished, without its number, and that of the globe */
+    RecordTitle("title_record"),
+    OrdealTitle("title_ordeal"),
+
+    /** On the banners of the Terminal that open one of these lists, the interludes of the story, and the globe */
+    RecordBanner("banner_record"),
+    InterludeBanner("banner_interlude"),
+    OrdealBanner("banner_ordeal"),
 
     /** The notepad on the Terminal that opens the missions. It is beside the present box. */
     Missions("missions_button"),

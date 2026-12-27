@@ -251,8 +251,8 @@ def update(assets: Path, everything: bool = False) -> None:
     print(f"{len(battles)} of {len(quests)} free quests in {len(listed)} chapters" +
           (f". NA does not have all of {', '.join(map(str, missing))} yet" if missing else ""))
 
-    # Chapters whose quests are not known yet are left out, so that a mission is not looked for there
-    known = [war for war in wars if any(war["id"] == entry["war"] for entry in listed)]
+    # Also those whose quests are not known yet. No mission is looked for there, but the app remembers where nothing is left
+    known = [war for war in wars if any(war["id"] == other["id"] for other, _, _ in quests)]
     folder = assets / "Kr" / "banners"
     folder.mkdir(parents=True, exist_ok=True)
     for war in known:

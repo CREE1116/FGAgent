@@ -64,6 +64,8 @@ enum class AccountPart { Servants, CraftEssences, Items }
  * @param newest collection numbers of the newest cards, to know the next time which ones came after them
  * @param readAt when each part was read, in seconds since 1970
  * @param unclear what could not be read for certain, for the user to look at
+ * @param doneChapters where no free quest with a reward is left: the name of the chapter -> what the number on it looks like, see
+ * [NumberLook]
  * @param answers what the user said about such cards: which number they look like -> which one they are
  */
 @Serializable
@@ -80,6 +82,7 @@ data class Account(
     val readAt: Map<AccountPart, Long> = emptyMap(),
     val unclear: List<UnclearCard> = emptyList(),
     val answers: Map<AccountPart, Map<Int, Int>> = emptyMap(),
+    val doneChapters: Map<String, String> = emptyMap(),
 ) {
     /** Only then is it enough to read what changed. */
     val isComplete get() = AccountPart.Servants in readAt
