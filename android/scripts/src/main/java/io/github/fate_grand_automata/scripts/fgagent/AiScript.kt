@@ -142,6 +142,9 @@ abstract class AiScript(
     enum class Screen(val maxVisits: Int = 15) {
         /** The game has new data, or it is a new day, so it goes to its title. This can come up over any screen. */
         ToTitle,
+
+        /** Whether to go on with the battle in which the game was closed. The title is behind it. */
+        ContinueBattle,
         Title,
 
         /** An explanation, with an X at the top right. The marks of the other screens can be seen next to it. */
@@ -390,6 +393,13 @@ abstract class AiScript(
             null
         }
 
+        Screen.ContinueBattle -> {
+            log("The game was closed in a battle, which goes on now")
+            click(locations.continueBattleClick)
+            5.seconds.wait()
+            null
+        }
+
         Screen.Title -> {
             click(locations.middleOfScreenClick)
             // It loads for a while
@@ -563,6 +573,8 @@ abstract class AiScript(
     private fun isShown(screen: Screen) = when (screen) {
         Screen.ToTitle -> isKorean && images[Images.ToTitle] in locations.toTitleRegion
 
+        Screen.ContinueBattle -> isKorean && images[Images.ContinueBattle] in locations.continueBattleRegion
+
         Screen.Title -> isKorean && images[Images.TitleLink] in locations.titleLinkRegion
 
         Screen.Battle -> parts.caster.isIdle()
@@ -635,7 +647,7 @@ abstract class AiScript(
     protected fun log(text: String) = messages.log(ScriptLog.FgAgent(text))
 
     private companion object {
-        val TITLE = setOf(Screen.ToTitle, Screen.Title)
+        val TITLE = setOf(Screen.ToTitle, Screen.ContinueBattle, Screen.Title)
         const val TITLE_LOOKS = 4
         val BEFORE_BATTLE = setOf(Screen.Menu, Screen.SupportList, Screen.Party)
 

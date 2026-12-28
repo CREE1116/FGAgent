@@ -113,6 +113,7 @@ enum class Images(val path: String) {
     TouchScreen("touch_screen.png"),
     ToTitle("to_title.png"),
     TitleLink("title_link.png"),
+    ContinueBattle("continue_battle.png"),
     StateON("state_on.png"),
     GrandCeLabel("grand_ce_label.png"),
     BondCeEffectDefault("bond_ce_effect_default.png"),

@@ -58,6 +58,10 @@ class Locations @Inject constructor(
     val toTitleRegion = Region(-700, 560, 1400, 300).xFromCenter()
     val toTitleClick = Location(0, 1127).xFromCenter()
 
+    /** On the title, after the game was closed in a battle: whether to go on with it. The other button gives the AP back. */
+    val continueBattleRegion = Region(-360, 170, 720, 160).xFromCenter()
+    val continueBattleClick = Location(400, 1104).xFromCenter()
+
     /** The buttons on the title of the game, at its lower left end. A tap anywhere else starts the game. */
     val titleLinkRegion = Region(0, 1180, 900, 220)
 

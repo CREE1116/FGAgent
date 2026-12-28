@@ -30,6 +30,7 @@ class PartyWindowTest {
         // Also the news about missions, after the title
         InterludeEnd("close", { interludeEndScreenClose }),
         ToTitle("to_title", { toTitleRegion }),
+        ContinueBattle("continue_battle", { continueBattleRegion }),
         Title("title_link", { titleLinkRegion }),
     }
 
@@ -60,7 +61,7 @@ class PartyWindowTest {
     /** The game can go to its title from anywhere, and what was there before can be seen behind the window that says so. */
     @Test
     fun `the way to the title comes before all other screens`() {
-        assertEquals(listOf(Screen.ToTitle, Screen.Title), Screen.entries.take(2))
+        assertEquals(listOf(Screen.ToTitle, Screen.ContinueBattle, Screen.Title), Screen.entries.take(3))
     }
 
     private companion object {

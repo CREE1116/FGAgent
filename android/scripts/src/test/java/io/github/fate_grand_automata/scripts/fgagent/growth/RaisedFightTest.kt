@@ -33,7 +33,7 @@ class RaisedFightTest {
     private val common = Decks.book.servants(rarity = 3).filter { it in AccountSamples.catalog.servants }
 
     private fun account(random: Random) = Account(
-        servants = listOf(OwnedServant(MASH, 90, 90), OwnedServant(everybody.random(random), 25, 50)) +
+        servants = listOf(OwnedServant(STRONGEST, 90, 90), OwnedServant(everybody.random(random), 25, 50)) +
             common.shuffled(random).take(20).map {
                 OwnedServant(
                     it,
@@ -136,7 +136,7 @@ class RaisedFightTest {
     }
 
     private companion object {
-        const val MASH = 351
+        const val STRONGEST = 351
         const val BATTLES = 120
 
         /** What twenty small ones give */
