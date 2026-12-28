@@ -55,6 +55,9 @@ abstract class AiScript(
         data object Defeated : ExitReason()
         data object TooManyTurns : ExitReason()
         data object NoSupport : ExitReason()
+
+        /** The party that the player has picked can't start a quest. @param number `null` = the one that the game shows */
+        class PartyTooSmall(val number: Int?) : ExitReason()
         data object OutOfAp : ExitReason()
         data object InventoryFull : ExitReason()
 
@@ -251,6 +254,8 @@ abstract class AiScript(
             ExitReason.Abort
         } catch (e: ScreenLostException) {
             ExitReason.ScreenLost(e)
+        } catch (e: PartyTooSmallException) {
+            ExitReason.PartyTooSmall(e.number)
         } catch (e: ScanException) {
             ExitReason.Unreadable(e)
         } catch (e: BattleSetupException) {

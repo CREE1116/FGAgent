@@ -58,8 +58,11 @@
   - 다시 보이면: 앱의 설정 → 고급 → 실행 기록에서 `The chosen party was not put in` 또는 `The next quest is not one of those that are known`, `No party can be chosen before the account was read` 줄 확인.
 - [x] **실행 창에서 파티 고르기** (2026-12-28, 앱. 스토리·돌 캐기·막간·일일·지금 전투): `AI 편성`, `떠 있는 파티`, `1~15번 고정`. 모드마다, 계정마다 따로 기억함(`IPartyPreferences`). 설정의 `파티 자동 편성` 스위치는 없앰(꺼 둔 사람은 `떠 있는 파티`로 시작).
   - 바꾸지 않는 파티는 누가 있는지 모르면 먼저 파티 화면에 들어가 읽고, 돌아와서 프렌드를 고름(`StoryParties.isUnseen`, `put(canGoBack)`, `QuestStart.goBack`). 읽은 파티는 계정 파일에 남음(`Account.ownParties`). 파티 화면이 기억과 다르면 한 번만 다시 돌아감. AI가 모르는 전투도 같은 길을 씀.
+  - 고른 파티의 전열에 내 서번트가 2명이 안 되면 퀘스트마다 거절당하기 전에 알리고 멈춤(`PartyTooSmallException`).
   - [ ] 서번트 제한 전투는 아직 예전 그대로: 누구를 받아 줄지 게임이 정하므로 파티를 읽고 돌아오지 않음
   - [ ] PC 하네스에는 아직 없음(`story.auto_party` 스위치 그대로)
+- [x] **프렌드 자리 옮기기** (2026-12-28, 앱): AI가 쓰는 파티(기본 15번)와 `파티 넣기`에서 프렌드가 후열에 있으면 `배치 변경`으로 전열 셋째 자리에 끌어다 놓음(`PartyWalk.bringSupportToFront`). 시바는 프렌드가 첫 턴부터 싸운다고 보고 계산하고, 전열 안의 순서는 구별하지 않음. 고정한 파티의 자리는 바꾸지 않으며, 프렌드가 후열이면 승률을 내지 않음.
+  - [ ] PC 하네스(`harness/party_setup.py`)에는 아직 없음
 - [x] **돌 캐기·일퀘·주간·막간·강화퀘(`AiQuests`)에도 시바(`StoryPlanner` + `StoryParties`) 연결** (2026-12-27, 앱. `GOAL_AND_REQUIREMENTS.md` 44번): 적을 `decks/quests.json`에 넣고, 시바가 프렌드와 다섯 명을 고름. 2점 안쪽이면 서포터 먼저. 적을 모르면 보구 색에 맞는 서포터 탭부터
   - [x] 실제 게임에서 확인: 돌 캐기가 `메인 레코드` 안의 챕터와 주장 Ⅲ 지도를 찾아가 이기는 것 (2026-12-28, SM-S931N, 두 판)
   - [ ] 실제 게임에서 확인: 챕터를 끝내고 보던 자리에서 이어 가기, 다 본 챕터 건너뛰기, 자정에 타이틀로 돌아간 뒤 이어 가기, 동작 중 테두리 빛

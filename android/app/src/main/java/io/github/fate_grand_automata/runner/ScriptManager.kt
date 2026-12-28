@@ -466,6 +466,10 @@ class ScriptManager @Inject constructor(
 
             AiScript.ExitReason.NoSupport -> context.getString(R.string.ai_battle_no_support)
 
+            is AiScript.ExitReason.PartyTooSmall -> reason.number?.let {
+                context.getString(R.string.ai_battle_party_too_small, it)
+            } ?: context.getString(R.string.ai_battle_shown_party_too_small)
+
             AiScript.ExitReason.OutOfAp -> context.getString(
                 if (e.apples > 0) R.string.free_quests_out_of_apples else R.string.ai_story_out_of_ap,
             )

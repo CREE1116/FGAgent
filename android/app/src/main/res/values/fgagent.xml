@@ -4,6 +4,8 @@
     <string name="safety_command_spell">Command Spells are never used. The run stopped before using one.</string>
     <string name="ai_battle_title">AI battle</string>
     <string name="ai_battle_bad_model">This file is no model that Laplace can use. It keeps the one that it had.</string>
+    <string name="ai_battle_party_too_small">Party %1$d can\'t start a quest, as it has less than two of your servants in front. Fill it in the game, or pick another party in the run dialog.</string>
+    <string name="ai_battle_shown_party_too_small">The party shown can\'t start a quest, as it has less than two of your servants in front. Fill it in the game, or pick another party in the run dialog.</string>
     <string name="ai_battle_sees_party">Laplace sees on the screen who fights. The party of a battle that has begun stays.</string>
     <string name="ai_battle_no_support">There is no support to pick. Refresh the list or choose another class, then start again.</string>
     <string name="ai_battle_bad_faces">The faces of the servants (%1$s) cannot be read. Remove the file or replace it.</string>

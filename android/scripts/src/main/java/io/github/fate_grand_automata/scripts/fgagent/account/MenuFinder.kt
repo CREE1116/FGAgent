@@ -158,8 +158,13 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
  *
  * @param file the name of its picture
  * @param sizes in which it is looked for, the usual ones first
+ * @param halvings how much smaller the picture may get for the first look, see [findFast]. Fewer if something like it is near.
  */
-enum class MenuWord(internal val file: String, internal val sizes: List<Double> = listOf(1.0)) {
+enum class MenuWord(
+    internal val file: String,
+    internal val sizes: List<Double> = listOf(1.0),
+    internal val halvings: Int = 2,
+) {
     /** A place of a party without a servant */
     Select("slot_select"),
 
@@ -176,6 +181,12 @@ enum class MenuWord(internal val file: String, internal val sizes: List<Double> 
 
     /** On the button that saves a party, also before a battle. The one that starts the battle says something else. */
     PartyOk("party_ok"),
+
+    /**
+     * On the button for the order of a party, below it. It is not there while the order is changed. The one beside it looks the
+     * same on a picture of a quarter of the size.
+     */
+    ChangeOrder("change_order", halvings = 1),
 
     /** At the lower end of the card of everybody in a party */
     PartyCost("party_cost"),
@@ -351,7 +362,7 @@ class MenuFinder(pictures: Map<String, Pixels>) {
         var least = MIN_WORD
         var middle: Point? = null
         for (sample in words.getValue(word)) {
-            val match = sample.findFast(area, 2)?.takeIf { it.score >= least } ?: continue
+            val match = sample.findFast(area, word.halvings)?.takeIf { it.score >= least } ?: continue
             least = match.score
             middle = Point(left + match.x + sample.width / 2, rows.first + match.y + sample.height / 2, Side.Left)
             if (match.score >= SURE_WORD) break

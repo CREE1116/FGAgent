@@ -1,12 +1,17 @@
 package io.github.fate_grand_automata.scripts.fgagent.party
 
+import io.github.fate_grand_automata.scripts.fgagent.RunActivity
 import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountSamples
 import io.github.fate_grand_automata.scripts.fgagent.account.Drawing
+import io.github.fate_grand_automata.scripts.fgagent.account.MenuStage
+import io.github.fate_grand_automata.scripts.fgagent.account.MenuWord
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyPhone.Screen
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyPhone.Worn
+import io.github.fate_grand_automata.scripts.hud.BattleSamples
 import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.TestFactory
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -61,6 +66,39 @@ class PartyWalkTest {
                 assertEquals(1, phone.saved)
             }
         }
+    }
+
+    /** The party model counts on the friend from the first turn on. */
+    @TestFactory
+    fun `the support comes from the reserve to the front line`() = listOf(1920, 2340).flatMap { width ->
+        listOf(false, true).map { isBattle ->
+            dynamicTest("$width${if (isBattle) " before a battle" else ""}") {
+                val before = mapOf(0 to Worn(0, 0), 1 to Worn(1), 2 to Worn(2), 3 to Worn(24))
+                val phone = phone(before, support = 4, isBattle = isBattle, width = width).apply { deadDrags = 1 }
+                if (isBattle) phone.putHere(FIVE) else phone.put(FIVE)
+
+                assertEquals(2, phone.support)
+                assertEquals(FIVE.toSet(), phone.members().values.toSet())
+                assertEquals(FIVE.take(2).toSet(), phone.members().filterKeys { it < 2 }.values.toSet())
+                assertEquals(2, phone.saved)
+            }
+        }
+    }
+
+    @Test
+    fun `the support stays in the reserve if it can't be moved`() {
+        val phone = phone(FULL.filterKeys { it != 4 } + (2 to Worn(24)), support = 4, isBattle = true).apply {
+            deadDrags =
+                9
+        }
+        val before = phone.members()
+        PartyWalk(phone, phone.readers, costs) {}.run {
+            show(PARTIES)
+            bringSupportToFront(PARTIES)
+        }
+
+        assertEquals(4, phone.support)
+        assertUntouched(phone, before)
     }
 
     @Test
@@ -172,10 +210,11 @@ class PartyWalkTest {
 
     @Test
     fun `the places depend on the support`() {
-        val phone = phone(support = 4)
+        val phone = phone(support = 0)
         phone.put(FIVE)
 
-        assertEquals(listOf(0, 1, 2, 3, 5), phone.members().keys.toList())
+        assertEquals(0, phone.support)
+        assertEquals(listOf(1, 2, 3, 4, 5), phone.members().keys.toList())
     }
 
     @Test
@@ -205,6 +244,26 @@ class PartyWalkTest {
 
             assertEquals(problem, assertFailsWith<PartyException> { phone.put(members) }.problem)
             assertUntouched(phone, before)
+        }
+    }
+
+    /** They look alike on a picture that is much smaller. */
+    @TestFactory
+    fun `the button for the order is told from the one beside it`() = listOf(1920, 2340).flatMap { width ->
+        (0..3).map { down ->
+            dynamicTest("$width, $down pixels down") {
+                val left = if (width == 1920) 272 else 400
+                val buttons = BattleSamples.screen(
+                    File("src/test/resources/party/order_buttons.png"),
+                    RunActivity.Account,
+                )
+                val picture = Drawing(intArrayOf(60, 20, 20), MenuStage(width)).apply {
+                    paste(buttons, left, 924 + down)
+                }.toPicture()
+                val button = AccountSamples.readers.menus.find(picture, MenuWord.ChangeOrder, 900..1080, 0..width / 2)
+
+                assertEquals(left + 60, button?.x)
+            }
         }
     }
 

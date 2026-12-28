@@ -4,9 +4,9 @@ import io.github.fate_grand_automata.scripts.fgagent.account.AccountSamples
 import io.github.fate_grand_automata.scripts.fgagent.account.CardListPhone
 import io.github.fate_grand_automata.scripts.fgagent.account.Drawing
 import io.github.fate_grand_automata.scripts.fgagent.account.ListLayout
+import io.github.fate_grand_automata.scripts.fgagent.account.MapScreen
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuPicture
-import io.github.fate_grand_automata.scripts.fgagent.account.MenuScreen
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuStage
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuWord
 import io.github.fate_grand_automata.scripts.fgagent.account.Point
@@ -24,6 +24,7 @@ import kotlin.time.Duration
  *
  * @param limit how much a party may cost
  * @param start which screen is open
+ * @param support its place. In the game, every party has one of its own
  * @param grid how many cards the lists show in a row
  * @param isBattle whether this is the party screen before a battle
  * @param width of the screen. Those of 1920 and 2340 are as in the game, nobody has seen another one
@@ -32,13 +33,13 @@ class PartyPhone(
     party: Map<Int, Worn> = emptyMap(),
     private val limit: Int = 75,
     start: Screen = Screen.Terminal,
-    private val support: Int? = 2,
+    support: Int? = 2,
     private var grid: Int = 6,
     private val costs: PartyCosts,
     private val isBattle: Boolean = false,
     width: Int = Drawing.WIDTH,
-) : MenuScreen {
-    enum class Screen { Terminal, Menu, Formation, Party, Cancel, Servants, CraftEssences }
+) : MapScreen {
+    enum class Screen { Terminal, Menu, Formation, Party, Order, Cancel, Servants, CraftEssences }
 
     /** @param servant and [craftEssence] their places in the lists */
     data class Worn(val servant: Int, val craftEssence: Int? = null)
@@ -70,6 +71,14 @@ class PartyPhone(
         it[0] = mapOf(0 to Worn(0), 1 to Worn(1), 3 to Worn(2))
         it[PARTIES - 1] = party
     }
+    var support = support
+        private set
+
+    /** Where the support was before the order was changed */
+    private var savedSupport = support
+
+    /** How many drags do nothing */
+    var deadDrags = 0
     private var shown = 0
     private var changed: Map<Int, Worn>? = null
     private var place = 0
@@ -178,17 +187,21 @@ class PartyPhone(
                 paste(MenuWord.Select, placed(place, 457))
             }
         }
-        if (isChanged) {
+        if (isChanged || screen == Screen.Order) {
             // The title and the dots are dark then
             paste(MenuMark.CancelChanges, at.cancel)
             paste(MenuWord.PartyOk, at.ok)
             if (screen == Screen.Cancel) paste(MenuMark.ConfirmCancel)
         } else {
             if (!isBattle) paste(MenuMark.TitleParty)
+            paste(MenuWord.ChangeOrder, order)
             val (x, y) = dot(shown)
             fill(x - 7..x + 7, y - 7..y + 7, 0, 200, 250)
         }
     }
+
+    /** The button for the order goes with the lower end, and with the left one */
+    private val order get() = Point(stage.x(Point(333, 0, Side.Left)), 1019 - at.up)
 
     /** The middle of the screen has the places. @param y on a screen of 1920x1080 */
     private fun placed(place: Int, y: Int) = Point(stage.x(Point(PLACE_X[place], y)), y - at.up)
@@ -260,6 +273,8 @@ class PartyPhone(
 
                 isChanged && isOn(at.cancel) -> screen = Screen.Cancel
 
+                !isChanged && isOn(order) -> screen = Screen.Order
+
                 !isChanged && isAt(CLOSE) -> screen = Screen.Formation
 
                 y < 100 -> {
@@ -275,9 +290,24 @@ class PartyPhone(
                 }
             }
 
+            Screen.Order -> when {
+                isOn(at.ok, 200, 60) -> {
+                    if (isChanged) parties[shown] = changed!!
+                    if (support != savedSupport) saved++
+                    savedSupport = support
+                    changed = null
+                    screen = Screen.Party
+                }
+
+                isOn(at.cancel) -> screen = if (support == savedSupport) Screen.Party else Screen.Cancel
+
+                else -> error("Order: $x, $y")
+            }
+
             Screen.Cancel -> {
                 check(isAt(CONFIRM)) { "Cancel: $x, $y" }
                 screen = Screen.Party
+                support = savedSupport
                 changed = null
             }
 
@@ -300,6 +330,19 @@ class PartyPhone(
                 }
             }
         }
+    }
+
+    override fun drag(fromX: Int, fromY: Int, toX: Int, toY: Int) {
+        check(screen == Screen.Order && fromY + at.up in 300..850 && toY == fromY)
+        if (deadDrags-- > 0) return
+        val (from, to) = listOf(fromX, toX).map { x -> PLACES.first { abs(x - placed(it, 0).x) < 120 } }
+        fun swap(place: Int) = when (place) {
+            from -> to
+            to -> from
+            else -> place
+        }
+        change(members.mapKeys { (place, _) -> swap(place) })
+        support = support?.let(::swap)
     }
 
     private fun pick(card: Int) {

@@ -4,6 +4,7 @@ import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.account.CE_MAX_LEVELS
 import io.github.fate_grand_automata.scripts.fgagent.account.ListLayout
 import io.github.fate_grand_automata.scripts.fgagent.account.ListScroller
+import io.github.fate_grand_automata.scripts.fgagent.account.MapScreen
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.CancelChanges
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.ConfirmCancel
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.TitleChooseCraftEssence
@@ -11,7 +12,6 @@ import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.TitleChoos
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.TitleFormation
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.TitleParty
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuPicture
-import io.github.fate_grand_automata.scripts.fgagent.account.MenuScreen
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuWalk
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuWord
 import io.github.fate_grand_automata.scripts.fgagent.account.Point
@@ -53,11 +53,11 @@ class PartyException(val problem: PartyProblem, val number: Int? = null) : Excep
  * @param say how far it is
  */
 class PartyWalk(
-    screen: MenuScreen,
+    private val map: MapScreen,
     private val readers: PartyReaders,
     private val costs: PartyCosts,
     private val say: (String) -> Unit,
-) : MenuWalk(screen, readers.menus) {
+) : MenuWalk(map, readers.menus) {
     /** The party screen before a battle has no title that is known. */
     override fun isKnown(picture: MenuPicture) = super.isKnown(picture) || picture.shows(CancelChanges) ||
         picture.shows(ConfirmCancel) || readers.beforeBattle?.isShown(picture) == true
@@ -75,8 +75,8 @@ class PartyWalk(
     }
 
     /**
-     * Replaces the servants of a party on the party screen that is open. The support keeps its place, and the others fill the
-     * places around it. Those who are there already stay where they are.
+     * Replaces the servants of a party on the party screen that is open. The support comes to the front line, see
+     * [bringSupportToFront], and the others fill the places around it. Those who are there already stay where they are.
      *
      * @param party from 1
      * @param known the party that was put in last, see [staying]
@@ -90,6 +90,7 @@ class PartyWalk(
     ): PartyCost {
         requireParty(party)
         show(party)
+        bringSupportToFront(party)
         val before = unchanged()
         val support = support(before) ?: throw PartyException(PartyProblem.NoSupportPlace)
         val free = PLACES - support
@@ -111,6 +112,41 @@ class PartyWalk(
         }
 
         return cost.getOrThrow().also { save(party) }
+    }
+
+    /**
+     * The party model counts on the friend from the first turn on. If the support waits in the reserve of the [party] that is shown,
+     * it changes places with the last one of the front line. If that doesn't work, it stays where it is.
+     */
+    fun bringSupportToFront(party: Int) {
+        val support = support(unchanged()) ?: return
+        if (support < FRONT) return
+        say("프렌드를 ${support + 1}번 자리에서 전열로 옮기는 중")
+        orTakeBack(party) {
+            tapFound(
+                seen("The button for the order of the party") { picture ->
+                    menus.find(picture, MenuWord.ChangeOrder, OK_ROWS, 0..picture.stage.width / 2)
+                },
+            )
+            waitFor(CancelChanges)
+            move(support, FRONT - 1)
+            save(party)
+        }.onFailure { say("프렌드가 ${support + 1}번 자리에 남음: ${it.message}") }
+    }
+
+    /** On the screen for the order. Two cards change their places when one is dragged onto the other. */
+    private fun move(from: Int, to: Int) {
+        repeat(DRAGS) {
+            val y = seen("Place ${to + 1}") { menus.findPlace(it, to) }.y
+            fun x(place: Int) = screen.stage.x(Point(PLACE_X[place], 0))
+            map.drag(x(from), y, x(to), y)
+            repeat(DRAG_LOOKS) {
+                screen.wait(LOOK_WAIT)
+                if (support(shot()) == to) return
+            }
+        }
+
+        throw ScreenLostException("The support does not go to place ${to + 1}")
     }
 
     /** If anything looks different from what was expected, all changes are cancelled. */
@@ -418,6 +454,8 @@ class PartyWalk(
 
     private companion object {
         const val SHOWN_LOOKS = 3
+        const val DRAGS = 3
+        const val DRAG_LOOKS = 5
 
         /** Entry of the Formation menu */
         val PARTY = Point(1430, 260, Side.Right)

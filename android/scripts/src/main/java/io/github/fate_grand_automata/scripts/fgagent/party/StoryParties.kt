@@ -11,6 +11,7 @@ import io.github.fate_grand_automata.scripts.fgagent.NextQuest
 import io.github.fate_grand_automata.scripts.fgagent.PartyCards
 import io.github.fate_grand_automata.scripts.fgagent.PartyFinder
 import io.github.fate_grand_automata.scripts.fgagent.PartyNews
+import io.github.fate_grand_automata.scripts.fgagent.PartyTooSmallException
 import io.github.fate_grand_automata.scripts.fgagent.QuestNotes
 import io.github.fate_grand_automata.scripts.fgagent.QuestRowReader
 import io.github.fate_grand_automata.scripts.fgagent.RunButton
@@ -124,6 +125,9 @@ class StoryParties @Inject constructor(
     /** For the battle that is about to start */
     private var choice: Choice? = null
 
+    /** Whether this run has opened the quest itself. Then the party screen is certain to come after the support list. */
+    private var isOpened = false
+
     /** Whether the game starts the last quest again, without its party screen */
     private var isAgain = false
 
@@ -172,6 +176,7 @@ class StoryParties @Inject constructor(
     fun note(screen: Pixels, at: Location): Boolean {
         if (!isOn) return true
 
+        isOpened = true
         isAgain = false
         isDone = false
         other = null
@@ -187,6 +192,7 @@ class StoryParties @Inject constructor(
 
     /** @param battles that can come next in a quest outside the story. Empty if nothing is known about it */
     fun note(battles: List<DeckStoryBattle>) {
+        isOpened = true
         isAgain = false
         isDone = false
         quest = null
@@ -231,11 +237,12 @@ class StoryParties @Inject constructor(
 
     /**
      * Whether the party goes as it is, but nobody has seen it yet. The support list comes before it, so somebody has to be picked only
-     * to look at the party, before the right friend can be chosen for it.
+     * to look at the party, before the right friend can be chosen for it. On a support list that was there already, it could be that the
+     * battle starts right after that. So nobody is picked only for a look there, and the party screen says whether to go back.
      */
     fun isUnseen(): Boolean {
         isDone = false
-        if (!isOn || isAgain) return false
+        if (!isOn || isAgain || !isOpened) return false
         val target = target()
         if (target != null && (target.isLimited || isChosen)) return false
 
@@ -257,7 +264,12 @@ class StoryParties @Inject constructor(
         // Without its party screen, it is the party of the last battle
         val party = if (isOn && !isAgain) known(ownNumber) else null
         if (target?.isFixed == false && party?.isComplete == true) {
-            chooser(target.with(party.members))?.let { return it }
+            if (party.front < FRONT_LINE) {
+                chooser(target.with(party.members))?.let { return it }
+            } else {
+                // This order is what the player wants, but the model only knows friends who fight from the first turn on
+                logOnce("The support is in the reserve of the party, so nobody knows how likely it is to win")
+            }
         }
 
         return supporterChooser(party)
@@ -402,6 +414,7 @@ class StoryParties @Inject constructor(
             }
         }
         isDone = true
+        isOpened = false
         // The next battle is another one
         started = quest?.hardest
         quest = null
@@ -425,6 +438,7 @@ class StoryParties @Inject constructor(
      * Shows the party that goes as it is, and looks who is in it.
      *
      * @return whether the friend has to be chosen again, for the party that is really there
+     * @throws PartyTooSmallException if it can't start a quest
      */
     private fun look(canGoBack: Boolean): Boolean {
         val number = ownNumber
@@ -441,7 +455,10 @@ class StoryParties @Inject constructor(
         val isSame = before != null &&
             (now == null || now == before || (!now.isComplete && members.containsAll(now.members)))
         val party = if (isSame) before else now ?: SeenParty.UNKNOWN
-        if (party.isComplete) inGame = party.members
+        if (party.isComplete) {
+            if (party.front < FRONT_LINE - 1) throw PartyTooSmallException(number)
+            inGame = party.members
+        }
         if (isSame) {
             log("$name goes as it is")
             return false
@@ -477,6 +494,7 @@ class StoryParties @Inject constructor(
         try {
             before = walk.number()
             walk.show(party)
+            walk.bringSupportToFront(party)
             val account = accounts.account()
             val known = account.storyParty
             var keep = partyToKeep(target)

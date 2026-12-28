@@ -12,6 +12,7 @@ import io.github.fate_grand_automata.scripts.fgagent.BattleSetup
 import io.github.fate_grand_automata.scripts.fgagent.FarmQuest
 import io.github.fate_grand_automata.scripts.fgagent.FriendChooser
 import io.github.fate_grand_automata.scripts.fgagent.PartyNews
+import io.github.fate_grand_automata.scripts.fgagent.PartyTooSmallException
 import io.github.fate_grand_automata.scripts.fgagent.QuestAtlas
 import io.github.fate_grand_automata.scripts.fgagent.QuestLetters
 import io.github.fate_grand_automata.scripts.fgagent.QuestNotes
@@ -35,6 +36,7 @@ import io.mockk.mockk
 import org.junit.jupiter.api.Test
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -72,6 +74,8 @@ class StoryPartiesTest {
         override var scan: ScanReport? = null
     }
 
+    private var supportPlace = SUPPORT
+
     /** What the party screen shows */
     private var inGame: ShownParty = emptyMap()
     private val files = mockk<AiFiles> {
@@ -93,7 +97,7 @@ class StoryPartiesTest {
         files,
         decks,
         scanner = mockk(),
-        finder = mockk { every { partyScreen.supportPlace(any(), any()) } returns SUPPORT },
+        finder = mockk { every { partyScreen.supportPlace(any(), any()) } answers { supportPlace } },
         shown = mockk { every { read(any()) } answers { inGame } },
         button = button,
     )
@@ -225,6 +229,31 @@ class StoryPartiesTest {
         assertFalse(parties.put(canGoBack = false))
     }
 
+    /** The player has opened the quest. Maybe the game starts it again, and then no party screen comes. */
+    @Test
+    fun `nobody is picked for a look on a support list that was there already`() {
+        pick = PartyPick.Shown
+        lastParty = BattleSetup(listOf("$ARCUEID", "$MASH", "2"))
+        inGame = shown(MASH, ARCUEID, ARASH)
+
+        assertFalse(parties.isUnseen())
+        assertIs<SupporterChooser>(parties.chooser())
+        assertTrue(parties.put(canGoBack = true))
+        assertIs<SupporterChooser>(parties.chooser())
+        assertFalse(parties.put(canGoBack = false))
+    }
+
+    /** Otherwise the game would refuse one quest after the other, and all of them would be left out. */
+    @Test
+    fun `an empty party stops the run`() {
+        pick = PartyPick.Shown
+        for (own in listOf(emptyMap(), mapOf(0 to MASH), mapOf(0 to MASH, 4 to ARASH))) {
+            inGame = (own + (SUPPORT to 2)).mapValues { ShownMember(it.value) }
+            daily(40)
+            assertNull(assertFailsWith<PartyTooSmallException> { parties.put(canGoBack = true) }.number)
+        }
+    }
+
     /** Without a way back it goes with the friend who was picked, but the next one is chosen for the right party. */
     @Test
     fun `no way back`() {
@@ -258,6 +287,21 @@ class StoryPartiesTest {
         inGame = shown(ARCUEID, null, null)
         unknownQuest()
         assertFalse(parties.put(canGoBack = true))
+    }
+
+    /** The party model only knows friends who fight from the first turn on. */
+    @Test
+    fun `nobody knows how good a party with the support in the reserve is`() {
+        pick = PartyPick.Shown
+        inGame = mapOf(0 to MASH, 1 to ARCUEID, SUPPORT to 2, 3 to ARASH, 4 to 64).mapValues { ShownMember(it.value) }
+        daily(40)
+        parties.put(canGoBack = true)
+        assertFalse(parties.chooser() is SupporterChooser)
+
+        inGame = mapOf(0 to MASH, 1 to ARCUEID, 2 to ARASH, 3 to 2).mapValues { ShownMember(it.value) }
+        supportPlace = 3
+        parties.put(canGoBack = true)
+        assertIs<SupporterChooser>(parties.chooser())
     }
 
     @Test
