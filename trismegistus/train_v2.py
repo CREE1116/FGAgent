@@ -11,6 +11,8 @@ Pipeline:
 
 Usage:
     python -m trismegistus.train_v2 --ppo-steps 250000 --bench-fast 200 --bench-sheba 40
+    # The model that the harness and the app use: only what they can ask, and mostly on the live Sheba
+    python -m trismegistus.train_v2 --app --ppo-steps 400000 --sheba-ft-steps 1000000 --bench-sheba 1000
 """
 from __future__ import annotations
 
@@ -88,6 +90,19 @@ def _v2_state_to_v1(st: GrowthStateV2) -> GrowthState:
     )
 
 
+def save_checkpoint(model: TrismegistusV2Net, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    torch.save(
+        {
+            "state_dict": model.state_dict(),
+            "obs_dim": OBS_DIM_V2,
+            "num_actions": NUM_ACTIONS_V2,
+            "hidden": model.hidden,
+        },
+        path,
+    )
+
+
 def bc_warmstart(
     model: TrismegistusV2Net,
     n_steps: int = 16_000,
@@ -95,9 +110,10 @@ def bc_warmstart(
     batch_size: int = 256,
     lr: float = 1.5e-3,
     seed: int = 42,
+    app: bool = False,
 ) -> float:
     """Warmstart policy weights via behavior cloning on oracle_action_v2 CampaignEnv rollouts."""
-    env = CampaignEnv(mode="fast", seed=seed)
+    env = CampaignEnv(mode="fast", seed=seed, app=app)
     obs_buf = np.zeros((n_steps, OBS_DIM_V2), dtype=np.float32)
     mask_buf = np.zeros((n_steps, NUM_ACTIONS_V2), dtype=np.float32)
     act_buf = np.zeros(n_steps, dtype=np.int64)
@@ -152,9 +168,11 @@ def train_masked_ppo(
     vf_coef: float = 0.5,
     mode: str = "fast",
     seed: int = 42,
+    app: bool = False,
+    checkpoint: Path | None = None,
 ) -> dict[str, Any]:
     """Train TrismegistusV2Net with Masked PPO on CampaignEnv."""
-    envs = [CampaignEnv(mode=mode, seed=seed + i * 101) for i in range(n_envs)]
+    envs = [CampaignEnv(mode=mode, seed=seed + i * 101, app=app) for i in range(n_envs)]
     obs_list = []
     mask_list = []
     for i, e in enumerate(envs):
@@ -270,12 +288,15 @@ def train_masked_ppo(
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 0.5)
                 opt.step()
 
-        if (upd + 1) % max(1, n_updates // 5) == 0 or upd == n_updates - 1:
+        if (upd + 1) % max(1, n_updates // 10) == 0 or upd == n_updates - 1:
+            if checkpoint:
+                save_checkpoint(model, checkpoint)
             recent_r = float(np.mean(ep_returns[-100:])) if ep_returns else 0.0
             recent_c = float(np.mean(ep_clears[-100:])) if ep_clears else 0.0
             print(
                 f"  [PPO {mode}] step={(upd + 1) * batch_steps:,}/{total_steps:,} | "
-                f"clear_rate={recent_c:.1%} | mean_return={recent_r:+.2f}"
+                f"clear_rate={recent_c:.1%} | mean_return={recent_r:+.2f}",
+                flush=True,
             )
 
     return {
@@ -291,9 +312,10 @@ def evaluate_policy(
     mode: str = "fast",
     n_episodes: int = 100,
     seed: int = 10_000,
+    app: bool = False,
 ) -> dict[str, Any]:
     """Evaluate a policy over `n_episodes` paired CampaignEnv episodes."""
-    env = CampaignEnv(mode=mode, seed=seed)
+    env = CampaignEnv(mode=mode, seed=seed, app=app)
     clears = 0
     total_stages = 0
     total_return = 0.0
@@ -385,8 +407,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--bc-steps", type=int, default=16_000)
     parser.add_argument("--ppo-steps", type=int, default=220_000)
     parser.add_argument("--sheba-ft-steps", type=int, default=0, help="Optional live-Sheba PPO fine-tune steps")
+    parser.add_argument("--sheba-ft-lr", type=float, default=2e-4)
     parser.add_argument("--bench-fast", type=int, default=200)
     parser.add_argument("--bench-sheba", type=int, default=40)
+    parser.add_argument("--init", type=Path, help="Go on from this .pt; use --bc-steps 0 with it")
+    parser.add_argument("--app", action="store_true", help="Only show and allow what the harness and the app can ask")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--save-pt", type=Path, default=DEFAULT_PT_V2)
     parser.add_argument("--save-onnx", type=Path, default=DEFAULT_ONNX_V2)
@@ -396,38 +421,32 @@ def main(argv: Sequence[str] | None = None) -> None:
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
     model = TrismegistusV2Net(hidden=96)
+    if args.init:
+        model.load_state_dict(torch.load(args.init, map_location="cpu", weights_only=True)["state_dict"])
+    ckpt = args.save_pt.with_suffix(".ckpt.pt")  # so that a long run that was cut off can go on with --init
     params = sum(p.numel() for p in model.parameters())
     print(f"[Trismegistus v2] model params={params:,} (obs={OBS_DIM_V2}d -> actions={NUM_ACTIONS_V2})")
 
     if args.bc_steps > 0:
-        bc_acc = bc_warmstart(model, n_steps=args.bc_steps, seed=args.seed)
+        bc_acc = bc_warmstart(model, n_steps=args.bc_steps, seed=args.seed, app=args.app)
         print(f"  [BC Warmstart] steps={args.bc_steps:,} | train_acc={bc_acc:.1%} ({time.time() - t0:.1f}s)")
 
     if args.ppo_steps > 0:
-        train_masked_ppo(model, total_steps=args.ppo_steps, mode="fast", seed=args.seed)
+        train_masked_ppo(model, total_steps=args.ppo_steps, mode="fast", seed=args.seed, app=args.app, checkpoint=ckpt)
 
     if args.sheba_ft_steps > 0:
         train_masked_ppo(
             model,
             total_steps=args.sheba_ft_steps,
-            n_envs=4,
-            rollout_len=64,
-            lr=1e-4,
+            lr=args.sheba_ft_lr,
             ent_coef=0.008,
             mode="sheba",
             seed=args.seed + 777,
+            app=args.app,
+            checkpoint=ckpt,
         )
 
-    args.save_pt.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(
-        {
-            "state_dict": model.state_dict(),
-            "obs_dim": OBS_DIM_V2,
-            "num_actions": NUM_ACTIONS_V2,
-            "hidden": model.hidden,
-        },
-        args.save_pt,
-    )
+    save_checkpoint(model, args.save_pt)
     onnx_bytes = export_trismegistus_v2_onnx(model, args.save_onnx)
     print(f"  [Export] {args.save_onnx} ({onnx_bytes:,} bytes) | total_train={time.time() - t0:.1f}s")
 
@@ -452,13 +471,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     if args.bench_fast > 0:
         print(f"\n=== Offline Campaign Benchmark (fast surrogate, {args.bench_fast} campaigns × 5 stages) ===")
         for label, pol in (("v1_onnx", pol_v1), ("oracle_v2", pol_oracle), ("v2_rl_onnx", pol_v2)):
-            res = evaluate_policy(pol, mode="fast", n_episodes=args.bench_fast, seed=20_000)
+            res = evaluate_policy(pol, mode="fast", n_episodes=args.bench_fast, seed=20_000, app=args.app)
             print(_fmt_bench(label, res))
 
     if args.bench_sheba > 0:
         print(f"\n=== Live Sheba Campaign Benchmark (deck_net.onnx + real story quests, {args.bench_sheba} campaigns × 5 stages) ===")
         for label, pol in (("v1_onnx", pol_v1), ("oracle_v2", pol_oracle), ("v2_rl_onnx", pol_v2)):
-            res = evaluate_policy(pol, mode="sheba", n_episodes=args.bench_sheba, seed=30_000)
+            res = evaluate_policy(pol, mode="sheba", n_episodes=args.bench_sheba, seed=30_000, app=args.app)
             print(_fmt_bench(label, res))
 
 

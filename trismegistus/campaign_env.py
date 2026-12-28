@@ -9,12 +9,17 @@ Two backends are supported:
     MaskablePPO training.
   - `mode="sheba"`: Live `models/deck_net.onnx` + `DeckEncoder` + real `data/story_quests/` battles +
     real `data/servant_rankup_mats.json` Rank Up data for real-surrogate fine-tuning & offline benchmarking.
+
+`app=True` shows the policy only what `harness/growth.py` and the app show it: no Rank Up quests, no summons, AP and apples not
+known, and shortages as they are defined there. It also pays for what is wanted, stages for little AP: the shaped reward makes
+farming for ever cheaper than a battle that may be lost, which on the real battles the policy learns to do. And it gives up where
+`harness/story_run.py` does: when the answer does not help and the battle is not likely won, or after too many tries or steps.
 """
 from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -48,6 +53,8 @@ from trismegistus.trismegistus_v2 import (
 ROOT = Path(__file__).resolve().parent.parent
 RANKUP_MATS_PATH = ROOT / "data" / "servant_rankup_mats.json"
 SHEBA_ONNX_PATH = ROOT / "models" / "deck_net.onnx"
+APP_AP_UNKNOWN, APP_MIN_QP = 70, 300_000  # AP_UNKNOWN and ASCENSION_QP of harness/growth.py
+APP_RETRY_WIN, APP_MAX_STEPS, APP_MAX_DEFEATS = 0.5, 12, 5  # RETRY_WIN and MAX_STEPS of harness/story_run.py, story.max_defeats
 
 NAT_MAX_LEVEL = {1: 60, 2: 65, 3: 70, 4: 80, 5: 90}
 ASCENSION_CAPS = {
@@ -351,8 +358,10 @@ class CampaignEnv(gym.Env):
         n_stages: int = 5,
         max_steps: int = 50,
         seed: int = 42,
+        app: bool = False,
     ) -> None:
         super().__init__()
+        self.app = app
         if mode not in ("fast", "sheba"):
             raise ValueError(f"mode must be 'fast' or 'sheba', got {mode!r}")
         self.mode = mode
@@ -384,6 +393,8 @@ class CampaignEnv(gym.Env):
         self._allow_fp: bool = True
         self._allow_sq: bool = False
         self._losses: int = 0
+        self._tries: int = 0  # defeats in this stage. Unlike `_losses`, raising somebody does not forget them
+        self._since_fight: int = 0
 
         self._last_state: GrowthStateV2 | None = None
         self._last_obs: np.ndarray = np.zeros(OBS_DIM_V2, dtype=np.float32)
@@ -540,8 +551,37 @@ class CampaignEnv(gym.Env):
             allow_fp_summon=self._allow_fp,
             allow_sq_summon=self._allow_sq,
         )
+        if self.app:
+            st = self._as_seen_by_app(st)
         obs, mask = encode_growth_state_v2(st)
         return st, obs, mask
+
+    def _as_seen_by_app(self, st: GrowthStateV2) -> GrowthStateV2:
+        no_embers = st.embers < 10 and any(c.level < c.natural_max_level for c in st.candidates)
+        no_qp = st.qp < APP_MIN_QP
+        # Materials are only missing if they would help somebody of the party, and QP and embers come first
+        no_mats = self._mats < 1 and any(
+            c.in_current_party
+            and (
+                (not c.can_level_now and c.level < c.natural_max_level and c.delta_win_level >= MEANINGFUL_GAIN_THRESHOLD)
+                or c.delta_win_skill >= MEANINGFUL_GAIN_THRESHOLD
+            )
+            for c in st.candidates
+        )
+        return replace(
+            st, ap=APP_AP_UNKNOWN, usable_apples=0, saint_quartz=0, has_ember_shortage=no_embers, has_qp_shortage=no_qp,
+            has_mat_shortage=no_mats and not no_embers and not no_qp,
+        )
+
+    @staticmethod
+    def _helps(st: GrowthStateV2, action: int) -> bool:
+        """`GrowthStep.helps` of harness/growth.py, for the actions that the app offers."""
+        if ACTION_LEVEL_BASE <= action < ACTION_SKILL_BASE:
+            return st.candidates[action - ACTION_LEVEL_BASE].delta_win_level >= MEANINGFUL_GAIN_THRESHOLD
+        if ACTION_SKILL_BASE <= action < ACTION_FARM_EMBER:
+            return st.candidates[action - ACTION_SKILL_BASE].delta_win_skill >= MEANINGFUL_GAIN_THRESHOLD
+        short = {ACTION_FARM_EMBER: st.has_ember_shortage, ACTION_FARM_QP: st.has_qp_shortage, ACTION_FARM_MAT: st.has_mat_shortage}
+        return short.get(action, True)
 
     def _spend_ap(self, cost: int) -> bool:
         if self._ap >= cost:
@@ -669,7 +709,12 @@ class CampaignEnv(gym.Env):
         self._pickup_known = bool(rng.random() < 0.50)
         self._allow_fp = bool(rng.random() < 0.80)
         self._allow_sq = bool(rng.random() < 0.45)
-        self._losses = 0
+        self._losses = self._tries = self._since_fight = 0
+        if self.app:
+            for sv in self._roster:
+                sv.has_open_rankup = False
+            self._sq = self._tickets = self._fp = 0
+            self._pickup_known = self._allow_fp = self._allow_sq = False
 
         self._stats = {
             "tier": tier,
@@ -702,11 +747,18 @@ class CampaignEnv(gym.Env):
         terminated = False
         truncated = False
         self._step_count += 1
+        before = dict(self._stats)
 
         # If an illegal action is somehow passed, penalize and fallback to first legal
         if self._last_mask[action] < 0.5:
             reward -= 1.0
             action = int(np.argmax(self._last_mask))
+
+        if self.app and not self._helps(prev, action):
+            if prev.current_win_rate < APP_RETRY_WIN:
+                info = {"action_mask": self._last_mask.copy(), "campaign_stats": dict(self._stats), "campaign_cleared": False}
+                return self._last_obs.copy(), -0.01, False, True, info
+            action = ACTION_FIGHT
 
         if action == ACTION_FIGHT:
             self._stats["fights"] += 1
@@ -884,9 +936,20 @@ class CampaignEnv(gym.Env):
             else:
                 reward -= 0.45
 
+        if self.app:
+            new = {k: self._stats[k] - before[k] for k in ("wins", "losses", "wasted_upgrades", "ap_spent")}
+            reward = (
+                new["wins"] + 3.0 * terminated - 0.2 * new["losses"] - 0.1 * new["wasted_upgrades"] - 0.0005 * new["ap_spent"] - 0.01
+            )
+
         # Passive natural AP regen every 3 steps
         if self._step_count % 3 == 0:
             self._ap = min(140, self._ap + 20)
+
+        if self.app:
+            self._tries = 0 if new["wins"] else self._tries + new["losses"]
+            self._since_fight = 0 if action == ACTION_FIGHT else self._since_fight + 1
+            truncated = self._tries > APP_MAX_DEFEATS or self._since_fight >= APP_MAX_STEPS
 
         if not terminated and self._step_count >= self.max_steps:
             truncated = True
