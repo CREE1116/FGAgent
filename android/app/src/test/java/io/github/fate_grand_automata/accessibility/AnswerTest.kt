@@ -28,28 +28,41 @@ class AnswerTest {
                 }
             }
 
-            assertTrue(seen == isDone)
+            assertEquals(if (isDone) Answer.Done else Answer.Cancelled, seen)
         }
     }
 
     @Test
-    fun `a gesture that is refused has no answer`() = assertFalse(await { false })
+    fun `a gesture that is refused has no answer`() = assertEquals(Answer.Refused, await { false })
 
     /** The service was cut off during the gesture. The run stood still for good then. */
     @Test
-    fun `an answer that never comes`() = assertFalse(await { true })
+    fun `an answer that never comes`() = assertEquals(Answer.Missing, await { true })
 
     @Test
     fun `an answer that comes too late does no harm`() {
         var late: ((Boolean) -> Unit)? = null
 
-        assertFalse(
+        assertEquals(
+            Answer.Missing,
             await {
                 late = it
                 true
             },
         )
         late!!(true)
+    }
+
+    @Test
+    fun `other apps that may touch the screen`() {
+        val own = "io.github.fate_grand_automata.debug"
+
+        assertEquals(emptyList(), otherServices(null, own))
+        assertEquals(emptyList(), otherServices("$own/io.github.app.Tapper", own))
+        assertEquals(
+            listOf("FGA (io.github.fate_grand_automata)", "other"),
+            otherServices("io.github.fate_grand_automata/.Tapper:$own/io.github.app.Tapper:other/.A:other/.B", own),
+        )
     }
 
     private val clock = TestTimeSource()

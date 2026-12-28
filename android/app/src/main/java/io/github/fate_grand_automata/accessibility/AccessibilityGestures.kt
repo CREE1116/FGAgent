@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.os.Build
+import android.provider.Settings
 import androidx.annotation.RequiresApi
 import io.github.fate_grand_automata.scripts.prefs.IGesturesPreferences
 import io.github.fate_grand_automata.util.KnownException
@@ -147,23 +148,42 @@ class AccessibilityGestures @Inject constructor(
             }
 
             service.dispatchGesture(gesture, callback, null)
-        }.also(::count)
+        }.also { count(it, service) } == Answer.Done
     }
 
     private val refusals = Refusals()
     private var hasWorked = false
 
     /** One can fail, e.g. if the player touches the screen at the same time. */
-    private fun count(isDone: Boolean) {
+    private fun count(answer: Answer, service: TapperService) {
+        val isDone = answer == Answer.Done
         val isHopeless = refusals.add(isDone)
         if (isDone) {
             if (!hasWorked) note("Android did the first touch of this run")
             hasWorked = true
             return
         }
-        note("Android did not do a touch (${refusals.count} in a row)")
-        if (isHopeless) throw KnownException(KnownException.Reason.TouchesRefused)
+        note("Android did not do a touch (${refusals.count} in a row): ${answer.text}")
+        if (refusals.count == TOUCHES_BEFORE_HELP) {
+            note("켜져 있는 다른 접근성 앱: ${others(service).ifEmpty { "없음" }}")
+            service.register()
+        }
+        if (isHopeless) {
+            val others = others(service)
+            throw KnownException(
+                if (others.isEmpty()) {
+                    KnownException.Reason.TouchesRefused
+                } else {
+                    KnownException.Reason.TouchesRefusedBesideOthers(others)
+                },
+            )
+        }
     }
+
+    private fun others(service: TapperService) = otherServices(
+        Settings.Secure.getString(service.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
+        own = service.packageName,
+    ).joinToString()
 
     /** The player can read it in the settings. */
     private fun note(text: String) {
@@ -185,6 +205,9 @@ class AccessibilityGestures @Inject constructor(
     override fun close() {}
 
     private companion object {
+        /** In a row. The player may just be touching the screen before that. */
+        const val TOUCHES_BEFORE_HELP = 3
+
         /** After the end of a gesture */
         val ANSWER_WITHIN = 3.seconds
 

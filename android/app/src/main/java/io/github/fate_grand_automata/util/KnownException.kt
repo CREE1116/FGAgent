@@ -27,6 +27,7 @@ class KnownException(val reason: Reason) : Exception("${reason::class.simpleName
         object ScreenCaptureStopped : Reason(R.string.error_screen_capture_stopped)
         object AccessibilityStopped : Reason(R.string.error_accessibility_stopped)
         object TouchesRefused : Reason(R.string.error_touches_refused)
+        class TouchesRefusedBesideOthers(others: String) : Reason(R.string.error_touches_refused_beside_others, others)
         object ShizukuNotRunning : Reason(R.string.error_shizuku_not_running)
         object ShizukuConnectionLost : Reason(R.string.error_shizuku_connection_lost)
 
