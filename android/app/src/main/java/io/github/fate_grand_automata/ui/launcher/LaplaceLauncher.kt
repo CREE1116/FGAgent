@@ -98,6 +98,8 @@ fun LaplaceLauncher(
         // The way to the maps starts at a menu
         LaplaceRun.Quartz -> ScriptLauncherResponse.AiFreeQuests.takeIf { !isBattle && problem == null }
 
+        LaplaceRun.Raise -> ScriptLauncherResponse.AiRaise.takeIf { !isBattle && problem == null }
+
         LaplaceRun.Interludes -> ScriptLauncherResponse.AiInterludes.takeIf { !isBattle && problem == null }
 
         LaplaceRun.Daily -> ScriptLauncherResponse.AiDaily.takeIf { !isBattle && problem == null }
@@ -146,7 +148,8 @@ fun LaplaceLauncher(
 
                 run in LaplaceRun.quests && problem != null -> Problem(problem)
 
-                run in listOf(LaplaceRun.Quartz, LaplaceRun.Interludes) && !isBattle -> {
+                run in listOf(LaplaceRun.Raise, LaplaceRun.Quartz, LaplaceRun.Interludes) && !isBattle -> {
+                    if (run == LaplaceRun.Raise) Note(stringResource(R.string.laplace_raise_note))
                     PartyChoice(prefs)
                     MissionRewards(prefs)
                     Apples(prefs.freeQuestApples)

@@ -71,10 +71,13 @@ class MissionBook(json: String) {
         val ap: Int,
         val classes: Map<String, Int>,
         val traits: Map<Int, Int>,
+        val drops: Map<String, Double> = emptyMap(),
     )
 
     /** The daily quests that have something for the missions */
-    val daily = book.daily.map { FarmQuest.Daily(it.kind, it.className, it.level, it.ap, it.classes, it.traits) }
+    val daily = book.daily.map {
+        FarmQuest.Daily(it.kind, it.className, it.level, it.ap, it.classes, it.traits, it.drops)
+    }
 }
 
 /**

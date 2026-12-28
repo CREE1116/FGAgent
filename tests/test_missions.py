@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 from harness import missions
+from harness.materials import ITEM_KEYS, LORE
 
 ASSETS = Path(__file__).resolve().parent.parent / "android/app/src/main/assets"
 
@@ -34,6 +35,16 @@ def test_enemies_without_those_that_are_called():
     assert missions.enemies(battle, {1002, 2000}) == ({"rider": 1, "saber": 2}, {"1002": 2, "2000": 1})
 
 
+def test_materials_that_a_quest_brings():
+    def drop(number, count, kind="item", runs=1000, num=1):
+        return {"type": kind, "objectId": number, "num": num, "dropCount": count, "runs": runs}
+
+    battle = {"drops": [drop(6516, 200), drop(6516, 50, num=2), drop(6001, 1000), drop(1, 900), drop(6516, 9, "servant"),
+                        drop(6512, 5, runs=10)]}  # QP is no material, and ten runs say nothing
+    assert missions.drops(battle) == {"bone": 0.3, "skill_blue_saber": 1.0}
+    assert missions.drops({}) == {}
+
+
 def test_daily_quests_that_are_open_now():
     def quest(number, name, level="40", closed=100):
         return {"id": number, "name": name, "recommendLv": level, "openedAt": 0, "closedAt": closed}
@@ -58,4 +69,6 @@ def test_the_files_of_the_app():
 
     assert missions.TRAITS.items() <= table["traits"].items()
     assert all(place["quests"] for war in atlas for place in war["places"])
+    drops = {key for war in atlas for place in war["places"] for quest in place["quests"] for key in quest["drops"]}
+    assert drops | {key for quest in table["daily"] for key in quest["drops"]} == set(ITEM_KEYS.values()) - {LORE}
     assert all((ASSETS / f"Kr/banners/{war['war']}.png").exists() for war in atlas)

@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.scripts.fgagent.decks
 
+import io.github.fate_grand_automata.scripts.fgagent.FarmQuest
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -36,6 +37,15 @@ class SideQuest(
 class SideQuests(val quests: List<SideQuest>, private val enemies: List<DeckEnemy>) {
     fun quest(battle: DeckStoryBattle) =
         DeckQuest(battle.key, battle.field, battle.waves.map { wave -> wave.map { enemies[it] } })
+
+    /** Those of a quest that is chosen by what is known about it */
+    fun battles(quest: FarmQuest) = when (quest) {
+        is FarmQuest.Free -> quests.flatMap { it.battles }.filter { it.key.startsWith("${quest.quest.id}/") }
+
+        is FarmQuest.Daily -> quests.filter {
+            it.kind.name == quest.kind.name && it.className == quest.className && it.level == quest.level
+        }.flatMap { it.battles }
+    }
 
     companion object {
         /** @throws IllegalArgumentException if it is something else */

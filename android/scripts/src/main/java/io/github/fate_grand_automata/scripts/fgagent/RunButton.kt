@@ -34,6 +34,9 @@ enum class RunActivity(val shape: RunLine.Shape) {
     /** After a defeat: raising servants, farming and summoning. What there is of the currencies stands at the upper edge. */
     Comeback(RunLine.Shape.Slim),
 
+    /** The same without a defeat */
+    Raising(RunLine.Shape.Slim),
+
     /** At the missions, where it is the same */
     Rewards(RunLine.Shape.Slim),
     Account(RunLine.Shape.Flat),

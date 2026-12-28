@@ -56,6 +56,12 @@ class Stock(private val qp: Int, private val items: Map<String, Int>) {
     /** The items that are not there. Whether one without a picture is, nobody knows. */
     fun lacks(cost: GrowthCost) = cost.items.filter { (key, need) -> key.isEmpty() || need > (items[key] ?: 0) }.keys
 
+    /** What is still to be got for it */
+    fun missing(cost: GrowthCost) = GrowthCost(
+        maxOf(cost.qp - qp, 0),
+        lacks(cost).associateWith { cost.items.getValue(it) - (items[it] ?: 0) },
+    )
+
     fun has(cost: GrowthCost?) = cost != null && LORE !in cost.items && cost.qp <= qp && lacks(cost).isEmpty()
 }
 

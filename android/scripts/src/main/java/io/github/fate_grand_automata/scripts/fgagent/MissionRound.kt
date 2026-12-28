@@ -58,11 +58,12 @@ class MissionRound @Inject constructor(
         )
     }
 
-    /** Looks at the Terminal, to know which chapters are open */
-    val plan by lazy {
-        val chapters = maps.chapters()
-        help.log("Chapters on the Terminal: ${chapters.sorted().joinToString()}")
+    /** Those that are open. This looks at the Terminal. */
+    val chapters by lazy {
+        maps.chapters().also { help.log("Chapters on the Terminal: ${it.sorted().joinToString()}") }
+    }
 
+    val plan by lazy {
         MissionPlan(files.missions.book.daily, files.missions.atlas.quests(chapters), prefs.daily.level)
     }
 
@@ -79,7 +80,7 @@ class MissionRound @Inject constructor(
 
             is FarmQuest.Free -> maps.open(quest).also { if (it) notes.free(quest) }
         }
-        help.log("For the missions: ${quest.label}${if (isOpen) "" else " is not there"}")
+        help.log("Quest to farm: ${quest.label}${if (isOpen) "" else " is not there"}")
 
         return isOpen
     }
