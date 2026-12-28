@@ -115,7 +115,7 @@ flowchart LR
 | **칼데아스 (시뮬레이터)** | NA 서번트 효과 **99.19%** (424명, 판타즈문 포함), JP **97.93%** (479명), 메인 스토리 **1,332전투** + 사이드 퀘스트 **1,020전투** DB |
 | **라플라스 (전투, 기본)** | `models/fgo_sim_token_v1_best.onnx` (1,611d Attention, 56행동) — 12종 스토리 보스 **33/60 (55.0%)**, 안드로이드 온디바이스 패리티 **12/12 (100%)** *(차기 승격 대기: GRPO R2 `laplace_token_grpo_r2_best.onnx` — 초반 뉴비 **90.0%** (+17.5%p), 파밍 **4.72턴**, 일반 3웨이브 **8.28턴**, 12보스 **34/60** 역행 0건)* |
 | **라플라스 (경량 338d)** | `models/fgo_sim_ppo_v9_best.onnx` (338d MLP, 654 KB, CPU < 0.1 ms) — 미학습 서번트 50판 승률 **100%** |
-| **시바 (편성·프렌드)** | `models/deck_net.onnx` (`sheba_mlp_v3` 보정, 445d MLP, 447 KB) — Spearman **0.903**, PC-앱 패리티 **183/183** 통과 *(차기 승격 대기: `sheba_group_attn_v4.onnx` 2.3 MB — 120퀘 프렌드 승률 **83.1%**, bias **-0.5%p** + `DeckBuilder` 개선으로 보스 승률 +6.7%p)* |
+| **시바 (편성·프렌드)** | `models/deck_net.onnx` (`sheba_mlp_v5`, 445d MLP, 1.4 MB) — 처음 보는 계정 1,000개(학습에서 뺀 스토리 전투)에서 고른 파티의 실제 승률 **85.1%** (이전 v4 83.2%), 2부 **72.7%** (69.7%), 승률 MSE **0.031** (0.046) |
 | **트리스메기스투스 (육성)** | `models/trismegistus_mlp_v2.onnx` (242d → 42a, `CampaignEnv` RL, 224 KB) — 캠페인 120회 클리어율 **56%** (v1 18%), PC-앱 52개 계정 패리티 **100%** |
 
 > 측정 방법과 모델별 상세 비교는 [`docs/MODEL_DEV_GUIDE.md`](docs/MODEL_DEV_GUIDE.md)와 [`docs/GOAL_AND_REQUIREMENTS.md`](docs/GOAL_AND_REQUIREMENTS.md)에 있습니다. 99.19%는 Atlas Academy 효과를 시뮬레이터로 불러온 비율이며, 실제 게임과 수치를 대조한 비율은 아닙니다.

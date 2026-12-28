@@ -76,11 +76,15 @@ Windows의 Noto Sans KR 글꼴이 있어야 합니다. 모델은 건드리지 �
    .\.venv\Scripts\python.exe -m laplace.quest_eval --quest all_story --model models/<새 모델>.zip
    ```
 
-2. **시바 (편성)**: 새 전투 모델로 덱을 싸우게 해서 배웁니다. `--policy`에 1번에서 고른 ONNX를 줍니다. 앞으로는 `sheba/train_group_attn.py`(같은 입력 445개)도 후보입니다.
+2. **시바 (편성)**: 새 전투 모델로 덱을 싸우게 해서 배웁니다. `--policy`에 1번에서 고른 ONNX를 줍니다. 두 번 모읍니다. 두 번째에는 첫 번째 모델이 **고른 파티**가 들어가, 가장 좋아 보이는 파티를 너무 좋게 보는 버릇을 고칩니다. M4 Pro에서 한 번에 30분쯤 걸립니다.
 
    ```powershell
-   .\.venv\Scripts\python.exe -m sheba.deck_net train --pool atlas_na_all --samples 18000 --early-prob 0.35 --policy models/fgo_sim_token_v1_best.onnx --save models/deck_net.pt --onnx models/deck_net.onnx --workers 4
+   .\.venv\Scripts\python.exe -m sheba.deck_net train --pool atlas_na_all --samples 36000 --n-eval 4 --early-prob 0.35 --carry-prob 0.8 --picks-of models/deck_net.onnx --calibrate 0.1 --policy models/fgo_sim_token_v1_best.onnx --seed 501 --dataset-out data/deck_dataset_r1.npz --save models/experiments/r1.pt --onnx models/experiments/r1.onnx --workers 11
+   .\.venv\Scripts\python.exe -m sheba.deck_net train --pool atlas_na_all --samples 36000 --n-eval 4 --early-prob 0.35 --carry-prob 0.8 --picks-of models/experiments/r1.onnx --calibrate 0.1 --policy models/fgo_sim_token_v1_best.onnx --seed 777 --dataset-out data/deck_dataset_r2.npz --extra-dataset data/deck_dataset_r1.npz --save models/experiments/r2.pt --onnx models/experiments/r2.onnx --workers 11
+   .\.venv\Scripts\python.exe -m sheba.deck_net compare models/deck_net.onnx models/experiments/r2.onnx --accounts 500 --policy models/fgo_sim_token_v1_best.onnx --seed 99 --workers 11
    ```
+
+   마지막 줄은 학습에서 뺀 스토리 전투로 비교합니다. 나으면 `.pt`와 `.onnx`를 함께 바꿉니다.
 
 3. **트리스메기스투스 (육성)**: 시바의 점수를 보고 배웁니다.
 

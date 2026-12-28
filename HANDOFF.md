@@ -36,7 +36,7 @@
 |---|---|---|---|
 | **라플라스 (기본)** | `fgo_sim_token_v1_best.onnx` (`.zip`) | 1,611d Attention → 56a | 12종 보스 33/60 (55.0%), 초반 Lv.1~55 50.0%, 안드로이드 온디바이스 12/12 (100%) 패리티 |
 | **라플라스 (경량)** | `fgo_sim_ppo_v9_best.onnx` (`.zip`) | 338d MLP → 56a | 미학습 63명 100%, CPU < 0.1 ms (`server.advisor.DEFAULT_MODEL`) |
-| **시바 (기본)** | `deck_net.onnx` (`.pt`) | 445d MLP → `[win, score]` | 보정 `sheba_mlp_v3`, Spearman **0.903**, Pairwise **70.8%**, 2부 오차 `+18.9%p → +2.2%p`, 앱 패리티 **183/183** |
+| **시바 (기본)** | `deck_net.onnx` (`.pt`) | 445d MLP → `[win, score]` | `sheba_mlp_v5`. 처음 보는 계정 1,000개(학습에서 뺀 스토리 전투)에서 고른 파티의 실제 승률 **85.1%** (이전 v4 83.2%), 2부 **72.7%** (69.7%), 승률 MSE **0.031** (0.046). 앱 Gradle 패리티는 다시 돌려야 함 |
 | **시바 (실험)** | `sheba_token_v3.onnx` (`.pt`) | 9-토큰 Attention → 3출력 | 736 KB, 예상 턴 수 포함. 2부 프렌드 비교 쌍 학습 대기 |
 | **트리스메기스투스** | `trismegistus_mlp_v2.onnx` (`.pt`) | 242d 슬롯 공유 MLP → 42a | 224 KB, 캠페인 클리어율 **56%** (v1 18%, 강화퀘·소환은 앱이 아직 묻지 않음), 앱 패리티 52개 계정 (`GrowthParityTest`) |
 
@@ -55,7 +55,7 @@
 
 1. **트리스메기스투스 v2:** `CampaignEnv` 강화학습 + `RANK_UP(slot)` + `SUMMON_FP`/`SUMMON_SQ`
 2. **라플라스 `token_v2`:** `colab-mcp`로 Colab GPU 장기 PPO 학습 (2부 보스 돌파력)
-3. **시바 v4 (`sheba_token_v3`):** 2부 프렌드 비교 쌍 학습
+3. **시바:** 라플라스가 바뀌면 `docs/GAME_UPDATE.md`의 순서로 다시 학습
 4. **하네스 잔여 실전 확인 & UI/UX 개선:** 스킬 최종 버튼·긴 화면·강화퀘 스캔 마감 후, 플로팅 오버레이 버튼 & Laplace 앱 UI 디자인 개선
 
 ---

@@ -160,7 +160,7 @@ def test_encoder_rejects_mistakes(party):
 
 def test_network_size_and_output():
     net = dn.DeckSynergyNet().eval()
-    assert net.num_parameters == (dn.INPUT_DIM + 1) * 192 + 193 * 128 + 129 * 2
+    assert net.num_parameters == (dn.INPUT_DIM + 1) * 512 + 513 * 256 + 257 * 2
     out = net(torch.randn(7, dn.INPUT_DIM))
     assert out.shape == (7, 2) and ((out >= 0) & (out <= 1)).all()
 
@@ -375,6 +375,9 @@ def test_checkpoint_survives_reloading(trained, tmp_path, monkeypatch):
         np.testing.assert_array_equal(a, b)
     dn.train_deck_net(data, tmp_path / "again.pt", epochs=5, verbose=False)
     np.testing.assert_array_equal(net.predict(x)[1], dn.load_deck_net(tmp_path / "again.pt").predict(x)[1])
+
+    dn.save_deck_net(dn.DeckSynergyNet(hidden=(192, 128)), tmp_path / "narrow.pt")  # like the models in models/archive
+    assert dn.load_deck_net(tmp_path / "narrow.pt").layers[0].out_features == 192
 
     with pytest.raises(FileNotFoundError, match="train"):
         dn.load_deck_net(tmp_path / "missing.pt")
