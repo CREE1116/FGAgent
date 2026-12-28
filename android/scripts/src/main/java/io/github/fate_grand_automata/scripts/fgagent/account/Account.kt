@@ -11,6 +11,7 @@ import kotlinx.serialization.json.Json
  * @param number the collection number
  * @param skills a skill that isn't unlocked yet counts as level 1, and is in [lockedSkills], from 1
  * @param appends levels of the five append skills, 0 = not unlocked yet
+ * @param details `null` if nobody has opened them yet
  */
 @Serializable
 data class OwnedServant(
@@ -22,6 +23,24 @@ data class OwnedServant(
     val lockedSkills: List<Int> = emptyList(),
     val appends: List<Int> = List(5) { 0 },
     val cards: Int = 1,
+    val details: ServantDetails? = null,
+)
+
+/**
+ * What only the details of a servant show, and no list.
+ *
+ * @param fouHp and [fouAtk] what Fous have added, up to 2,000
+ * @param skillUpgrades how many Rank Up quests have upgraded each of the three skills
+ * @param npUpgrades the same for the Noble Phantasm
+ * @param codes collection numbers of the command codes on the five cards, 0 = none. Empty if they could not be read
+ */
+@Serializable
+data class ServantDetails(
+    val fouHp: Int = 0,
+    val fouAtk: Int = 0,
+    val skillUpgrades: List<Int> = List(3) { 0 },
+    val npUpgrades: Int = 0,
+    val codes: List<Int> = emptyList(),
 )
 
 /**

@@ -76,6 +76,21 @@ class UnclearCardsTest {
     }
 
     @Test
+    fun `what the details said stays when the lists are read again`() {
+        val details = ServantDetails(1000, 980, listOf(0, 1, 0), npUpgrades = 1, codes = listOf(0, 122, 0, 0, 0))
+        val lists = lists()
+        val before = Account(listOf(OwnedServant(3, 80, 90, details = details)))
+        val changes = ServantChanges(emptyMap(), lists.bySkill, lists.byAppend, lists.byNp)
+        val known = Account().with(lists).copy(servants = (1..10).map { usual(it).copy(level = 80, details = details) })
+
+        assertEquals(details, before.with(lists).servants.single { it.number == 3 }.details)
+        assertEquals(List(10) { details }, known.with(changes).servants.map { it.details })
+        assertEquals(List(10) { 90 }, known.with(changes).servants.map { it.level })
+        val card = UnclearCard(AccountPart.Servants, 3, isKnown = true)
+        assertEquals(details, before.copy(unclear = listOf(card)).with(card, usual(3)).servants.single().details)
+    }
+
+    @Test
     fun `another list tells who it is`() {
         // The text over the portrait hides much of it in the list of skills
         val account = Account().with(lists(skills = { card(it, skills = listOf(10, 6, 0), isSure = it != 4) }))

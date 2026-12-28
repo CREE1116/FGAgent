@@ -314,7 +314,9 @@ fun Account.with(lists: ServantLists): Account {
     }
 
     val known = cards.sure.flatMap { it.keys }.distinct()
+    val details = servants.associate { it.number to it.details }
     val certain = known.filter { it !in differ }.mapNotNull { read(it, setOf(Asked.Sure)).toServant() }
+        .map { it.copy(details = details[it.number]) }
     val settled = certain.map { it.number }.toSet()
     val open = known.filter { it !in settled } + (cards.doubtful - known.filter { it !in settled }.toSet())
 
@@ -377,6 +379,7 @@ fun Account.with(changes: ServantChanges): Account {
 
     val seen = (skills.keys + appends.keys + nps.keys + (new.keys - known.keys)).toList()
     val updated = seen.filter { it !in differ }.mapNotNull { read(it, setOf(Asked.Sure)).toServant() }
+        .map { it.copy(details = known[it.number]?.details) }
         .associateBy { it.number }
     val open = seen.filter { it !in updated } + (cards.doubtful - seen.filter { it !in updated }.toSet())
     val questions = open.map { read(it, questionAbout(isSettled = it in updated)) }.checked()

@@ -63,6 +63,13 @@ class MenuPicture(val screen: Pixels) {
         ).of(gray)
     }
 
+    /** The same for a square in blue, green and red */
+    internal fun colors(x: Int, y: Int, size: Int): List<GrayImage> {
+        val sample = CubicSample((x + 0.5) * scale - 0.5, (y + 0.5) * scale - 0.5, scale, size, size)
+
+        return List(3) { sample.of(screen, it) }
+    }
+
     /** Of the area around a point, so that a shift by half a pixel makes no difference */
     internal fun brightness(x: Int, y: Int): Float {
         val left = ((x + 0.5) * scale).toInt()

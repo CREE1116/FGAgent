@@ -11,7 +11,7 @@
     account/costs.json      what each ascension and each level of a skill takes
     account/pictures/       small portraits, one for each servant and craft essence, for the page of the account
     faces/ces.bin, faces/materials.bin      portraits to recognise them, as `port_menus faces` packs those of the servants
-    Kr/account, Kr/list_badges, Kr/item_digits, Kr/card_digits, Kr/items, Kr/daily     templates of the menus and lists
+    Kr/account, Kr/list_badges, Kr/item_digits, Kr/card_digits, Kr/detail_digits, Kr/items, Kr/daily     templates of the menus and lists
 With new servants or craft essences, download them with `harness.face_cache` and run this again.
 
 `samples` makes the pictures as small as FGA's screenshots and writes what this harness reads from them: `lists.tsv` for the
@@ -58,7 +58,7 @@ SERVANT_PICTURE, CE_PICTURE = 128, 96
 QUALITY = 70
 WORKERS = 6
 CURRENCIES = summons.FRIEND_POINTS, summons.QUARTZ
-FOLDERS = "account", "list_badges", "list_digits", "item_digits", "card_digits", "items", "daily"
+FOLDERS = "account", "list_badges", "list_digits", "item_digits", "card_digits", "detail_digits", "items", "daily"
 # Screens longer than 16:9: what belongs to the left or right side keeps away this much more from it
 INSET = 128
 SIDES = {"sort_dialog": "middle", "material_dialog": "middle", "notice_close": "middle", "cancel_party": "middle", "party_cancel": "left",

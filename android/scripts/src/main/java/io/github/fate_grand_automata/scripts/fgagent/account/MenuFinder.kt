@@ -205,6 +205,12 @@ enum class MenuWord(internal val file: String, internal val sizes: List<Double> 
     /** In front of the two numbers at the bottom of these screens: what the account has, and what is taken from it */
     OwnedQp("owned_qp"),
     NeededQp("needed_qp"),
+
+    /** In front of the Rank Up quests for the Noble Phantasm, in the details of a servant */
+    DetailNp("detail_np"),
+
+    /** Above the five cards of a servant there */
+    DetailCards("detail_cards"),
 }
 
 /**

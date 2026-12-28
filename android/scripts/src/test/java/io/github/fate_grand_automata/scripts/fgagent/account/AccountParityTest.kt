@@ -120,7 +120,14 @@ object AccountSamples {
     fun pictures(folder: String) = assets("Kr/$folder").listFiles()!!
         .associate { it.nameWithoutExtension to BattleSamples.asset("Kr/$folder/${it.name}") }
 
-    val catalog = Catalog.parse(assets("account/catalog.json").readText())
+    val catalog = Catalog.parse(
+        assets("account/catalog.json").readText(),
+        assets("account/command_codes.json").readText(),
+    )
+
+    val codes by lazy {
+        assets("Kr/command_codes").listFiles()!!.associate { it.nameWithoutExtension to BattleSamples.load(it) }
+    }
 
     val readers by lazy {
         AccountReaders.of(
@@ -129,6 +136,7 @@ object AccountSamples {
             craftEssences = book("ces"),
             materials = book("materials"),
             pictures = ::pictures,
+            codes = { codes },
             itemPictures = catalog.items.keys.associateWith { BattleSamples.load(assets("Kr/items/$it.png")) },
         )
     }

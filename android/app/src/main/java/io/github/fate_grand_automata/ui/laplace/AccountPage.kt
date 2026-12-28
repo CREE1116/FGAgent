@@ -28,6 +28,17 @@ class AccountPage(private val catalog: Catalog) {
                     putNumbers("locked_skills", servant.lockedSkills)
                     putNumbers("append_skills", servant.appends)
                     put("cards", servant.cards)
+                    servant.details?.let {
+                        put("fou_hp", it.fouHp)
+                        put("fou_atk", it.fouAtk)
+                        putNumbers("skill_upgrades", it.skillUpgrades)
+                        put("np_upgrades", it.npUpgrades)
+                        putJsonArray("command_codes") {
+                            it.codes.forEach { code ->
+                                add(JsonPrimitive(if (code == 0) "" else catalog.commandCodes[code] ?: "No.$code"))
+                            }
+                        }
+                    }
                 }
             }
         }

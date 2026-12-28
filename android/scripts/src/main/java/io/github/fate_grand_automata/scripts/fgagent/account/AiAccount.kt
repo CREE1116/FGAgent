@@ -110,6 +110,10 @@ class AiAccount @Inject constructor(
             scanner.readChanges()
             saved += AccountPart.Servants
         }
+        if (scan == AccountScan.Details) {
+            scanner.readDetails()
+            saved += AccountPart.Servants
+        }
         if (scan == AccountScan.Everything) read(AccountPart.Servants, AccountWalk::servants)
         if (scan == AccountScan.CraftEssences || scan == AccountScan.Everything) {
             read(AccountPart.CraftEssences, AccountWalk::craftEssences)
@@ -130,6 +134,7 @@ internal fun accountReaders(files: AccountFiles, aiFiles: AiFiles, images: IImag
     materials = files.materialFaces,
     pictures = { folder -> images.loadPictures(folder).pixels() },
     itemPictures = images.loadPictures("items", isColor = true).pixels(),
+    codes = { images.loadPictures("command_codes", isColor = true).pixels() },
 )
 
 internal fun Map<String, Pattern>.pixels() = mapValues { (_, picture) -> picture.use(Pattern::pixels) }

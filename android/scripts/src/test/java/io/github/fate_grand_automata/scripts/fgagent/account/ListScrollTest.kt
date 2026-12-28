@@ -122,6 +122,15 @@ class ListScrollTest {
         assertTrue(phone.moves.isEmpty())
     }
 
+    /** With hundreds of cards the bar stands at its top while a whole row is still above the screen. */
+    @Test
+    fun `a very long list begins with its first row`() {
+        val phone = CardListPhone(ListLayout.Origins, 200, scrolled = 300)
+        ListScroller(phone, reader, ListLayout.Origins).forEachPage { _, _ -> false }
+
+        assertEquals(0.0, phone.offset)
+    }
+
     @Test
     fun `the rest of the list is not looked at once it is enough`() {
         val phone = CardListPhone(ListLayout.Origins, 14)

@@ -373,7 +373,8 @@ function phoneRows(state, reload, updatable) {
   return {
     steps, dock, news, every: () => (state.phone.data.state === "loading" ? 700 : state.phone.reading != null ? 1500 : 5000),
     row: h("div", { class: "row stack" }, h("span", { class: "what", role: "status" }, "게임에서 계정 읽기", text), h("div", { class: "pair" },
-      ...(updatable ? [read("Changes", "바뀐 서번트 읽기"), read("Everything", "전부 다시 읽기", "small quiet")] : [read("Everything", "계정 읽기")]))),
+      ...(updatable ? [read("Changes", "바뀐 서번트 읽기"), read("Everything", "전부 다시 읽기", "small quiet"),
+        read("Details", "강화퀘스트, 포우, 각인 읽기", "small quiet")] : [read("Everything", "계정 읽기")]))),
     refresh: async () => {
       const { read: before, data } = state.phone;
       state = await api("state");
@@ -400,6 +401,9 @@ function servantSheet(s) {
       ["보구", s.np_level && `${s.np_level}단계`],
       ["스킬", SKILL(s.skill_levels, s.locked_skills)],
       ["어펜드 스킬", SKILL(s.append_skills)],
+      ["강화퀘스트", s.skill_upgrades && ([...s.skill_upgrades.map((n, i) => n > 0 && `스킬 ${i + 1}${n > 1 ? ` ${n}번` : ""}`), s.np_upgrades > 0 && "보구"].filter(Boolean).join(", ") || "없음")],
+      ["포우", s.skill_upgrades && `HP ${number(s.fou_hp)} / ATK ${number(s.fou_atk)}`],
+      ["각인", s.command_codes?.length > 0 && (s.command_codes.some(Boolean) ? s.command_codes.map((c) => c || "-").join(" / ") : "없음")],
       ["보유 수", s.cards > 1 && `${s.cards}기`],
     ]);
   openSheet(title, h("div", { class: "who" }, servantArt(s), h("div", {}, title, h("p", {}, className(s.class)), stars(s.rarity))), about);

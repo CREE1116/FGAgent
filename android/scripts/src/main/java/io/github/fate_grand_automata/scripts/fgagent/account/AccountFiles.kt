@@ -11,6 +11,9 @@ enum class AccountScan {
     Changes,
     CraftEssences,
     Items,
+
+    /** What only the details of a servant show, for all above level 1. That takes some seconds for each of them. */
+    Details,
 }
 
 /** The account as it was read last, and what is needed to read it */

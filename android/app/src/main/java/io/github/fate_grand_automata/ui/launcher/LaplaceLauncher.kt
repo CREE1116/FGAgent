@@ -387,6 +387,7 @@ private val AccountScan.text
         AccountScan.Changes -> R.string.laplace_account_changes
         AccountScan.CraftEssences -> R.string.laplace_account_ces
         AccountScan.Items -> R.string.laplace_account_items
+        AccountScan.Details -> R.string.laplace_account_details
     }
 
 /** The settings of FGA, on the white of the sheet */

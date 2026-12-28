@@ -38,9 +38,12 @@ class Catalog(
     val materials: List<CardInfo>,
     /** File name -> name, in the order of the game */
     val items: Map<String, String>,
+    /** Collection number -> name */
+    val commandCodes: Map<Int, String> = emptyMap(),
 ) {
     companion object {
-        fun parse(text: String): Catalog {
+        /** @param codes the names of the command codes, which `python -m harness.port_codes` writes */
+        fun parse(text: String, codes: String = "{}"): Catalog {
             val json = Json.parseToJsonElement(text).jsonObject
             fun <T> rows(name: String, read: (JsonArray) -> T) =
                 json.getValue(name).jsonArray.map { read(it.jsonArray) }
@@ -58,6 +61,8 @@ class Catalog(
                     CardInfo(0, it.text(0), it.number(2), kind = kind)
                 },
                 items = rows("items") { it.text(0) to it.text(1) }.toMap(),
+                commandCodes = Json.parseToJsonElement(codes).jsonObject.entries
+                    .associate { (number, name) -> number.toInt() to name.jsonPrimitive.content },
             )
         }
     }

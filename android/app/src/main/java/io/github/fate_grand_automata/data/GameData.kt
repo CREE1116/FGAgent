@@ -92,7 +92,7 @@ class GameParts(private val files: GameFiles) {
 
     val tables get() = ServantTables.parse(text("ai/fgo_android_tables.json"))
     val faces get() = FaceBook(files.read(FACES))
-    val catalog get() = Catalog.parse(text("account/catalog.json"))
+    val catalog get() = Catalog.parse(text("account/catalog.json"), text("account/command_codes.json"))
     val craftEssenceFaces get() = FaceBook(files.read("faces/ces.bin"))
     val materialFaces get() = FaceBook(files.read("faces/materials.bin"))
     val questLetters get() = QuestLetters(files.read("quests/letters.bin"))

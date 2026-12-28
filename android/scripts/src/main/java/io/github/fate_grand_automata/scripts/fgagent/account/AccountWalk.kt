@@ -32,8 +32,13 @@ class AccountReaders(
     val lists: OriginListReader,
     val items: ItemListReader,
     val craftEssences: CardBook,
+    val details: DetailReader,
+    loadCodes: () -> CodeReader,
 ) {
     internal val enhance = EnhancePlaces(menus)
+
+    /** The icons are many, and only needed for the details */
+    val codes by lazy(loadCodes)
 
     /** The QP on one of the screens of the Enhance menu */
     fun qp(picture: MenuPicture) = enhance.qp(picture)?.let { items.count(picture, it.x, it.y, QP_SIZE) }
@@ -48,6 +53,7 @@ class AccountReaders(
         /**
          * @param pictures all in a folder for the Korean server, in gray
          * @param itemPictures by their keys in the catalog, in colour
+         * @param codes the icons of the command codes by their collection numbers, in colour
          */
         fun of(
             catalog: Catalog,
@@ -56,14 +62,16 @@ class AccountReaders(
             materials: FaceBook,
             pictures: (folder: String) -> Map<String, Pixels>,
             itemPictures: Map<String, Pixels>,
+            codes: () -> Map<String, Pixels>,
         ): AccountReaders {
             // These have no collection numbers of their own, or too large ones, so the file has their places in the catalog
             val essences = catalog.craftEssences.values.toList()
             val menus = pictures("account")
+            val finder = MenuFinder(menus)
 
             return AccountReaders(
                 catalog,
-                MenuFinder(menus),
+                finder,
                 OriginListReader(
                     CardBook(servants, catalog.servants::get),
                     CardBook(materials) { catalog.materials.getOrNull(it - 1) },
@@ -72,6 +80,8 @@ class AccountReaders(
                 ),
                 ItemListReader(itemPictures, menus.getValue("item_label"), pictures("item_digits")),
                 CardBook(craftEssences) { essences.getOrNull(it - 1) },
+                DetailReader(finder, menus.getValue("detail_skill"), pictures("detail_digits")),
+                loadCodes = { CodeReader(finder, codes()) },
             )
         }
     }
@@ -446,6 +456,121 @@ open class AccountWalk(
             read()
         }
 
+    // -- the details of servants ------------------------------------------------------------------
+
+    /**
+     * Opens every servant above level 1 for what no list shows. The rest of the account stays as it is.
+     *
+     * @param save gets the account after every page, because this takes long and may be stopped
+     */
+    fun details(save: (Account) -> Unit): Account {
+        val raised = saved.servants.filter { it.level > 1 }.map { it.number }.toSet()
+        val found = mutableMapOf<Int, ServantDetails>()
+        val seen = mutableSetOf<Int>()
+        fun account() = saved.copy(servants = saved.servants.map { it.copy(details = found[it.number] ?: it.details) })
+
+        toOrigins()
+        openTab(SERVANT_TAB)
+        originsSorted(BY_LEVEL, SortedByLevel) {
+            report.begin("서번트 강화퀘스트, 포우, 각인")
+            ListScroller(screen, readers.lists, ListLayout.Origins, ::uncover).forEachPage { _, picture ->
+                val tiles = readers.lists.read(picture, ListLayout.Origins)
+                for (tile in tiles) {
+                    val number = tile.card?.number?.takeIf { !tile.isMaterial && it in raised } ?: continue
+                    // The first card of a servant is the best one
+                    if (tile.level == 1 || !seen.add(number)) continue
+                    val took = measureTimeMillis { open(tile)?.let { found[number] = it } }
+                    report.read(seen.size / raised.size.toDouble(), found.size, seen.size - found.size, took)
+                }
+                save(account())
+
+                tiles.none { it.isMaterial || it.level == 1 } && seen.size < raised.size
+            }
+            report.end()
+        }
+
+        return account()
+    }
+
+    /** What the details of the servant on this card say, `null` if not all of it can be read. The list is open again afterwards. */
+    private fun open(tile: Tile): ServantDetails? {
+        waitFor(TitleOrigins)
+        screen.tap(tile.x + CARD_MIDDLE, tile.y + CARD_MIDDLE)
+        // Windows aren't looked for here, because the screen would be taken for one
+        var picture = screen.look()
+        repeat(LOOKS) {
+            if (!picture.shows(TitleOrigins)) return@repeat
+            screen.wait(LOOK_WAIT)
+            picture = screen.look()
+        }
+        if (picture.shows(TitleOrigins)) throw ScreenLostException("The details of a servant did not open")
+        val details = readDetails()
+        tap(CLOSE_DETAILS)
+        waitFor(TitleOrigins)
+
+        return details
+    }
+
+    private fun readDetails(): ServantDetails? {
+        val head = still(readers.details::head) ?: run {
+            // It may still be where somebody else was left
+            repeat(DETAIL_SWIPES) { swipeDetails(isDown = false) }
+            still(readers.details::head)
+        } ?: return null
+        val skills = mutableMapOf<Int, Int>()
+        if (head.doneSkills > 0) {
+            for (swipes in 0..DETAIL_SWIPES) {
+                if (swipes > 0) swipeDetails(isDown = true)
+                still { picture -> readers.details.skills(picture).takeIf { it.isNotEmpty() } }?.let { skills += it }
+                if (skills.size == SKILLS) break
+            }
+            // The top says how many there are
+            if (skills.size < SKILLS || skills.values.sum() != head.doneSkills) return null
+        }
+
+        return ServantDetails(
+            head.fouHp,
+            head.fouAtk,
+            (1..SKILLS).map { skills[it] ?: 0 },
+            head.doneNp,
+            readCodes(),
+        )
+    }
+
+    /** The cards are further down, at a place that depends on how much there is to say about the skills. */
+    private fun readCodes(): List<Int> {
+        repeat(CODE_SWIPES) {
+            if (readers.codes.find(screen.look()) != null) {
+                still { picture ->
+                    readers.codes.find(picture)?.let { readers.codes.read(picture, it) }
+                }?.let { return it }
+            }
+            swipeDetails(isDown = true, FAR_ROWS)
+        }
+
+        return emptyList()
+    }
+
+    /** What two looks in a row have in common, without looking for windows */
+    private fun <T : Any> still(read: (MenuPicture) -> T?): T? {
+        var before: T? = null
+        repeat(LOOKS) {
+            val now = read(screen.look())
+            if (now != null && now == before) return now
+            before = now
+            screen.wait(DETAIL_WAIT)
+        }
+
+        return null
+    }
+
+    private fun swipeDetails(isDown: Boolean, rows: IntRange = DETAIL_ROWS) {
+        val (low, high) = rows.last to rows.first
+        val x = screen.stage.x(IN_DETAILS)
+        if (isDown) screen.swipe(x, low, high) else screen.swipe(x, high, low)
+        screen.wait(DETAIL_WAIT)
+    }
+
     private fun check(cards: Cards) {
         if (isOtherAccount(saved, cards)) throw OtherAccountException()
     }
@@ -483,6 +608,23 @@ open class AccountWalk(
     companion object {
         /** How many lists [servants] and [changes] read */
         const val SERVANT_LISTS = 4
+
+        /** The middle of a card in the Spirit Origin List, from its corner */
+        private const val CARD_MIDDLE = 85
+
+        // The details of a servant, which have the box with everything on the right
+
+        /** Narrower than on the lists. Right beside it is the picture of the servant, which opens on the whole screen */
+        private val CLOSE_DETAILS = Point(57, 63, Side.Left)
+        private val IN_DETAILS = Point(1300, 660, Side.Right)
+        private val DETAIL_ROWS = 400..900
+
+        /** As far as the title of the cards can go without being skipped */
+        private val FAR_ROWS = 380..1040
+        private const val DETAIL_SWIPES = 4
+        private const val CODE_SWIPES = 12
+        private const val SKILLS = 3
+        private val DETAIL_WAIT = 200.milliseconds
 
         /** Where the plus is, on a screen without a servant */
         val NO_SERVANT = Point(296, 610)
