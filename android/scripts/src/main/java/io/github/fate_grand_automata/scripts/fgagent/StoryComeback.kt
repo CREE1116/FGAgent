@@ -14,6 +14,7 @@ import io.github.fate_grand_automata.scripts.fgagent.account.LiveMenuScreen
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark
 import io.github.fate_grand_automata.scripts.fgagent.account.RaiseButtons
 import io.github.fate_grand_automata.scripts.fgagent.account.RaiseWalk
+import io.github.fate_grand_automata.scripts.fgagent.account.ScanException
 import io.github.fate_grand_automata.scripts.fgagent.account.SummonKind
 import io.github.fate_grand_automata.scripts.fgagent.account.SummonReader
 import io.github.fate_grand_automata.scripts.fgagent.account.SummonWalk
@@ -36,7 +37,7 @@ import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
-/** Does in the game what [Comeback] decides after a lost battle of the story. */
+/** Does in the game what [Comeback] decides after a battle of the story. */
 @ScriptScope
 class StoryComeback @Inject constructor(
     api: IFgoAutomataApi,
@@ -72,6 +73,12 @@ class StoryComeback @Inject constructor(
     /** Whether the game is away from the maps and quest lists of the story */
     private var isInMenus = false
 
+    /** A battle that was won, and whether that took long. Nobody has asked yet whether to raise somebody after it. */
+    private var won: Pair<String, Boolean>? = null
+
+    /** Whether to call [grow] in the menus */
+    val isGrowing get() = won != null && !isUnderway
+
     /** Whether the way to the next try is not over yet. Every screen of the menus then belongs to [prepare]. */
     val isUnderway get() = comeback.isUnderway
 
@@ -92,11 +99,39 @@ class StoryComeback @Inject constructor(
         // This was a daily quest
         if (isUnderway) return comeback.onDefeat(null)
         isInMenus = false
+        won = null
 
         val battle = (seen ?: parties.started)?.takeIf(::canComeBack)?.key
         battle?.let(parties::onLost)
 
         return comeback.onDefeat(battle)
+    }
+
+    /** @param battle `null` if it isn't known. @param turns that it took */
+    fun onWin(battle: StoryBattle?, turns: Int) {
+        won = battle?.takeIf { prefs.storyRaises && parties.isChosen && !it.limited }
+            ?.takeIf { decks.deckStories.battle(it.key) != null && accounts.account().servants.isNotEmpty() }
+            ?.let { it.key to (turns > it.waves.size * SLOW_WAVE) }
+    }
+
+    /** See [Comeback.grow]. If it gets lost there, the story goes on from the Terminal. */
+    fun grow() {
+        val (battle, isSlow) = won ?: return
+        won = null
+        isInMenus = false
+        try {
+            comeback.grow(battle, isSlow)
+        } catch (e: ScreenLostException) {
+            giveUpGrowing(e)
+        } catch (e: ScanException) {
+            giveUpGrowing(e)
+        }
+    }
+
+    private fun giveUpGrowing(reason: Exception) {
+        log("Nobody was raised: ${reason.message}")
+        comeback.stopGrowing()
+        toStory()
     }
 
     /** See [Comeback.prepare]. */
@@ -253,5 +288,8 @@ class StoryComeback @Inject constructor(
 
     private companion object {
         const val TERMINAL_LOOKS = 20
+
+        /** A battle with more turns than this for each wave takes long. */
+        const val SLOW_WAVE = 3
     }
 }

@@ -52,7 +52,7 @@ interface IPreferences {
     val storyMaxDefeats: Int
 
     /** Whether embers and QP may be used for that */
-    val storyRaises: Boolean
+    var storyRaises: Boolean
 
     /** The same for the materials of ascensions and skills */
     val storyMaterials: Boolean

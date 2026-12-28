@@ -101,7 +101,7 @@ abstract class AiScript(
     }
 
     /**
-     * What was done after battles of the story that were lost.
+     * What was done after battles of the story: servants are also raised after those that were won, the rest is for lost ones.
      *
      * @param raises how often a servant got a higher level, a better skill or an ascension
      * @param summons how many times ten with Friend Points
@@ -232,7 +232,7 @@ abstract class AiScript(
     protected open fun onRefused(): ExitReason? = throw ScreenLostException("The quest does not start with this party")
 
     /** The battle that [storyBattle] tells, if that is known, was won */
-    protected open fun onWin() = Unit
+    protected open fun onWin(turns: Int) = Unit
 
     /** Deals with one of [screens]. @return why the run is over, or `null` to go on */
     protected abstract fun on(screen: Screen): ExitReason?
@@ -457,7 +457,7 @@ abstract class AiScript(
         isNewSupport = false
         if (isWon) {
             totals.wins++
-            onWin()
+            onWin(player.turn)
             log("Won in ${player.turn} turns")
         }
     }

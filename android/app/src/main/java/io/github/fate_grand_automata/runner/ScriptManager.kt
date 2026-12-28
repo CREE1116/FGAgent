@@ -523,7 +523,8 @@ class ScriptManager @Inject constructor(
 
         val comebacks = with(e.comebacks) {
             listOfNotNull(
-                context.getString(R.string.ai_story_comebacks, defeats, raises, dailyQuests).takeIf { defeats > 0 },
+                context.getString(R.string.ai_story_comebacks, defeats, raises, dailyQuests)
+                    .takeIf { defeats + raises > 0 },
                 context.getString(R.string.ai_story_summons, summons, quartzSummons)
                     .takeIf { summons + quartzSummons > 0 },
             ).joinToString("\n").ifEmpty { null }

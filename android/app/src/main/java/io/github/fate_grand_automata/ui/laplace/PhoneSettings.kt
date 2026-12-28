@@ -191,14 +191,16 @@ fun accountSettings(prefs: PrefsCore) = listOf(
     SwitchSetting(
         "story.raise",
         "AI가 종화와 QP 쓰기",
-        "졌을 때 서번트 레벨을 올리는 데만 씁니다. 모자라면 요일 퀘스트를 돌아 모읍니다. 끄면 키우지도 모으지도 않습니다",
+        "스토리에서 내 서번트가 약하면, 이긴 뒤에도 있는 종화로 레벨을 올립니다. 졌을 때는 모자란 것을 요일 퀘스트로 모읍니다. " +
+            "끄면 키우지도 모으지도 않습니다",
         prefs.storyRaises::get,
         prefs.storyRaises::set,
     ),
     SwitchSetting(
         "story.materials",
         "AI가 강화 재료 쓰기",
-        "졌을 때 스킬 강화와 영기재림에 재료와 QP를 씁니다. 모자라면 수련장을 돌아 모읍니다. 전승결정과 성배는 쓰지 않습니다",
+        "위 설정과 함께 켜면 스킬 강화와 영기재림에도 재료와 QP를 씁니다. 졌을 때는 모자란 것을 수련장에서 모읍니다. " +
+            "전승결정과 성배는 쓰지 않습니다",
         prefs.storyMaterials::get,
         prefs.storyMaterials::set,
     ),

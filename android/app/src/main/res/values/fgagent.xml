@@ -124,6 +124,8 @@
     <string name="laplace_party_own">Always %1$d</string>
     <string name="laplace_party_own_note">Neither the servants nor the Mystic Code change, only the friend is chosen for them. Seen the last time: %1$s</string>
     <string name="laplace_party_unseen_note">Nobody has seen yet who is in party %1$d. The first time it looks at the party screen and goes back to choose a friend for it. The party is not changed.</string>
+    <string name="laplace_raises">Raise servants</string>
+    <string name="laplace_raises_note">Uses the embers and QP that you have between battles if your servants are weak, but only with a party that the AI chooses. Materials are allowed in the settings.</string>
     <string name="laplace_fact_retry">After a defeat</string>
     <string name="laplace_fact_retry_times">Up to %1$d tries</string>
     <string name="laplace_fact_retry_never">Stop</string>
@@ -171,6 +173,7 @@
     <string name="run_talk">Skipping the talk</string>
     <string name="run_results">Looking at the results</string>
     <string name="run_next">Finding the next quest</string>
+    <string name="run_growing">Raising servants</string>
     <string name="run_comeback">Getting ready to try again</string>
     <string name="run_rewards">Taking mission rewards</string>
     <string name="run_account">Reading the account</string>

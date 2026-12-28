@@ -111,7 +111,7 @@ class PreferencesImpl @Inject constructor(val prefs: PrefsCore, private val comp
     }
     override val storyMysticCodes by prefs.storyMysticCodes
     override val storyMaxDefeats by prefs.storyMaxDefeats
-    override val storyRaises by prefs.storyRaises
+    override var storyRaises by prefs.storyRaises
     override val storyMaterials by prefs.storyMaterials
     override val storySummons by prefs.storySummons
     override val storyQuartzSummons by prefs.storyQuartzSummons

@@ -124,6 +124,8 @@
     <string name="laplace_party_own">%1$d번 고정</string>
     <string name="laplace_party_own_note">서번트도 마스터 예장도 바꾸지 않고, 프렌드만 맞춰 고릅니다. 지난번에 본 편성: %1$s</string>
     <string name="laplace_party_unseen_note">%1$d번에 누가 있는지 아직 모릅니다. 첫 출격에서 파티 화면을 보고 돌아와, 거기에 맞는 프렌드를 고릅니다. 파티는 바꾸지 않습니다.</string>
+    <string name="laplace_raises">서번트 강화</string>
+    <string name="laplace_raises_note">프렌드 없이는 이기기 어려울 만큼 내 서번트가 약하면, 이긴 뒤에 가진 종화와 QP로 키웁니다. 파티가 AI 편성일 때만 합니다. 재료는 설정에서 따로 허용합니다.</string>
     <string name="laplace_fact_retry">지면 다시 도전</string>
     <string name="laplace_fact_retry_times">%1$d번까지</string>
     <string name="laplace_fact_retry_never">안 함</string>
@@ -171,6 +173,7 @@
     <string name="run_talk">이야기 넘기는 중</string>
     <string name="run_results">결과 보는 중</string>
     <string name="run_next">다음 퀘스트 찾는 중</string>
+    <string name="run_growing">서번트 강화 중</string>
     <string name="run_comeback">다시 도전할 준비 중</string>
     <string name="run_rewards">미션 보상 받는 중</string>
     <string name="run_account">계정 읽는 중</string>

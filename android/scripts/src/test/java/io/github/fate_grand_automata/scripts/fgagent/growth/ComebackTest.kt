@@ -423,6 +423,89 @@ class ComebackTest {
         assertEquals(emptyList(), game.done)
     }
 
+    // -- after a battle that was won ---------------------------------------------------------------
+
+    @Test
+    fun `servants are raised after a battle that was won`() {
+        val game = Game(raise, raise, fight)
+        val comeback = comeback(game).apply { grow(BATTLE, isSlow = false) }
+
+        assertEquals(listOf("raise 7 20", "raise 7 20", "story"), game.done)
+        assertEquals(listOf(7, 7), comeback.raised)
+        assertEquals(0, comeback.defeats)
+        assertFalse(comeback.isUnderway)
+    }
+
+    @Test
+    fun `the story does not wait forever for it`() {
+        val game = Game(raise)
+        comeback(game).grow(BATTLE, isSlow = false)
+
+        assertEquals(List(3) { "raise 7 20" } + "story", game.done)
+    }
+
+    @Test
+    fun `nothing is farmed, summoned or used without leave after a win`() {
+        for (advice in listOf(embers, training, fight, NOTHING, ascension, skill)) {
+            val game = Game(advice).apply { tens = 5 }
+            comeback(game, summons = arrayOf(SummonKind.FriendPoints)).grow(BATTLE, isSlow = false)
+            assertEquals(listOf("story"), game.done)
+        }
+        val game = Game(raise)
+        comeback(game, mayRaise = false).grow(BATTLE, isSlow = true)
+        assertEquals(emptyList(), game.done)
+        assertEquals(emptyList(), game.losses)
+    }
+
+    @Test
+    fun `materials are used after a win too if they are allowed`() {
+        val game = Game(ascension, skill, fight)
+        comeback(game, mayUseMaterials = true).grow(BATTLE, isSlow = false)
+
+        assertEquals(listOf("ascend 7 20", "skill 7 20 2", "story"), game.done)
+    }
+
+    @Test
+    fun `a slow battle is a reason to raise the one who makes it quicker`() {
+        fun candidate(servant: Int, strength: Double, isInParty: Boolean = true, canLevel: Boolean = true) =
+            GrowthCandidate(
+                servant, isInParty, rarity = 4, level = 30, naturalLevel = 80, ascension = 0, skillLevel = 1.0, np = 1,
+                advantage = 1.0, levelWin = .0, levelStrength = strength, skillWin = .0, canLevel, canAscend = false,
+                canSkill = false, isSupport = false,
+            )
+        fun winning(vararg candidates: GrowthCandidate) =
+            fight.copy(state = fight.state.copy(win = .97, candidates = candidates.toList()))
+        val some = winning(
+            candidate(1, .01),
+            candidate(2, .05),
+            candidate(3, .04),
+            candidate(4, .3, isInParty = false),
+            candidate(5, .3, canLevel = false),
+        )
+
+        val quick = Game(some)
+        comeback(quick).grow(BATTLE, isSlow = false)
+        assertEquals(listOf("story"), quick.done)
+
+        val slow = Game(some, winning(candidate(1, .01)))
+        comeback(slow).grow(BATTLE, isSlow = true)
+        assertEquals(listOf("raise 2 30", "story"), slow.done)
+    }
+
+    @Test
+    fun `if raising does not work after a win, the story goes on without it`() {
+        val game = Game(raise).apply { growth = 0 }
+        val comeback = comeback(game).apply { grow(BATTLE, isSlow = false) }
+        assertEquals(listOf("raise 7 20", "embers", "raise 7 20", "story"), game.done)
+
+        game.done.clear()
+        comeback.grow(BATTLE, isSlow = false)
+        assertEquals(emptyList(), game.done)
+        // After a defeat it is tried again
+        comeback.lose()
+        assertTrue(comeback.isUnderway)
+    }
+
     private companion object {
         const val BATTLE = "1000101/3"
         val NOTHING = advice(GrowthAction.LevelUp, helps = false)

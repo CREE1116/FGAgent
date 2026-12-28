@@ -361,6 +361,12 @@ private fun StoryFacts(prefs: IPreferences, accountFiles: AndroidAccountFiles) {
     val defeats = remember { prefs.storyMaxDefeats }
 
     PartyChoice(prefs, accountFiles, ScriptModeEnum.AiStory)
+    var raises by remember { mutableStateOf(prefs.storyRaises) }
+    Toggle(stringResource(R.string.laplace_raises), raises) {
+        raises = it
+        prefs.storyRaises = it
+    }
+    Note(stringResource(R.string.laplace_raises_note))
     Fact(
         stringResource(R.string.laplace_fact_retry),
         if (defeats > 0) {

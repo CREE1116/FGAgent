@@ -96,6 +96,9 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
 
     private val summoning = Summoning(rules.summons, game)
 
+    /** Whether raising has not worked before a defeat. The rest of the run goes on without it, as it is won anyway. */
+    private var isStopped = false
+
     /** Lost tries of each battle */
     private val tries = mutableMapOf<String, Int>()
 
@@ -189,6 +192,61 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
 
         return End.TooHard
     }
+
+    /**
+     * After a battle that was won, from a screen of the menus: raises those who need it for battles like that one. A strong friend can
+     * win for weak servants, so without this nobody would be raised before the first defeat, and battles would take longer and longer.
+     *
+     * Trismegistus sees the own servants without a friend. Only what is there already is used: nothing is farmed or summoned.
+     *
+     * @param isSlow whether it took many turns. Then a servant is also raised if that only makes it quicker
+     */
+    fun grow(won: String, isSlow: Boolean) {
+        if (isUnderway || isStopped || !rules.mayRaise) return
+        for (step in 1..MAX_RAISES) {
+            val advice = game.advise(won, 0, rules.mayUseMaterials)
+            val next = advice.takeIf { it.servant != null && it.helps && it.isAllowed }
+                ?: advice.takeIf { isSlow }?.quicker()
+            if (next == null) {
+                game.log(
+                    "Nobody is raised now: Trismegistus says ${advice.name}, " +
+                        "and without a friend the chance to win is ${advice.state.percent}%",
+                )
+                break
+            }
+            game.log(
+                "Before the next battle: ${next.name}. Without a friend the chance to win is ${advice.state.percent}%",
+            )
+            if (raise(won, next) != null) {
+                stopGrowing()
+                break
+            }
+        }
+        game.toStory()
+    }
+
+    /** Nobody is raised any more before a defeat. */
+    fun stopGrowing() {
+        isStopped = true
+        game.log("Raising did not work, so this run goes on without it until a battle is lost")
+    }
+
+    /** The one of the party whose levels shorten a battle the most, for one that is won anyway */
+    private fun GrowthAdvice.quicker() = state.candidates
+        .filter { it.isInParty && it.canLevel && it.level < it.naturalLevel && it.levelStrength >= MIN_QUICKER }
+        .maxByOrNull { it.levelStrength }
+        ?.let {
+            copy(
+                action = GrowthAction.LevelUp,
+                servant = it.servant,
+                level = it.level,
+                isAscension = false,
+                gain = it.levelWin,
+                helps = true,
+                skill = null,
+                classes = emptyList(),
+            )
+        }
 
     private sealed class Plan {
         class Fight(val advice: GrowthAdvice) : Plan()
@@ -325,5 +383,11 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
         /** Sheba is too hopeful there, but the only other way is to give up. `harness/story_run.py` has the numbers. */
         const val RETRY_WIN = 0.5
         const val MAX_STEPS = 12
+
+        /** Between two battles that are won. Each takes about a minute, and there is another chance after the next one. */
+        const val MAX_RAISES = 3
+
+        /** Of the strength. In a battle of three waves, that is 8 turns instead of 12. */
+        const val MIN_QUICKER = .02
     }
 }

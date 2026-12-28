@@ -14,7 +14,7 @@ import kotlin.time.Duration.Companion.seconds
  * Lets the model play the main story from wherever the game is: it finds the next quest, picks a support, plays the battles and
  * skips the talks, one quest after the other. This is the story mode of `harness/navigator.py` in FGAgent.
  *
- * After a defeat it withdraws, raises servants or farms for that, and tries again, as far as the player allows. See
+ * After a battle that was won, it raises servants who are too weak without a friend. After a defeat it withdraws, raises servants or farms for that, and tries again, as far as the player allows. See
  * [StoryComeback].
  *
  * It ends when there is something to decide for the player: a battle is too hard, the AP or the space for new cards have run
@@ -58,6 +58,10 @@ class AiStory @Inject constructor(
 
     private fun onMenu(): ExitReason? {
         if (comeback.isUnderway) return comeback.prepare()?.let(::reason)
+        if (comeback.isGrowing) {
+            comeback.grow()
+            return null
+        }
         // On the way to the next quest. After the last battle of a chapter, that is in the next one
         reached = reached?.let(progress::goOn)
 
@@ -65,12 +69,11 @@ class AiStory @Inject constructor(
     }
 
     override fun activity(screen: Screen) = super.activity(screen).let {
-        if (it == RunActivity.NextQuest &&
-            comeback.isUnderway
-        ) {
-            RunActivity.Comeback
-        } else {
-            it
+        when {
+            it != RunActivity.NextQuest -> it
+            comeback.isUnderway -> RunActivity.Comeback
+            comeback.isGrowing && screen == Screen.Menu -> RunActivity.Growing
+            else -> it
         }
     }
 
@@ -80,9 +83,10 @@ class AiStory @Inject constructor(
     /** If the quest list doesn't tell, the battle does, and after that what comes next. */
     override val place get() = parties.place ?: storyBattle?.takeIf { it != won }?.place ?: reached
 
-    override fun onWin() {
+    override fun onWin(turns: Int) {
         // A daily quest says nothing about the story
         if (comeback.isUnderway) return
+        comeback.onWin(storyBattle, turns)
         reached = place?.let(progress::after)
         won = storyBattle
         parties.forgetPlace()

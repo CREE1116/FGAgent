@@ -490,6 +490,7 @@ private val RunActivity.text
         RunActivity.Results -> R.string.run_results
         RunActivity.NextQuest -> R.string.run_next
         RunActivity.Comeback -> R.string.run_comeback
+        RunActivity.Growing -> R.string.run_growing
         RunActivity.Rewards -> R.string.run_rewards
         RunActivity.Account -> R.string.run_account
     }
