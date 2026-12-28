@@ -80,7 +80,9 @@ class AiDecisionLoop(
      * @param used actions that are not to be picked, even if they look legal
      */
     fun decide(state: AiBattleState, used: BooleanArray = BooleanArray(ActionMask56.SIZE)): AiDecision {
-        val result = decider.choose(state, used)
+        val first = decider.choose(state, used)
+        val isChange = AiAction.decode(first.action) is AiAction.OrderChange
+        val result = if (isChange) decider.orderChange(state, first) else first
         val action = AiAction.decode(result.action)
 
         return AiDecision(action, result.confidence, result.latencyMs, asksForAlly(action, state))

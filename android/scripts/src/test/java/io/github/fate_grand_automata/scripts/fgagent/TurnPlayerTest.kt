@@ -23,13 +23,27 @@ class TurnPlayerTest {
         val left = actions.toMutableList()
         val masks = mutableListOf<BooleanArray>()
         val inputs = mutableListOf<FloatArray>()
+        private var orders = emptyList<Int>()
+
+        /** After an Order Change, it is asked who that is for every order of the reserve. It always means the same one. */
+        private fun samePerson(mask: BooleanArray): Int? {
+            if (mask.withIndex().any { (i, legal) -> legal && i !in ORDER until TARGETS }) return null
+            return orders.first().also { orders = orders.drop(1) }
+        }
+
+        private fun ordersFor(action: Int): List<Int> {
+            val places = listOf("012", "021", "102", "120", "201", "210")
+            return places.map { ORDER + (action - ORDER) / 3 * 3 + it.indexOf('0' + (action - ORDER) % 3) }
+        }
 
         override fun selectAction(obs338: FloatArray, mask56: BooleanArray): PolicyResult {
+            samePerson(mask56)?.let { return PolicyResult(it, confidence = 1f, latencyMs = 0.0) }
             masks += mask56
             inputs += obs338
             val action =
                 left.removeFirstOrNull() ?: mask56.withIndex().first { (i, legal) -> legal && i >= CARDS }.index
             check(mask56[action]) { "Action $action is not legal" }
+            if (action in ORDER until TARGETS) orders = ordersFor(action)
 
             return PolicyResult(action, confidence = 1f, latencyMs = 0.0)
         }
@@ -268,6 +282,7 @@ class TurnPlayerTest {
     private companion object {
         val tables = ServantTables.parse(File("../app/src/main/assets/ai/fgo_android_tables.json").readText())
         const val MASTER = ActionMask56.MASTER_SKILLS
+        const val ORDER = ActionMask56.ORDER_CHANGES
         const val TARGETS = ActionMask56.TARGETS
         const val CARDS = ActionMask56.CARDS
         const val NPS = ActionMask56.NPS

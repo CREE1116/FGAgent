@@ -98,6 +98,41 @@ class AiDecisionLoopTest {
         assertEquals(3, decisions.takeLastWhile { it is AiAction.CommandCard }.size)
     }
 
+    /** The model that comes with the app, as soon as somebody wants an Order Change */
+    private class ChangesFirst(private val model: PolicyInference) : PolicyInference by model {
+        override fun selectAction(obs338: FloatArray, mask56: BooleanArray) = if (mask56[ActionMask56.CARDS]) {
+            PolicyResult(ActionMask56.ORDER_CHANGES, confidence = .5f, latencyMs = 0.0)
+        } else {
+            model.selectAction(obs338, mask56)
+        }
+    }
+
+    /** The model alone took whoever was not the last one. */
+    @Test
+    fun `the place in the reserve does not matter for an Order Change`() {
+        val reserve = listOf("316", "2", "17").map(::ally)
+        val file = File("../app/src/main/assets", OnnxBattlePolicy.BUNDLED_MODEL)
+
+        OnnxBattlePolicy(file.readBytes()).use { model ->
+            val loop = AiDecisionLoop(tables, ChangesFirst(model))
+            val taken = listOf(listOf(0, 1, 2), listOf(1, 0, 2), listOf(1, 2, 0), listOf(2, 1, 0)).map { order ->
+                val state = battle.state.copy(reserve = order.map { reserve[it] })
+                val change = loop.decide(state).action as AiAction.OrderChange
+
+                change.frontIdx to state.reserve[change.backIdx].servant.name
+            }
+
+            assertEquals(1, taken.distinct().size, "$taken")
+        }
+    }
+
+    @Test
+    fun `an Order Change with one in the reserve`() {
+        val decision = AiDecisionLoop(tables, Scripted(ActionMask56.ORDER_CHANGES + 3)).decide(battle.state)
+
+        assertEquals(AiAction.OrderChange(1, 0), decision.action)
+    }
+
     @Test
     fun nothingToDoAfterTheBattle() {
         val over = StuckBattle(battle.state.copy(isOver = true))

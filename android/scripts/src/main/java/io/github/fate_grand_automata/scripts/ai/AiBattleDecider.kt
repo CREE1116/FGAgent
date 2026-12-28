@@ -26,4 +26,35 @@ class AiBattleDecider(tables: ServantTables, private val policy: PolicyInference
 
         return policy.selectAction(obs, mask)
     }
+
+    /**
+     * Who changes places with whom, once the model wants an Order Change.
+     *
+     * The model hardly ever takes the last one of the reserve, no matter who that is: in its training, the useful ones were
+     * in front of it. So it is asked for every order of the reserve, and the answers count together.
+     *
+     * @param first what the model said to the real order
+     */
+    internal fun orderChange(state: AiBattleState, first: PolicyResult): PolicyResult {
+        if (state.reserve.size < 2) return first
+
+        val onlyChanges =
+            BooleanArray(ActionMask56.SIZE) { it !in ActionMask56.ORDER_CHANGES until ActionMask56.TARGETS }
+        val votes = DoubleArray(ActionMask56.SIZE)
+        var latency = first.latencyMs
+        for (order in orders(state.reserve.indices.toList())) {
+            val answer = choose(state.copy(reserve = order.map { state.reserve[it] }), onlyChanges)
+            val change = AiAction.decode(answer.action) as AiAction.OrderChange
+            votes[change.copy(backIdx = order[change.backIdx]).index] += answer.confidence.toDouble()
+            latency += answer.latencyMs
+        }
+
+        return PolicyResult(votes.indices.maxBy { votes[it] }, first.confidence, latency)
+    }
+
+    private fun orders(of: List<Int>): List<List<Int>> = if (of.size < 2) {
+        listOf(of)
+    } else {
+        of.flatMap { first -> orders(of - first).map { listOf(first) + it } }
+    }
 }
