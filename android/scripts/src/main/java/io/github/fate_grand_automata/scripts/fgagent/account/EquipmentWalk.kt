@@ -128,9 +128,9 @@ class EquipmentWalk(
                 // Only the last resort: this did not bring the next one on the phone of a player
                 beside == null || count == TRIES -> drag(FROM, -way * SWIPE)
 
-                beside - screen.stage.shift(Side.Middle) in STRIP -> screen.tap(beside, STRIP_Y)
+                beside - screen.stage.shift(Side.Middle) in STRIP -> screen.tap(beside, STRIP_Y + lower)
 
-                else -> drag(Point(STRIP_X, STRIP_Y), -way * SCROLL)
+                else -> drag(Point(STRIP_X, STRIP_Y + lower), -way * SCROLL)
             }
             screen.wait(1.seconds)
             val now = current()
@@ -176,11 +176,17 @@ class EquipmentWalk(
     /** The strip may still move. The frame in it glows, so it may be missed once. */
     private fun isStill(before: Int?, now: Int?) = before == null || now == null || abs(before - now) <= STILL
 
+    /** How much further down the strip is than on a long screen */
+    private val lower get() = if (screen.stage.isWide) 0 else LOWER
+
     /** Where the one that is worn has its frame in the strip */
     private fun place(picture: MenuPicture): Int? {
         val shift = screen.stage.shift(Side.Middle)
         fun MenuPicture.glow(xs: IntRange, ys: IntRange) =
-            color(xs.first + shift..xs.last + shift, ys).let { (_, green, red) -> green - red }
+            color(xs.first + shift..xs.last + shift, ys.first + lower..ys.last + lower).let { (_, green, red) ->
+                green -
+                    red
+            }
 
         return STRIP.map { x ->
             val left = picture.glow(x - 54..x - 52, FRAME_SIDES)
@@ -217,6 +223,7 @@ class EquipmentWalk(
         val STRIP = 887..1760
         const val STRIP_X = 1323
         const val STRIP_Y = 948
+        const val LOWER = 28
         const val PITCH = 120
         const val SCROLL = 3 * PITCH
         const val STILL = 4

@@ -29,7 +29,8 @@ FROM, SWIPE, SWIPE_MS = (1323, 450), 474, 700  # between the text and the skills
 TRIES = 4  # the game ignores a touch now and then
 RIGHT, LEFT = 1, -1
 # The strip goes from 832 to 1815, and the worn one is in its middle at first. These are the places where its frame is whole
-STRIP, STRIP_X, STRIP_Y, PITCH = range(887, 1761), 1323, 948, 120
+# On a screen that is longer than 16:9, as in the app, all of it is 28 further up
+STRIP, STRIP_X, STRIP_Y, PITCH = range(887, 1761), 1323, 976, 120
 SCROLL, STILL = 3 * PITCH, 4
 MIN_GLOW = 60  # the light blue frame is 96 more green than red, and anything else in the strip 29 at most
 MAX_CODES = 60  # there are 27 now
@@ -52,7 +53,7 @@ def _same(a: np.ndarray, b: np.ndarray) -> bool:
 def place_in_strip(image: np.ndarray) -> int | None:
     """Where the one that is worn has its frame in the strip. The frame is 110 wide."""
     glow = image[..., 1].astype(float) - image[..., 2]
-    sides, top = (np.concatenate([[0], glow[rows].mean(axis=0).cumsum()]) for rows in (slice(905, 996), slice(895, 899)))
+    sides, top = (np.concatenate([[0], glow[rows].mean(axis=0).cumsum()]) for rows in (slice(933, 1024), slice(923, 927)))
     x = np.arange(STRIP.start, STRIP.stop)
     scores = np.min([(line[x + b] - line[x + a]) / (b - a) for line, a, b in ((sides, -54, -51), (sides, 51, 54), (top, -45, 45))],
                     axis=0)

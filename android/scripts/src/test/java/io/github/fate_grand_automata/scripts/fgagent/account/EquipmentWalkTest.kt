@@ -71,8 +71,9 @@ class EquipmentWalkTest {
         }
 
         private fun Drawing.frame(left: Int) {
-            fill(left..left + 109, 893..1004, 250, 230, 110)
-            fill(left + 7..left + 102, 900..997, 120, 90, 40)
+            val lower = STRIP_ROWS.getValue(stage.isWide).first - 893
+            fill(left..left + 109, 893 + lower..1004 + lower, 250, 230, 110)
+            fill(left + 7..left + 102, 900 + lower..997 + lower, 120, 90, 40)
         }
 
         fun button(picture: MenuPicture) = BUTTON.copy(x = stage.x(BUTTON)).takeIf {
@@ -84,7 +85,7 @@ class EquipmentWalkTest {
             when {
                 isOpen && isOn(CLOSE) -> isOpen = false
 
-                isOpen && y in STRIP_ROWS && x - stage.shift(Side.Middle) in STRIP -> {
+                isOpen && y in STRIP_ROWS.getValue(stage.isWide) && x - stage.shift(Side.Middle) in STRIP -> {
                     val hit = ((x - stage.shift(Side.Middle) - first) / PITCH.toDouble()).roundToInt()
                     if (!ignored(touches++) && hit in codes.indices) at = hit
                 }
@@ -106,7 +107,7 @@ class EquipmentWalkTest {
         override fun drag(fromX: Int, fromY: Int, toX: Int, toY: Int) {
             check(isOpen && fromY == toY)
             if (ignored(touches++)) return
-            if (fromY in STRIP_ROWS) {
+            if (fromY in STRIP_ROWS.getValue(stage.isWide)) {
                 first += toX - fromX
                 return
             }
@@ -143,19 +144,23 @@ class EquipmentWalkTest {
     }
 
     @TestFactory
-    fun `more than the strip can show`() = listOf(0, 4, 13).map { worn ->
+    fun `more than the strip can show`() = listOf(0 to 2340, 4 to 1920, 13 to 2340).map { (worn, width) ->
         val names = pictures.keys.filter { it.endsWith("+male") }.sorted().take(14)
         dynamicTest(names[worn]) {
-            val phone = Phone(names, worn, width = 2340)
+            val phone = Phone(names, worn, width = width)
 
             assertEquals(names.map { it.substringBefore('+') }.toSet(), phone.walk.owned().toSet())
             assertEquals(names[worn], phone.worn)
         }
     }
 
-    /** Screenshots of an account with many. In the second one, the strip was moved by one. */
+    /** Two of an account with many, where the strip was moved by one in the second. And one with a single one, at 16:9 */
     @TestFactory
-    fun `the ones beside are tapped on the real screen`() = listOf(1 to 1533, 2 to 1413).map { (number, middle) ->
+    fun `the ones beside are tapped on the real screen`() = listOf(
+        Triple(1, 1533, "decisive_battle"),
+        Triple(2, 1413, "decisive_battle"),
+        Triple(3, 1323, "chaldea"),
+    ).map { (number, middle, worn) ->
         dynamicTest("$number") {
             val picture = AccountSamples.picture("equipment-0$number.png")
             val taps = mutableListOf<Pair<Int, Int>>()
@@ -164,7 +169,7 @@ class EquipmentWalkTest {
                 override val stage = picture.stage
                 override fun look() = if (isOpen) picture else Drawing(intArrayOf(0, 0, 0), stage).toPicture()
                 override fun tap(x: Int, y: Int) {
-                    if (y in STRIP_ROWS && isOpen) taps += x to y else isOpen = !isOpen
+                    if (y in STRIP_ROWS.getValue(stage.isWide) && isOpen) taps += x to y else isOpen = !isOpen
                 }
 
                 override fun drag(fromX: Int, fromY: Int, toX: Int, toY: Int) = Unit
@@ -173,7 +178,7 @@ class EquipmentWalkTest {
             }
             val walk = EquipmentWalk(phone, AccountSamples.readers.menus, book) { BUTTON.takeIf { !isOpen } }
 
-            assertEquals(listOf("decisive_battle"), walk.wear("arctic"))
+            assertEquals(listOf(worn), walk.wear("arctic"))
             assertEquals(6, taps.size)
             taps.forEachIndexed { i, (x, _) ->
                 val place = middle + if (i < 3) PITCH else -PITCH
@@ -241,7 +246,9 @@ class EquipmentWalkTest {
         val BUTTON = Point(160, 985, Side.Left)
         val PARTY = Point(1430, 260, Side.Right)
         val STRIP = 832..1815
-        val STRIP_ROWS = 893..1005
+
+        /** On a long screen or not */
+        val STRIP_ROWS = mapOf(true to 893..1005, false to 921..1033)
         const val PITCH = 120
     }
 }

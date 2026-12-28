@@ -41,7 +41,7 @@ class Phone:
             part[icon > 0] = icon[icon > 0][:, None]
             x = self.place(self.at)
             if self.has_strip and 832 <= x - 55 and x + 55 <= 1815:
-                cv2.rectangle(image, (x - 53, 896), (x + 52, 1002), (250, 230, 110), 5)
+                cv2.rectangle(image, (x - 53, 924), (x + 52, 1030), (250, 230, 110), 5)
         return image
 
     def tap(self, x, y):
@@ -52,7 +52,7 @@ class Phone:
             self.screen = {"equipment": "party", "party": "formation"}[self.screen]
         elif self.screen == "party" and on(BUTTON):
             self.screen, self.first = "equipment", 1323 - 120 * self.at  # the worn one is in the middle
-        elif self.screen == "equipment" and 893 <= y <= 1005 and 832 <= x <= 1815:
+        elif self.screen == "equipment" and 921 <= y <= 1033 and 832 <= x <= 1815:
             self.touches += 1
             hit = round((x - self.first) / 120)
             if not self.ignored(self.touches) and 0 <= hit < len(self.codes):
@@ -67,7 +67,7 @@ class Phone:
         self.touches += 1
         if self.ignored(self.touches):
             return
-        if 893 <= y1 <= 1005:
+        if 921 <= y1 <= 1033:
             self.first += x2 - x1
         elif self.drags:
             at = self.at + (1 if x2 < x1 else -1)
