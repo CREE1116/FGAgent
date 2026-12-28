@@ -14,12 +14,6 @@ import io.github.lib_automata.Waiter
 import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 import javax.inject.Inject
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.pow
-import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -66,16 +60,10 @@ class AccessibilityGestures @Inject constructor(
      */
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun swipe8(start: Location, end: Location) {
-        val xDiff = (end.x - start.x).toFloat()
-        val yDiff = (end.y - start.y).toFloat()
-        val direction = atan2(xDiff, yDiff)
-        var distanceLeft = sqrt(xDiff.pow(2) + yDiff.pow(2))
-
         val swipeDelay = 1L
         val swipeDuration = 1L
 
         val timesToSwipe = gesturePrefs.swipeDuration.inWholeMilliseconds / (swipeDelay + swipeDuration)
-        val thresholdDistance = distanceLeft / timesToSwipe
 
         var from = start
         val mouseDownPath = Path().moveTo(start)
@@ -89,13 +77,7 @@ class AccessibilityGestures @Inject constructor(
         // Without its first part, the rest has nothing to go on from
         if (!performGesture(lastStroke)) return
 
-        while (distanceLeft > 0) {
-            val distanceToScroll = minOf(thresholdDistance, distanceLeft)
-
-            val x = (from.x + distanceToScroll * sin(direction)).roundToInt()
-            val y = (from.y + distanceToScroll * cos(direction)).roundToInt()
-            val to = Location(x, y)
-
+        for (to in swipeSteps(start, end, timesToSwipe.toInt())) {
             val swipePath = Path()
                 .moveTo(from)
                 .lineTo(to)
@@ -109,7 +91,6 @@ class AccessibilityGestures @Inject constructor(
             if (!performGesture(lastStroke)) return
 
             from = to
-            distanceLeft -= distanceToScroll
         }
 
         val mouseUpPath = Path().moveTo(from)
