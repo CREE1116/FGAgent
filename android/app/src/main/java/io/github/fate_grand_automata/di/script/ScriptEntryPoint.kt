@@ -15,6 +15,7 @@ import io.github.fate_grand_automata.scripts.fgagent.AiBattle
 import io.github.fate_grand_automata.scripts.fgagent.AiDaily
 import io.github.fate_grand_automata.scripts.fgagent.AiFreeQuests
 import io.github.fate_grand_automata.scripts.fgagent.AiInterludes
+import io.github.fate_grand_automata.scripts.fgagent.AiRaise
 import io.github.fate_grand_automata.scripts.fgagent.AiStory
 import io.github.fate_grand_automata.scripts.fgagent.account.AiAccount
 import io.github.fate_grand_automata.scripts.fgagent.party.AiParty
@@ -29,6 +30,7 @@ interface ScriptEntryPoint {
     fun aiBattle(): AiBattle
     fun aiStory(): AiStory
     fun aiFreeQuests(): AiFreeQuests
+    fun aiRaise(): AiRaise
     fun aiInterludes(): AiInterludes
     fun aiDaily(): AiDaily
     fun aiAccount(): AiAccount

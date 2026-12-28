@@ -31,6 +31,10 @@
     <string name="free_quests_apples">Apples used: %1$d</string>
     <string name="laplace_quartz">Saint Quartz</string>
     <string name="laplace_quartz_about">Finds free quests of the story that are not cleared yet, and clears them for the Saint Quartz of the first time.</string>
+    <string name="laplace_raise">Raise servants</string>
+    <string name="laplace_raise_about">The AI chooses whom to raise. It farms the embers, QP and materials that are missing, raises levels, ascensions and skills, and then goes on with free quests for Saint Quartz.</string>
+    <string name="laplace_raise_note">Uses embers, QP and materials, but never Holy Grails or Crystallized Lore. It uses the saved account, and reads it first if that was never done.</string>
+    <string name="raise_total">Servants raised: %1$d times, quests farmed: %2$d</string>
     <string name="laplace_interludes">Interludes</string>
     <string name="laplace_interludes_about">Clears the interludes and Rank Up Quests that are open now, one after the other, for Saint Quartz and better skills and Noble Phantasms.</string>
     <string name="interludes_none">All interludes and Rank Up Quests that are open now are cleared.</string>
@@ -148,6 +152,7 @@
     <string name="run_results">Looking at the results</string>
     <string name="run_next">Finding the next quest</string>
     <string name="run_comeback">Getting ready to try again</string>
+    <string name="run_raising">Raising servants</string>
     <string name="run_rewards">Taking mission rewards</string>
     <string name="run_account">Reading the account</string>
     <string name="run_wins">%1$d won</string>

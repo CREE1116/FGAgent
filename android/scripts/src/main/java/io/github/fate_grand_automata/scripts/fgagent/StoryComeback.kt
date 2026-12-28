@@ -22,6 +22,7 @@ import io.github.fate_grand_automata.scripts.fgagent.account.WithdrawWalk
 import io.github.fate_grand_automata.scripts.fgagent.account.pixels
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckFiles
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckGrowth
+import io.github.fate_grand_automata.scripts.fgagent.decks.DeckQuest
 import io.github.fate_grand_automata.scripts.fgagent.growth.Comeback
 import io.github.fate_grand_automata.scripts.fgagent.growth.ComebackGame
 import io.github.fate_grand_automata.scripts.fgagent.growth.ComebackRules
@@ -129,6 +130,13 @@ class StoryComeback @Inject constructor(
         val facts = GrowthFacts(losses, mayUseMaterials = mayUseMaterials)
 
         return plan { advise(account, quest(battle), facts, account.partyLimit?.let(parties::costLimit)) }
+    }
+
+    /** How often the best party of the account wins, without a friend */
+    fun chance(quest: DeckQuest): Double {
+        val account = accounts.account()
+
+        return plan { chance(account, quest, account.partyLimit?.let(parties::costLimit)) }
     }
 
     override fun ratePickups(battle: String, pickups: List<List<Int>>): Map<List<Int>, Double> {
