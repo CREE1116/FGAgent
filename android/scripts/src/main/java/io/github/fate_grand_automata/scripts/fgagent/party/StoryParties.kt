@@ -10,8 +10,10 @@ import io.github.fate_grand_automata.scripts.fgagent.FriendChooser
 import io.github.fate_grand_automata.scripts.fgagent.NextQuest
 import io.github.fate_grand_automata.scripts.fgagent.PartyCards
 import io.github.fate_grand_automata.scripts.fgagent.PartyFinder
+import io.github.fate_grand_automata.scripts.fgagent.PartyNews
 import io.github.fate_grand_automata.scripts.fgagent.QuestNotes
 import io.github.fate_grand_automata.scripts.fgagent.QuestRowReader
+import io.github.fate_grand_automata.scripts.fgagent.RunButton
 import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.StoryBattle
 import io.github.fate_grand_automata.scripts.fgagent.SupporterChooser
@@ -30,6 +32,7 @@ import io.github.fate_grand_automata.scripts.fgagent.decks.StoryParty
 import io.github.fate_grand_automata.scripts.fgagent.decks.StoryPlanner
 import io.github.fate_grand_automata.scripts.fgagent.decks.Supporters
 import io.github.fate_grand_automata.scripts.modules.BattleHudReader
+import io.github.fate_grand_automata.scripts.prefs.PartyPick
 import io.github.lib_automata.Location
 import io.github.lib_automata.Pixels
 import io.github.lib_automata.dagger.ScriptScope
@@ -41,8 +44,12 @@ import kotlin.time.Duration.Companion.seconds
  * another quest. The party model chooses a friend and the own servants for it, and those are put into one party of the game before
  * the battle starts.
  *
- * If any of this isn't possible, the party that the game shows goes, with a supporter if it has somebody strong. This is a
- * port of `_note_quest`, `_plan_party` and `_put_party` in `harness/navigator.py` in FGAgent.
+ * That is for [PartyPick.Ai]. With the others the party stays as it is, and only the friend is chosen for it. So it is with a battle
+ * that nothing is known about: then the party goes that was put in last. The support list comes before the party, so a party that
+ * nobody has seen yet is looked at first, see [isUnseen]. Who can go to a battle with rules is up to the game.
+ *
+ * This is a port of `_note_quest`, `_plan_party` and `_put_party` in `harness/navigator.py` in FGAgent, which always lets the
+ * party model choose.
  */
 @ScriptScope
 class StoryParties @Inject constructor(
@@ -55,6 +62,7 @@ class StoryParties @Inject constructor(
     private val scanner: AccountScanner,
     private val finder: PartyFinder,
     private val shown: ShownPartyReader,
+    private val button: RunButton,
 ) : IFgoAutomataApi by api {
     private val quests by lazy { QuestRowReader(files.questLetters, files.storyBattles) }
     private val costs by lazy { PartyCosts(accounts.catalog) }
@@ -84,15 +92,19 @@ class StoryParties @Inject constructor(
      * What a party can be chosen for
      *
      * @param isLimited whether there are rules for who can go there
-     * @param isFixed whether the game starts it with the party of the last battle, so that only the friend can be chosen
+     * @param fixed the party that goes whoever would be better, so that only the friend can be chosen. `null` if it can be changed
      */
     private class Target(
         val battle: DeckStoryBattle,
         val quest: DeckQuest,
         val isStory: Boolean,
         val isLimited: Boolean,
-        val isFixed: Boolean = false,
-    )
+        val fixed: List<PartyMember>? = null,
+    ) {
+        val isFixed get() = fixed != null
+
+        fun with(party: List<PartyMember>) = Target(battle, quest, isStory, isLimited, party)
+    }
 
     private class Choice(val target: Target, val party: StoryParty)
 
@@ -112,6 +124,15 @@ class StoryParties @Inject constructor(
     /** For the battle that is about to start */
     private var choice: Choice? = null
 
+    /** Whether the game starts the last quest again, without its party screen */
+    private var isAgain = false
+
+    /** Whether the party of the battle that is about to start is no business of ours any more: it is ready, or the game's own */
+    private var isDone = false
+
+    /** What was seen of the parties in this run, by their number. `null` stands for the one that the game shows. */
+    private val seen = mutableMapOf<Int?, SeenParty>()
+
     /** The own servants who are certain to be in the party of the last battle. `null` if somebody else has chosen them */
     private var inGame: List<PartyMember>? = null
 
@@ -123,7 +144,26 @@ class StoryParties @Inject constructor(
     private val lost = mutableSetOf<String>()
 
     /** The lists of servants look different on the other servers. */
-    val isOn get() = prefs.storyParties && prefs.gameServer is GameServer.Kr
+    val isOn get() = prefs.gameServer is GameServer.Kr
+
+    private val pick get() = prefs.parties[prefs.scriptMode]
+
+    /** Whether the party model may change the party */
+    val isChosen get() = isOn && pick == PartyPick.Ai
+
+    /** Which party goes as it is, if none is chosen for the battle. `null` = the one that the game shows */
+    private val ownNumber
+        get() = when (val pick = pick) {
+            PartyPick.Ai -> prefs.recommendedParty.takeIf { accounts.account().storyParty.isNotEmpty() }
+            PartyPick.Shown -> null
+            is PartyPick.Own -> pick.number
+        }
+
+    /** What is known about it, maybe from an earlier run. The party screen tells whether it is still the same. */
+    private fun known(number: Int?) = seen[number] ?: accounts.account().run {
+        ownParties[number] ?: storyParty.takeIf { number == prefs.recommendedParty && it.isNotEmpty() }
+            ?.let(SeenParty::put)
+    }
 
     /**
      * @param at where to tap for the next quest in the quest list, which is on the [screen]
@@ -132,6 +172,8 @@ class StoryParties @Inject constructor(
     fun note(screen: Pixels, at: Location): Boolean {
         if (!isOn) return true
 
+        isAgain = false
+        isDone = false
         other = null
         last = null
         quest = quests.read(screen, at)
@@ -145,6 +187,8 @@ class StoryParties @Inject constructor(
 
     /** @param battles that can come next in a quest outside the story. Empty if nothing is known about it */
     fun note(battles: List<DeckStoryBattle>) {
+        isAgain = false
+        isDone = false
         quest = null
         other = battles.map { Target(it, decks.sideQuests.quest(it), isStory = false, isLimited = it.restricted) }
             .maxByOrNull { target -> target.quest.enemies.sumOf { it.totalHp } }
@@ -154,12 +198,14 @@ class StoryParties @Inject constructor(
 
     /** The game starts the quest of the last battle again. It does not show the party then. */
     fun noteAgain() {
-        other = last?.run { Target(battle, quest, isStory, isLimited, isFixed = true) }
+        isAgain = true
+        other = last?.with(inGame.orEmpty())
     }
 
     /** The game has put together a party of its own, for a quest that has rules for it. That one stays. */
     fun leaveToGame() {
         choice = null
+        isDone = true
     }
 
     /**
@@ -183,9 +229,23 @@ class StoryParties @Inject constructor(
 
     // -- choosing ---------------------------------------------------------------------------------
 
+    /**
+     * Whether the party goes as it is, but nobody has seen it yet. The support list comes before it, so somebody has to be picked only
+     * to look at the party, before the right friend can be chosen for it.
+     */
+    fun isUnseen(): Boolean {
+        isDone = false
+        if (!isOn || isAgain) return false
+        val target = target()
+        if (target != null && (target.isLimited || isChosen)) return false
+
+        return known(ownNumber) == null
+    }
+
     /** @return `null` if nothing is known that helps to choose, so that the strongest friend has to go */
     fun chooser(): FriendChooser? {
         choice = null
+        isDone = false
         val target = target()
         if (target?.isLimited == true) {
             // Nobody knows either whom the game will take
@@ -193,7 +253,14 @@ class StoryParties @Inject constructor(
             return null
         }
 
-        return target?.let(::chooser) ?: supporterChooser()
+        if (target != null && (target.isFixed || isChosen)) chooser(target)?.let { return it }
+        // Without its party screen, it is the party of the last battle
+        val party = if (isOn && !isAgain) known(ownNumber) else null
+        if (target?.isFixed == false && party?.isComplete == true) {
+            chooser(target.with(party.members))?.let { return it }
+        }
+
+        return supporterChooser(party)
     }
 
     private fun chooser(target: Target): FriendChooser? {
@@ -216,16 +283,17 @@ class StoryParties @Inject constructor(
                 tryFor(target) { plan(target, friends, limit) }?.let { use(target, it) }
 
             override fun forget() {
-                log("The friend who was chosen is not in the list any more, so the party of the game goes")
+                log("The friend who was chosen is not in the list any more, so the party of before goes")
                 choice = null
             }
         }
     }
 
-    /** For a battle that no party can be chosen for. `null` if there is nobody strong in the party of the game. */
-    private fun supporterChooser(): FriendChooser? {
+    /** For a battle that nothing better is known for. `null` if there is nobody strong in the [party]. */
+    private fun supporterChooser(party: SeenParty?): FriendChooser? {
         val levels = accounts.account().servants.associate { it.number to it.level }
-        val front = files.lastParty()?.party?.take(FRONT_LINE)?.mapNotNull { files.tables.find(it)?.collectionNo }
+        val front = party?.run { members.take(front).map { it.servant } }
+            ?: files.lastParty()?.party?.take(FRONT_LINE)?.mapNotNull { files.tables.find(it)?.collectionNo }
             ?: accounts.account().storyParty.take(FRONT_LINE - 1).map { it.servant }
         val leader = (front - supporters.numbers)
             .filter { (levels[it] ?: 0) >= SupporterChooser.RAISED }
@@ -259,7 +327,7 @@ class StoryParties @Inject constructor(
         if (!isOn) return null
         val target = other ?: quest?.hardest?.let(::target) ?: return null
         if (accounts.account().servants.isEmpty()) {
-            log("No party can be chosen before the account was read")
+            logOnce("No party can be chosen before the account was read")
             return null
         }
 
@@ -268,7 +336,7 @@ class StoryParties @Inject constructor(
 
     private fun target(battle: StoryBattle): Target? {
         val known = decks.deckStories.battle(battle.key)
-        if (known == null) log("$battle is not known well enough to choose a party for it")
+        if (known == null) logOnce("$battle is not known well enough to choose a party for it")
 
         return known?.let { Target(it, decks.deckStories.quest(it), isStory = true, isLimited = battle.limited) }
     }
@@ -305,11 +373,8 @@ class StoryParties @Inject constructor(
 
     private fun roster() = DeckRoster.of(accounts.account(), decks.deckBook)
 
-    private fun partyToKeep(target: Target) = if (target.isFixed) {
-        inGame.orEmpty()
-    } else {
-        accounts.account().run { if (target.battle.key in lost || isPartyOutdated) emptyList() else storyParty }
-    }
+    private fun partyToKeep(target: Target) = target.fixed
+        ?: accounts.account().run { if (target.battle.key in lost || isPartyOutdated) emptyList() else storyParty }
 
     /** A party that has started already does not cost too much. */
     private fun limitFor(target: Target, limit: Int?) = limit?.takeUnless { target.isFixed }?.let(::costLimit)
@@ -320,20 +385,94 @@ class StoryParties @Inject constructor(
     // -- into the game ----------------------------------------------------------------------------
 
     /**
-     * Puts the chosen party into the game, on the party screen before the battle.
+     * Brings the right party to the party screen before the battle.
      *
-     * @throws ScreenLostException if the game shows something else afterwards
+     * @param canGoBack whether there is a way back to the support list
+     * @return whether to go back there, as the friend was chosen without knowing the party. Nothing else has happened then.
+     * @throws ScreenLostException if the game shows something else afterwards, or doesn't show the party that the player has picked
      */
-    fun put() {
+    fun put(canGoBack: Boolean = false): Boolean {
+        inGame = null
+        if (isOn && !isDone) {
+            val chosen = choice?.takeUnless { it.target.isFixed }
+            when {
+                chosen != null -> put(chosen.target, chosen.party)
+                target()?.isLimited == true -> showLimited()
+                look(canGoBack) -> return true
+            }
+        }
+        isDone = true
         // The next battle is another one
         started = quest?.hardest
         quest = null
         other = null
-        inGame = null
-        val (target, chosen) = choice?.run { target to party } ?: return
-        var plan = chosen
         choice = null
+
+        return false
+    }
+
+    /** The game may not let these go, and its party screen can look different. */
+    private fun showLimited() {
+        val number = (pick as? PartyPick.Own)?.number ?: return
+        try {
+            walk.show(number)
+        } catch (e: ScreenLostException) {
+            log("This battle only allows certain servants, so the party of the game goes: ${e.message}")
+        }
+    }
+
+    /**
+     * Shows the party that goes as it is, and looks who is in it.
+     *
+     * @return whether the friend has to be chosen again, for the party that is really there
+     */
+    private fun look(canGoBack: Boolean): Boolean {
+        val number = ownNumber
+        val before = known(number)
+        tell(if (before == null) PartyNews.Looking(number) else PartyNews.Fixed(number, choice?.party?.forecast?.win))
+        if (number != null) show(number)
+
+        val name = number?.let { "Party $it" } ?: "The party of the game"
+        val members = before?.members.orEmpty()
+        // `null` if it is the same as before, or if nothing can be seen
+        val there = if (before?.isComplete == true) check.insteadOf(members, members) else check.settled()
+        val now = there?.run { support?.let { party.seen(it, accounts.account(), members) } }
+        // Somebody who isn't recognised this time is no news
+        val isSame = before != null &&
+            (now == null || now == before || (!now.isComplete && members.containsAll(now.members)))
+        val party = if (isSame) before else now ?: SeenParty.UNKNOWN
+        if (party.isComplete) inGame = party.members
+        if (isSame) {
+            log("$name goes as it is")
+            return false
+        }
+        seen[number] = party
+        if (number != null) accounts.setOwnParty(number, party)
+        log(
+            "$name was seen: ${party.members.joinToString { nameOf(it.servant) }}" +
+                if (party.isComplete) "" else ", and somebody who is not known",
+        )
+        if (canGoBack) choice = null
+
+        return canGoBack
+    }
+
+    private fun show(number: Int) = try {
+        walk.show(number)
+    } catch (e: ScreenLostException) {
+        // Nobody has asked for this one. But a party that the player has picked is not replaced by another one.
+        if (pick is PartyPick.Own) throw e
+        log("The party of the game goes: ${e.message}")
+    }
+
+    private fun tell(news: PartyNews) {
+        button.status = button.status?.copy(party = news)
+    }
+
+    private fun put(target: Target, chosen: StoryParty) {
+        var plan = chosen
         val party = prefs.recommendedParty
+        tell(plan.news(party))
         var before: Int? = null
         try {
             before = walk.number()
@@ -357,6 +496,7 @@ class StoryParties @Inject constructor(
                 val new = tryFor(target) { plan(target, listOf(plan.friend), account.partyLimit, changed) }
                 if (new != null) {
                     log(new.reasons(::nameOf).last())
+                    tell(new.news(party))
                     if (new.isKept) {
                         hasPut(new.members)
                         return
@@ -376,7 +516,8 @@ class StoryParties @Inject constructor(
     }
 
     private fun hasPut(members: List<PartyMember>) {
-        accounts.setStoryParty(members)
+        accounts.setStoryParty(prefs.recommendedParty, members)
+        seen[prefs.recommendedParty] = SeenParty.put(members)
         inGame = members
         chooseMysticCode()
     }
@@ -395,10 +536,17 @@ class StoryParties @Inject constructor(
         }
     }
 
+    private fun StoryParty.news(number: Int) = if (isKept) {
+        PartyNews.Kept(number, forecast.win)
+    } else {
+        PartyNews.Changed(number, before?.win, forecast.win)
+    }
+
     /** The one from before goes, if the party screen is still there. */
     private fun keep(party: Int, reason: Exception) {
         log("The chosen party was not put in, so the one of before goes: ${reason.message}")
         walk.show(party)
+        tell(PartyNews.Fixed(party, win = null))
     }
 
     /** @param limit what the game allows. It grows with the level of the Master */
@@ -411,6 +559,13 @@ class StoryParties @Inject constructor(
         } catch (_: IllegalArgumentException) {
             throw PartyException(PartyProblem.TooExpensive)
         }
+    }
+
+    private val said = mutableSetOf<String>()
+
+    /** What is found out again and again on the way to one battle */
+    private fun logOnce(text: String) {
+        if (said.add(text)) log(text)
     }
 
     private fun log(text: String) = messages.log(ScriptLog.FgAgent(text))

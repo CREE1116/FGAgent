@@ -4,7 +4,7 @@
     <string name="safety_command_spell">Command Spells are never used. The run stopped before using one.</string>
     <string name="ai_battle_title">AI battle</string>
     <string name="ai_battle_bad_model">This file is no model that Laplace can use. It keeps the one that it had.</string>
-    <string name="ai_battle_sees_party">Laplace sees on the screen who fights. If it does not know the battle, it picks the strongest support.</string>
+    <string name="ai_battle_sees_party">Laplace sees on the screen who fights. The party of a battle that has begun stays.</string>
     <string name="ai_battle_no_support">There is no support to pick. Refresh the list or choose another class, then start again.</string>
     <string name="ai_battle_bad_faces">The faces of the servants (%1$s) cannot be read. Remove the file or replace it.</string>
     <string name="ai_battle_won">Won in %1$d turns.</string>
@@ -69,7 +69,7 @@
     <string name="laplace_story">Story</string>
     <string name="laplace_battle">This battle</string>
     <string name="laplace_farm">Farming</string>
-    <string name="laplace_story_about">Finds the next part of the story and goes on through its battles and talks. The AI chooses the friend and the party for each battle.</string>
+    <string name="laplace_story_about">Finds the next part of the story and goes on through its battles and talks.</string>
     <string name="laplace_battle_about">Plays the battle on the screen to its end.</string>
     <string name="laplace_farm_about">Repeats a quest with the skills in the order of a battle script of FGA. The AI does not play here yet.</string>
     <string name="laplace_account">Read the account</string>
@@ -115,8 +115,13 @@
     <string name="laplace_model_unknown">Unknown version</string>
     <string name="laplace_app_version">App</string>
     <string name="laplace_fact_party">Party</string>
-    <string name="laplace_fact_party_ai">The AI fills party %1$d</string>
-    <string name="laplace_fact_party_own">As it is in the game</string>
+    <string name="laplace_party_ai">Chosen by AI</string>
+    <string name="laplace_party_ai_note">The AI fits party %1$d to every battle, and leaves it as it is if that is about as good. It also goes into battles that the AI does not know.</string>
+    <string name="laplace_party_shown">As shown</string>
+    <string name="laplace_party_shown_note">The party that the game shows goes as it is. Only the friend is chosen for it.</string>
+    <string name="laplace_party_own">Always %1$d</string>
+    <string name="laplace_party_own_note">Neither the servants nor the Mystic Code change, only the friend is chosen for them. Seen the last time: %1$s</string>
+    <string name="laplace_party_unseen_note">Nobody has seen yet who is in party %1$d. The first time it looks at the party screen and goes back to choose a friend for it. The party is not changed.</string>
     <string name="laplace_fact_retry">After a defeat</string>
     <string name="laplace_fact_retry_times">Up to %1$d tries</string>
     <string name="laplace_fact_retry_never">Stop</string>
@@ -153,6 +158,13 @@
     <string name="run_starting">Looking at the screen</string>
     <string name="run_battle">In battle</string>
     <string name="run_party">Setting the party</string>
+    <string name="run_party_number">Party %1$d</string>
+    <string name="run_party_shown">The party shown</string>
+    <string name="run_party_looking">Looking at it: %1$s</string>
+    <string name="run_party_kept">%1$s stays · %2$s to win</string>
+    <string name="run_party_changed">%1$s changes · %2$s to win</string>
+    <string name="run_party_fixed">%1$s is fixed</string>
+    <string name="run_party_fixed_win">%1$s is fixed · %2$s to win</string>
     <string name="run_support">Choosing a friend</string>
     <string name="run_talk">Skipping the talk</string>
     <string name="run_results">Looking at the results</string>

@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.scripts.fgagent.account
 
 import io.github.fate_grand_automata.scripts.fgagent.FaceBook
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyMember
+import io.github.fate_grand_automata.scripts.fgagent.party.SeenParty
 
 /** What to read from the game */
 enum class AccountScan {
@@ -34,8 +35,11 @@ interface AccountFiles {
     /** How much a party may cost now. It says nothing about what the account has. */
     fun setPartyLimit(limit: Int)
 
-    /** The own servants who are in the party of the game now. This is no news about the account either. */
-    fun setStoryParty(members: List<PartyMember>)
+    /** The own servants who were put into the party with this [number]. This is no news about the account either. */
+    fun setStoryParty(number: Int, members: List<PartyMember>)
+
+    /** Who is in a party of the game that was only looked at */
+    fun setOwnParty(number: Int, party: SeenParty)
 
     /** Mystic Codes that were seen while a party was put in. It says nothing about when all of them were read. */
     fun setMysticCodes(keys: List<String>)

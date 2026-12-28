@@ -15,8 +15,32 @@ interface RunButton {
 /**
  * @param wins battles that were won in this run
  * @param place how far the story is. `null` if this run isn't about the story, or nobody knows
+ * @param party what goes into the battle that is about to start, during [RunActivity.Party]
  */
-data class RunStatus(val activity: RunActivity, val wins: Int = 0, val place: StoryBattle.Place? = null)
+data class RunStatus(
+    val activity: RunActivity,
+    val wins: Int = 0,
+    val place: StoryBattle.Place? = null,
+    val party: PartyNews? = null,
+)
+
+/** Which party of the game goes, and why */
+sealed interface PartyNews {
+    /** From 1. `null` = the one that the game shows */
+    val number: Int?
+
+    /** It is only looked at, to choose a friend for it. */
+    data class Looking(override val number: Int?) : PartyNews
+
+    /** The best one would hardly be better. @param win how likely that is, 0 to 1 */
+    data class Kept(override val number: Int, val win: Float) : PartyNews
+
+    /** @param before how likely the one of before would win. `null` if there was none */
+    data class Changed(override val number: Int, val before: Float?, val win: Float) : PartyNews
+
+    /** Nobody changes it. @param win `null` if the battle isn't known */
+    data class Fixed(override val number: Int?, val win: Float?) : PartyNews
+}
 
 /** @param shape what the line has to look like then, as it may not cover what is read from this screen */
 enum class RunActivity(val shape: RunLine.Shape) {

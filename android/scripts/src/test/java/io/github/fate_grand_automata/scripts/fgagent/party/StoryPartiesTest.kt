@@ -5,29 +5,37 @@ import io.github.fate_grand_automata.scripts.IScriptMessages
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.ai.ServantTables
 import io.github.fate_grand_automata.scripts.enums.GameServer
+import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.enums.SupportClass
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
 import io.github.fate_grand_automata.scripts.fgagent.BattleSetup
 import io.github.fate_grand_automata.scripts.fgagent.FarmQuest
 import io.github.fate_grand_automata.scripts.fgagent.FriendChooser
+import io.github.fate_grand_automata.scripts.fgagent.PartyNews
 import io.github.fate_grand_automata.scripts.fgagent.QuestAtlas
 import io.github.fate_grand_automata.scripts.fgagent.QuestLetters
 import io.github.fate_grand_automata.scripts.fgagent.QuestNotes
+import io.github.fate_grand_automata.scripts.fgagent.RunActivity
+import io.github.fate_grand_automata.scripts.fgagent.RunButton
+import io.github.fate_grand_automata.scripts.fgagent.RunStatus
 import io.github.fate_grand_automata.scripts.fgagent.SupporterChooser
 import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountSamples
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
 import io.github.fate_grand_automata.scripts.fgagent.account.OwnedServant
+import io.github.fate_grand_automata.scripts.fgagent.account.ScanReport
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckFiles
 import io.github.fate_grand_automata.scripts.fgagent.decks.Decks
 import io.github.fate_grand_automata.scripts.fgagent.decks.StoryFriend
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
+import io.github.fate_grand_automata.scripts.prefs.PartyPick
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -38,12 +46,14 @@ class StoryPartiesTest {
     private val log = mutableListOf<String>()
     private var account =
         Account(listOf(MASH, ARASH, 64, 17, 26, 12).map { OwnedServant(it, 50) } + OwnedServant(ARCUEID, 90))
-    private var isOn = true
+    private var pick: PartyPick = PartyPick.Ai
     private var lastParty: BattleSetup? = null
 
-    private val api = mockk<IFgoAutomataApi> {
+    private val api = mockk<IFgoAutomataApi>(relaxUnitFun = true) {
         every { prefs } returns mockk<IPreferences> {
-            every { storyParties } answers { isOn }
+            every { parties[any()] } answers { pick }
+            every { scriptMode } returns ScriptModeEnum.AiDaily
+            every { recommendedParty } returns 15
             every { gameServer } returns GameServer.Kr
         }
         every { messages } returns mockk<IScriptMessages> {
@@ -54,7 +64,16 @@ class StoryPartiesTest {
     private val accounts = mockk<AccountFiles> {
         every { account() } answers { account }
         every { catalog } returns AccountSamples.catalog
+        every { setOwnParty(any(), any()) } answers { kept[firstArg()] = secondArg() }
     }
+    private val kept = mutableMapOf<Int, SeenParty>()
+    private val button = object : RunButton {
+        override var status: RunStatus? = RunStatus(RunActivity.Party)
+        override var scan: ScanReport? = null
+    }
+
+    /** What the party screen shows */
+    private var inGame: ShownParty = emptyMap()
     private val files = mockk<AiFiles> {
         every { tables } returns TABLES
         every { questLetters } returns LETTERS
@@ -68,14 +87,15 @@ class StoryPartiesTest {
     }
     private val parties = StoryParties(
         api,
-        hud = mockk(),
+        hud = mockk { every { screenshot() } returns mockk { every { width } returns 1280 } },
         screen = mockk(),
         accounts,
         files,
         decks,
         scanner = mockk(),
-        finder = mockk(),
-        shown = mockk(),
+        finder = mockk { every { partyScreen.supportPlace(any(), any()) } returns SUPPORT },
+        shown = mockk { every { read(any()) } answers { inGame } },
+        button = button,
     )
     private val notes = QuestNotes(files, decks, parties)
 
@@ -122,7 +142,7 @@ class StoryPartiesTest {
         lastParty = BattleSetup(listOf("$MASH", "$ARCUEID", "2", "$ARASH"))
         for (isKnown in listOf(true, false)) {
             // The choice of parties can be switched off, too
-            isOn = !isKnown
+            pick = if (isKnown) PartyPick.Shown else PartyPick.Ai
             if (isKnown) daily(40) else parties.note(emptyList())
             val chooser: FriendChooser? = parties.chooser()
 
@@ -158,7 +178,148 @@ class StoryPartiesTest {
         assertTrue(log.any { "The account does not have the servants of this party" in it }, "$log")
     }
 
+    // -- a party that goes as it is -----------------------------------------------------------------
+
+    private fun shown(vararg servants: Int?) =
+        (servants.toList().take(SUPPORT) + 2 + servants.drop(SUPPORT)).withIndex()
+            .associate { (place, who) -> place to who?.let(::ShownMember) }
+
+    private fun unknownQuest() = parties.note(emptyList())
+
+    /** The support list comes before the party. */
+    @Test
+    fun `a party that nobody has seen is looked at before a friend is chosen for it`() {
+        pick = PartyPick.Shown
+        inGame = shown(MASH, ARCUEID, ARASH)
+        daily(40)
+
+        assertTrue(parties.isUnseen())
+        assertTrue(parties.put(canGoBack = true))
+        assertEquals(PartyNews.Looking(null), button.status?.party)
+
+        // Back on the support list, the quest is still known
+        assertFalse(parties.isUnseen())
+        assertTrue(assertNotNull(parties.chooser()).choose(friends) in friends)
+        assertTrue(log.any { "바꾸지 않고 출격" in it }, "$log")
+        assertFalse(parties.put(canGoBack = false))
+        assertNotNull(assertIs<PartyNews.Fixed>(button.status?.party).win)
+
+        // The next quest of the run, with the same party
+        daily(40)
+        assertFalse(parties.isUnseen())
+        parties.chooser()
+        assertFalse(parties.put(canGoBack = true))
+    }
+
+    @Test
+    fun `somebody has changed the party since then`() {
+        pick = PartyPick.Shown
+        inGame = shown(MASH, ARCUEID, ARASH)
+        daily(40)
+        parties.put(canGoBack = true)
+        parties.chooser()
+        inGame = shown(MASH, ARASH, 64)
+
+        assertTrue(parties.put(canGoBack = true))
+        parties.chooser()
+        assertFalse(parties.put(canGoBack = false))
+    }
+
+    /** Without a way back it goes with the friend who was picked, but the next one is chosen for the right party. */
+    @Test
+    fun `no way back`() {
+        pick = PartyPick.Shown
+        inGame = shown(MASH, ARCUEID, ARASH)
+        daily(40)
+
+        assertFalse(parties.put(canGoBack = false))
+        daily(40)
+        assertFalse(parties.isUnseen())
+    }
+
+    /** Otherwise it would go back before every battle. */
+    @Test
+    fun `somebody in the party is not recognised`() {
+        pick = PartyPick.Shown
+        inGame = shown(ARCUEID, null, ARASH)
+        unknownQuest()
+        assertTrue(parties.isUnseen())
+        assertTrue(parties.put(canGoBack = true))
+
+        assertFalse(parties.isUnseen())
+        assertEquals(
+            StoryFriend(KOYANSKAYA, 90),
+            assertIs<SupporterChooser>(parties.chooser()).chooseAtOnce(friends.take(2)),
+        )
+        assertFalse(parties.put(canGoBack = true))
+        assertEquals(PartyNews.Fixed(null, win = null), button.status?.party)
+
+        // Now even fewer. That is no other party
+        inGame = shown(ARCUEID, null, null)
+        unknownQuest()
+        assertFalse(parties.put(canGoBack = true))
+    }
+
+    @Test
+    fun `a party from an earlier run is known`() {
+        pick = PartyPick.Own(3)
+        daily(40)
+        assertTrue(parties.isUnseen())
+
+        val members = listOf(PartyMember(MASH, 50), PartyMember(ARCUEID, 90), PartyMember(ARASH, 50))
+        account = account.copy(ownParties = mapOf(3 to SeenParty.put(members)))
+        assertFalse(parties.isUnseen())
+        assertTrue(assertNotNull(parties.chooser()).choose(friends) in friends)
+        assertTrue(log.any { "바꾸지 않고 출격" in it }, "$log")
+    }
+
+    /** The party model looks at the account and not at the party. Only where it can't choose, the party has to be known. */
+    @Test
+    fun `when the party model chooses`() {
+        daily(40)
+        assertFalse(parties.isUnseen())
+        assertTrue(parties.isChosen)
+
+        parties.note(listOf(Decks.sideQuests.quests.flatMap { it.battles }.first { it.restricted }))
+        assertFalse(parties.isUnseen())
+
+        unknownQuest()
+        assertTrue(parties.isUnseen())
+        // Party 15, which it has put in before
+        account = account.copy(storyParty = listOf(PartyMember(MASH, 50), PartyMember(ARCUEID, 90)))
+        assertFalse(parties.isUnseen())
+        assertIs<SupporterChooser>(parties.chooser())
+    }
+
+    /** The game has put it together for a quest with rules. */
+    @Test
+    fun `the party of the game stays`() {
+        pick = PartyPick.Shown
+        inGame = shown(MASH, ARCUEID, ARASH)
+        unknownQuest()
+        parties.isUnseen()
+        parties.leaveToGame()
+
+        assertFalse(parties.put(canGoBack = true))
+        assertNull(button.status?.party)
+    }
+
+    @Test
+    fun `the same quest again has no party screen`() {
+        pick = PartyPick.Shown
+        inGame = shown(MASH, ARCUEID, ARASH)
+        daily(40)
+        parties.put(canGoBack = false)
+        notes.again()
+
+        assertFalse(parties.isUnseen())
+        assertTrue(assertNotNull(parties.chooser()).choose(friends) in friends)
+        assertTrue(log.any { "바꾸지 않고 출격" in it }, "$log")
+    }
+
     private companion object {
+        /** The place of the support */
+        const val SUPPORT = 2
         const val MASH = 1
         const val ARASH = 16
         const val ARCUEID = 351

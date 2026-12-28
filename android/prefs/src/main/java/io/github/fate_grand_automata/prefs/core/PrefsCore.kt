@@ -8,6 +8,7 @@ import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.RefillResourceEnum
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
+import io.github.fate_grand_automata.scripts.prefs.PartyPick
 import io.github.lib_automata.Location
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,6 +24,8 @@ class PrefsCore @Inject constructor(
 
         // increase for each changed Onboarding screen
         const val CURRENT_ONBOARDING_VERSION = 2
+
+        private const val NO_PARTY_PICK = -100
     }
 
     val onboardingCompletedVersion = maker.int("onboarding_completed_version")
@@ -77,7 +80,10 @@ class PrefsCore @Inject constructor(
     /** Our own: the party of the game that recommended parties go into, 1 to 15. Every account has its own, see [AccountBook] */
     val recommendedParty = accounts.int("recommended_party", 15)
 
-    /** For all accounts: whether the party model chooses the friend and the party before every battle of the story */
+    /** Which party goes into battle, by the kind of the run, see [PartyPick]. The parties of every account are its own. */
+    val parties = AccountBook.PARTY_MODES.associateWith { accounts.int(AccountBook.partyKey(it), NO_PARTY_PICK) }
+
+    /** What went for all of them before. It still does where nothing was picked. */
     val storyParties = maker.bool("story_parties", true)
     val storyMysticCodes = maker.bool("story_mystic_codes", true)
 

@@ -6,6 +6,7 @@ import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckFiles
 import io.github.lib_automata.Pixels
 import io.github.lib_automata.dagger.ScriptScope
+import kotlinx.serialization.Serializable
 import javax.inject.Inject
 
 /**
@@ -17,6 +18,23 @@ data class ShownMember(val servant: Int, val craftEssence: Int? = null)
 
 /** Who is on the party screen, by place, with the support. `null` = somebody who isn't known. Empty places are left out. */
 typealias ShownParty = Map<Int, ShownMember?>
+
+/**
+ * A party of the game as it was seen, without the support.
+ *
+ * @param members who was recognised, from the left
+ * @param front how many of them are in the front line
+ * @param isComplete whether that is everybody
+ */
+@Serializable
+data class SeenParty(val members: List<PartyMember>, val front: Int, val isComplete: Boolean) {
+    companion object {
+        /** The support is in the front line then. */
+        fun put(members: List<PartyMember>) = SeenParty(members, minOf(members.size, FRONT - 1), isComplete = true)
+
+        val UNKNOWN = SeenParty(emptyList(), front = 0, isComplete = false)
+    }
+}
 
 /** So many places are in the front line. */
 internal const val FRONT = 3
@@ -105,24 +123,32 @@ fun List<PartyMember>.areIn(shown: ShownParty, support: Int, known: List<PartyMe
  * @return `null` if it seems to be the same, and an empty list if not all of them are known
  */
 fun ShownParty.changedFrom(known: List<PartyMember>, support: Int, account: Account): List<PartyMember>? {
-    val own = (this - support).toSortedMap().values.toList()
-    val here = own.filterNotNull()
-    if (here.size <
-        own.size
-    ) {
-        return emptyList<PartyMember>().takeIf { here.any { who -> known.none { it.shown == who } } }
+    val seen = seen(support, account, known)
+    if (!seen.isComplete) {
+        return emptyList<PartyMember>().takeIf { seen.members.any { who -> known.none { it.shown == who.shown } } }
     }
-    if (known.areIn(this, support, known)) return null
 
-    return here.map { who ->
-        PartyMember(
-            who.servant,
-            account.servants.firstOrNull { it.number == who.servant }?.level ?: 1,
-            who.craftEssence,
-            known.firstOrNull { it.shown == who }?.isFull
-                ?: account.craftEssences.any { it.number == who.craftEssence && it.fullCopies > 0 },
-        )
-    }
+    return seen.members.takeUnless { known.areIn(this, support, known) }
+}
+
+/** The own servants, with what the [account] says about them. @param known the party that was there before */
+internal fun ShownParty.seen(support: Int, account: Account, known: List<PartyMember>): SeenParty {
+    val own = (this - support).toSortedMap()
+    val here = own.mapNotNull { (place, who) -> who?.let { place to it } }
+
+    return SeenParty(
+        here.map { (_, who) ->
+            PartyMember(
+                who.servant,
+                account.servants.firstOrNull { it.number == who.servant }?.level ?: 1,
+                who.craftEssence,
+                known.firstOrNull { it.shown == who }?.isFull
+                    ?: account.craftEssences.any { it.number == who.craftEssence && it.fullCopies > 0 },
+            )
+        },
+        front = here.count { (place, _) -> place < FRONT },
+        isComplete = here.size == own.size,
+    )
 }
 
 /** Recognises the servants and Craft Essences on the party screen, before a battle as well as in the menu. */

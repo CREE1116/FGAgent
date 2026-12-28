@@ -85,6 +85,9 @@ class SupportPicker(private val list: SupportList, private val chooser: FriendCh
         return if (isBack) inView.strongest() else null
     }
 
+    /** Somebody to get to the party screen with, only to look at the party there. `null` if nobody could be read */
+    fun pickAnybody() = if (show(SupportClass.All, 0)) inView.strongest() else null
+
     /**
      * Shows the supports of [tab], one view after the other. The guests of the story come first on all of them, so views with
      * nobody else don't count.

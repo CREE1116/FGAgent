@@ -162,14 +162,6 @@ class SettingGroup(val title: String, val place: String, val items: List<PhoneSe
 /** How runs go on by themselves, whichever account it is */
 fun partySettings(prefs: PrefsCore) = listOf(
     SwitchSetting(
-        "story.auto_party",
-        "파티 자동 편성",
-        "스토리와 프리·일일·주간·막간·강화 퀘스트에서, 전투마다 AI가 프렌드와 내 서번트를 골라 추천 파티 자리에 넣고 출격합니다. " +
-            "계정을 먼저 읽어 두어야 합니다",
-        prefs.storyParties::get,
-        prefs.storyParties::set,
-    ),
-    SwitchSetting(
         "story.mystic_code",
         "마스터 예장 자동 선택",
         "파티를 넣을 때, 가진 마스터 예장 중 가장 좋은 것을 그 파티에 입힙니다. 끄면 입고 있던 것을 그대로 씁니다",

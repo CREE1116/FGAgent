@@ -8,6 +8,8 @@ import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import io.github.fate_grand_automata.prefs.core.AccountBook
+import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
+import io.github.fate_grand_automata.scripts.prefs.PartyPick
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -115,6 +117,26 @@ class AccountBookTest {
         assertThat(later.chosen.id).isEqualTo(1)
         later.choose(2)
         assertThat(later.int("free_quest_apples_gold").get()).isEqualTo(7)
+    }
+
+    @Test
+    fun `every kind of run has its own party, in every account`() {
+        val book = book()
+        val parties = AccountBook.PARTY_MODES.associateWith { book.int(AccountBook.partyKey(it), -100) }
+        parties.getValue(ScriptModeEnum.AiStory).set(PartyPick.Ai.value)
+        parties.getValue(ScriptModeEnum.AiDaily).set(PartyPick.Own(3).value)
+
+        val picks = { AccountBook.PARTY_MODES.map { PartyPick.of(parties.getValue(it).get()) } }
+        assertThat(picks()).containsExactly(PartyPick.Ai, null, null, PartyPick.Own(3), null)
+        val two = book.add("two")
+        assertThat(picks()).containsExactly(null, null, null, null, null)
+        assertThat(two.id).isEqualTo(book.chosen.id)
+    }
+
+    @Test
+    fun `every party that can be picked is found again`() {
+        for (pick in PartyPick.all) assertThat(PartyPick.of(pick.value)).isEqualTo(pick)
+        assertThat(PartyPick.of(16)).isNull()
     }
 
     @Test

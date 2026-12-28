@@ -134,7 +134,7 @@ class StoryPlannerTest {
         assertFalse(strict.plan(account, quest, friends, current = party).isKept)
         val plan = StoryPlanner(Decks.book, Decks.net).plan(account, quest, friends, current = party, isFixed = true)
         assertEquals(party.map { it.servant }, plan.members.map { it.servant })
-        assertTrue("같은 파티로 다시 출격" in plan.reasons { "$it" }.last())
+        assertTrue("바꾸지 않고 출격" in plan.reasons { "$it" }.last())
         assertEquals(
             plan.friend.servant,
             planner.wishes(account, quest, listOf(37, 2), current = party, isFixed = true).servants.first(),

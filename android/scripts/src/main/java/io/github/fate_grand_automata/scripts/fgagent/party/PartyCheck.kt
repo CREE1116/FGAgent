@@ -45,6 +45,20 @@ internal class PartyCheck(
         return seen
     }
 
+    /** What is on the screen when nobody knows what to expect there. Once two looks say the same, no picture is loading any more. */
+    fun settled(): Seen {
+        var seen = look()
+        repeat(LOOKS - 1) {
+            if (seen.support != null && seen.party.values.none { it == null }) return seen
+            wait()
+            val before = seen
+            seen = look()
+            if (seen.support != null && seen.support == before.support && seen.party == before.party) return seen
+        }
+
+        return seen
+    }
+
     private companion object {
         const val LOOKS = 3
     }

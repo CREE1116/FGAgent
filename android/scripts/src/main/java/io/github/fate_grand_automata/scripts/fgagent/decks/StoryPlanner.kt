@@ -55,7 +55,7 @@ class StoryParty(
         val party = if (before == null) {
             "파티: 이 전투에 맞춰 새로 짬"
         } else if (after == null) {
-            "파티: 같은 파티로 다시 출격. ${percent(before.win)}에 ${points(before.strength)}"
+            "파티: 바꾸지 않고 출격. ${percent(before.win)}에 ${points(before.strength)}"
         } else {
             "파티: ${if (isKept) "그대로 둠" else "바꿈"}. 지금 파티는 ${percent(before.win)}에 ${points(before.strength)}, " +
                 "새로 짜면 ${percent(after.win)}에 ${points(after.strength)}"

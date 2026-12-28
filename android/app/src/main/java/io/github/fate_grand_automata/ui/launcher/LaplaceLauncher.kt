@@ -48,6 +48,7 @@ import io.github.fate_grand_automata.scripts.models.SkillUpgradeState
 import io.github.fate_grand_automata.scripts.prefs.IAppleAllowance
 import io.github.fate_grand_automata.scripts.prefs.IDailyPreferences
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
+import io.github.fate_grand_automata.scripts.prefs.PartyPick
 import io.github.fate_grand_automata.scripts.safety.SafetyRules
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.laplace.LaplaceLook
@@ -171,7 +172,7 @@ fun LaplaceLauncher(
                     run == LaplaceRun.Story -> if (problem ==
                         null
                     ) {
-                        StoryFacts(prefs)
+                        StoryFacts(prefs, accountFiles)
                         Versions(aiFiles)
                     } else {
                         Problem(problem)
@@ -180,14 +181,16 @@ fun LaplaceLauncher(
                     run in LaplaceRun.quests && problem != null -> Problem(problem)
 
                     run in listOf(LaplaceRun.Quartz, LaplaceRun.Interludes) && !isBattle -> {
-                        PartyChoice(prefs)
+                        val mode =
+                            if (run == LaplaceRun.Quartz) ScriptModeEnum.AiFreeQuests else ScriptModeEnum.AiInterludes
+                        PartyChoice(prefs, accountFiles, mode)
                         MissionRewards(prefs)
                         Apples(prefs.freeQuestApples)
                         Versions(aiFiles)
                     }
 
                     run == LaplaceRun.Daily && !isBattle -> {
-                        PartyChoice(prefs)
+                        PartyChoice(prefs, accountFiles, ScriptModeEnum.AiDaily)
                         DailyQuests(prefs.daily)
                         MissionRewards(prefs)
                         Apples(prefs.freeQuestApples)
@@ -199,6 +202,7 @@ fun LaplaceLauncher(
                     run == LaplaceRun.Battle -> {
                         if (problem == null) {
                             Note(stringResource(R.string.ai_battle_sees_party))
+                            PartyChoice(prefs, accountFiles, ScriptModeEnum.AiBattle)
                             Versions(aiFiles)
                         } else {
                             Problem(problem)
@@ -298,16 +302,44 @@ private fun ColumnScope.ScrollingPlate(run: LaplaceRun, content: @Composable Col
     )
 }
 
-/** Who chooses the party for each battle */
+/** Which party goes into battle. Kept at once, so that the run finds it. */
 @Composable
-private fun PartyChoice(prefs: IPreferences) = Fact(
-    stringResource(R.string.laplace_fact_party),
-    if (remember { prefs.storyParties }) {
-        stringResource(R.string.laplace_fact_party_ai, prefs.recommendedParty)
-    } else {
-        stringResource(R.string.laplace_fact_party_own)
-    },
-)
+private fun PartyChoice(prefs: IPreferences, accountFiles: AndroidAccountFiles, mode: ScriptModeEnum) {
+    // The player has chosen the quest already, so nobody knows which party would be good for it
+    val picks = if (mode == ScriptModeEnum.AiBattle) PartyPick.all - PartyPick.Ai else PartyPick.all
+    var pick by remember(mode) { mutableStateOf(prefs.parties[mode]) }
+    val account = remember { accountFiles.account() }
+
+    Counter(
+        stringResource(R.string.laplace_fact_party),
+        picks.indexOf(pick).coerceAtLeast(0),
+        picks.indices,
+        {
+            when (val shown = picks[it]) {
+                PartyPick.Ai -> stringResource(R.string.laplace_party_ai)
+                PartyPick.Shown -> stringResource(R.string.laplace_party_shown)
+                is PartyPick.Own -> stringResource(R.string.laplace_party_own, shown.number)
+            }
+        },
+    ) {
+        pick = picks[it]
+        prefs.parties[mode] = pick
+    }
+    Note(
+        when (val now = pick) {
+            PartyPick.Ai -> stringResource(R.string.laplace_party_ai_note, prefs.recommendedParty)
+
+            PartyPick.Shown -> stringResource(R.string.laplace_party_shown_note)
+
+            is PartyPick.Own -> account.ownParties[now.number]?.members?.ifEmpty { null }?.let { members ->
+                val names = members.joinToString {
+                    accountFiles.catalog.servants[it.servant]?.name ?: "No.${it.servant}"
+                }
+                stringResource(R.string.laplace_party_own_note, names)
+            } ?: stringResource(R.string.laplace_party_unseen_note, now.number)
+        },
+    )
+}
 
 /** Which models play, and which app this is */
 @Composable
@@ -325,10 +357,10 @@ private fun Versions(files: AiFiles) {
 
 /** What the settings of the app say about a run through the story */
 @Composable
-private fun StoryFacts(prefs: IPreferences) {
+private fun StoryFacts(prefs: IPreferences, accountFiles: AndroidAccountFiles) {
     val defeats = remember { prefs.storyMaxDefeats }
 
-    PartyChoice(prefs)
+    PartyChoice(prefs, accountFiles, ScriptModeEnum.AiStory)
     Fact(
         stringResource(R.string.laplace_fact_retry),
         if (defeats > 0) {

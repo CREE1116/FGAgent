@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.scripts.fgagent.account
 
 import io.github.fate_grand_automata.scripts.fgagent.ServantLevels
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyMember
+import io.github.fate_grand_automata.scripts.fgagent.party.SeenParty
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -75,6 +76,7 @@ internal object MysticCodeKeys : JsonTransformingSerializer<List<String>>(ListSe
  * @param mysticCodes keys of those that the model knows. The roster of FGAgent has the same field, and it may have their levels too
  * @param partyLimit how much a party may cost. It grows with the level of the Master
  * @param storyParty the own servants who were put into the party of the game last, two for the front line first
+ * @param ownParties the parties of the game as they were seen last, by their number
  * @param isPartyOutdated whether a servant is new or stronger since then, so that the party has to be chosen again
  * @param newest collection numbers of the newest cards, to know the next time which ones came after them
  * @param readAt when each part was read, in seconds since 1970
@@ -95,6 +97,7 @@ data class Account(
     val mysticCodes: List<String> = emptyList(),
     val partyLimit: Int? = null,
     val storyParty: List<PartyMember> = emptyList(),
+    val ownParties: Map<Int, SeenParty> = emptyMap(),
     val isPartyOutdated: Boolean = false,
     val newest: List<Int> = emptyList(),
     val readAt: Map<AccountPart, Long> = emptyMap(),

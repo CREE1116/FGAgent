@@ -83,6 +83,17 @@ class SupportPickerTest {
         assertEquals(listOf("All"), list.done)
     }
 
+    /** Nobody looks for a good one only to see the party. */
+    @Test
+    fun anybodyIsTheStrongestInView() {
+        val best = support(60)
+        val list = FakeList(emptyList(), All to listOf(listOf(support(18, 3), best), listOf(support(100))))
+
+        assertEquals(best, SupportPicker(list).pickAnybody())
+        assertEquals(listOf("All"), list.done)
+        assertNull(SupportPicker(FakeList(emptyList())).pickAnybody())
+    }
+
     @Test
     fun goodClassesComeFirst() {
         val strong = support(100, isGood = true)

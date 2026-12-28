@@ -104,7 +104,7 @@ class StoryComeback @Inject constructor(
 
     private fun canComeBack(battle: StoryBattle): Boolean {
         val why = when {
-            !parties.isOn -> "the party is not chosen automatically, so raising somebody may not change it"
+            !parties.isChosen -> "the party is not chosen automatically, so raising somebody may not change it"
             battle.limited -> "this battle only allows certain servants"
             decks.deckStories.battle(battle.key) == null -> "this battle is not known well enough"
             accounts.account().servants.isEmpty() -> "the account was not read yet"

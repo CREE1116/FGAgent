@@ -113,9 +113,9 @@ class QuestHelp @Inject constructor(
 
     fun log(text: String) = messages.log(ScriptLog.FgAgent(text))
 
-    private companion object {
+    companion object {
         /** The button at the top left */
-        val BACK = Point(137, 63, Side.Left)
-        const val MAX_BACK = 5
+        internal val BACK = Point(137, 63, Side.Left)
+        private const val MAX_BACK = 5
     }
 }

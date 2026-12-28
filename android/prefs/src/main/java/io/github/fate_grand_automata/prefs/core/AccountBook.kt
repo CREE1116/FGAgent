@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.prefs.core
 
+import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -232,10 +233,22 @@ class AccountBook(private val files: File, private val oldSettings: () -> Map<St
         private val MOVED = listOf("account.json", "last_party.json", "unclear")
         private val SPACES = Regex("\\s+")
 
-        /** What every account has for itself: what may be spent, and the party that may be changed */
+        /** Runs that go into battle with a party of the game that the player picks */
+        val PARTY_MODES = listOf(
+            ScriptModeEnum.AiStory,
+            ScriptModeEnum.AiFreeQuests,
+            ScriptModeEnum.AiInterludes,
+            ScriptModeEnum.AiDaily,
+            ScriptModeEnum.AiBattle,
+        )
+
+        fun partyKey(mode: ScriptModeEnum) = "party_${mode.name.lowercase()}"
+
+        /** What every account has for itself: what may be spent, the party that may be changed, and those that go into battle */
         val KEYS =
             listOf("recommended_party", "story_raises", "story_materials", "story_summons", "story_quartz_summons") +
-                listOf("copper", "bronze", "silver", "gold").map { "free_quest_apples_$it" }
+                listOf("copper", "bronze", "silver", "gold").map { "free_quest_apples_$it" } +
+                PARTY_MODES.map(::partyKey)
 
         /** Nobody may see half of it, also not if the app ends right now. */
         private fun File.replaceWith(text: String) {

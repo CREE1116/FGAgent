@@ -13,6 +13,7 @@ import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountScan
 import io.github.fate_grand_automata.scripts.fgagent.account.UnclearCard
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyMember
+import io.github.fate_grand_automata.scripts.fgagent.party.SeenParty
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
@@ -113,11 +114,23 @@ class AndroidAccountFiles @Inject constructor(
     }
 
     @Synchronized
-    override fun setStoryParty(members: List<PartyMember>) {
+    override fun setStoryParty(number: Int, members: List<PartyMember>) {
         val account = account()
         // Without a file, there is no account that they could be from
-        val new = account.copy(storyParty = members, isPartyOutdated = false)
+        val new = account.copy(
+            storyParty = members,
+            isPartyOutdated = false,
+            ownParties = account.ownParties + (number to SeenParty.put(members)),
+        )
         if (exists && new != account) write(new)
+    }
+
+    @Synchronized
+    override fun setOwnParty(number: Int, party: SeenParty) {
+        val account = account()
+        if (exists && account.ownParties[number] != party) {
+            write(account.copy(ownParties = account.ownParties + (number to party)))
+        }
     }
 
     @Synchronized

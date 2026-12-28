@@ -116,7 +116,12 @@ class ShownPartyTest {
     }
 
     /** The looks at the screen, one after the other. The last one stays. */
-    private fun check(vararg looks: Pair<ShownParty, Int?>): Triple<PartyCheck.Seen?, Int, List<String>> {
+    private fun check(vararg looks: Pair<ShownParty, Int?>) = check(*looks) { insteadOf(party, known = party) }
+
+    private fun <T> check(
+        vararg looks: Pair<ShownParty, Int?>,
+        ask: PartyCheck.() -> T,
+    ): Triple<T, Int, List<String>> {
         var count = 0
         val log = mutableListOf<String>()
         val check = PartyCheck(
@@ -127,7 +132,20 @@ class ShownPartyTest {
             log = { log += it },
         )
 
-        return Triple(check.insteadOf(party, known = party), count, log)
+        return Triple(check.ask(), count, log)
+    }
+
+    @Test
+    fun `a party that nobody knows is read once it has loaded`() {
+        val all = front + reserve
+        val loading = all + (5 to null)
+        fun read(vararg looks: Pair<ShownParty, Int?>) =
+            check(*looks) { settled().run { party to support } }.run { first to second }
+
+        assertEquals((all to 2) to 1, read(all to 2))
+        assertEquals((all to 2) to 2, read(loading to 2, all to 2))
+        assertEquals((loading to 2) to 2, read(loading to 2))
+        assertEquals((all to null) to 3, read(all to null))
     }
 
     @Test
