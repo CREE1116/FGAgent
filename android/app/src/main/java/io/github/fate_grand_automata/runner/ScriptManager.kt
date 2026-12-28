@@ -450,6 +450,10 @@ class ScriptManager @Inject constructor(
         return (listOf(reason) + skills).joinToString("\n")
     }
 
+    /** Says what to do about it, if that is known. */
+    private fun unexpected(cause: Throwable?) =
+        (cause as? KnownException)?.reason?.msg(context) ?: context.getString(R.string.unexpected_error)
+
     private fun aiMessage(e: AiScript.ExitException): String {
         val result = when (val reason = e.reason) {
             AiScript.ExitReason.Won -> context.getString(R.string.ai_battle_won, e.turns)
@@ -497,7 +501,7 @@ class ScriptManager @Inject constructor(
 
             is AiScript.ExitReason.Unreadable -> context.getString(R.string.account_unreadable, reason.cause?.message)
 
-            is AiScript.ExitReason.Unexpected -> context.getString(R.string.unexpected_error)
+            is AiScript.ExitReason.Unexpected -> unexpected(reason.cause)
         }
         // Only the message for one battle has its turns in it already
         val total = context.getString(R.string.ai_battle_total, e.wins, e.turns)
@@ -573,7 +577,7 @@ class ScriptManager @Inject constructor(
 
             is AiAccount.ExitReason.Unreadable -> context.getString(R.string.account_unreadable, reason.cause?.message)
 
-            is AiAccount.ExitReason.Unexpected -> context.getString(R.string.unexpected_error)
+            is AiAccount.ExitReason.Unexpected -> unexpected(reason.cause)
         }
         val saved = e.saved.map {
             when (it) {
@@ -623,7 +627,7 @@ class ScriptManager @Inject constructor(
 
             is AiParty.ExitReason.ScreenLost -> context.getString(R.string.ai_battle_screen_lost, reason.cause?.message)
 
-            is AiParty.ExitReason.Unexpected -> context.getString(R.string.unexpected_error)
+            is AiParty.ExitReason.Unexpected -> unexpected(reason.cause)
         }
 
         return listOf(problem, context.getString(R.string.party_unchanged)).joinToString("\n")

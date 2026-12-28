@@ -179,7 +179,9 @@ class InterludeWalk(
             }
         }
 
+        log("To the Chaldea Gate, over the Terminal")
         toMenu(MenuMark.TitleTerminal, TERMINAL)
+        log("At the Terminal")
         toTop()
         openEntry(MenuMark.EntryGate, MenuMark.TitleTerminal)
         waitFor(MenuMark.TitleGate)
@@ -201,6 +203,7 @@ class InterludeWalk(
                 screen.tap(it.x, it.y)
                 screen.wait(AFTER_TAP)
                 waitFor(list.title)
+                log("In the list: $list")
                 isJustOpened = true
                 return true
             }
