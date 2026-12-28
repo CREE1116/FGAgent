@@ -335,6 +335,18 @@ class StoryPartiesTest {
         assertIs<SupporterChooser>(parties.chooser())
     }
 
+    @Test
+    fun `after a raise the party of now is still compared`() {
+        account = account.copy(
+            storyParty = listOf(MASH, ARCUEID, ARASH, 64, 17).map { PartyMember(it, 50) },
+            isPartyOutdated = true,
+        )
+        daily(40)
+        assertNotNull(parties.chooser()).choose(friends)
+
+        assertTrue(log.any { "지금 파티는" in it }, "$log")
+    }
+
     /** The game has put it together for a quest with rules. */
     @Test
     fun `the party of the game stays`() {

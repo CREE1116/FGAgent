@@ -522,7 +522,7 @@ abstract class AiScript(
         // In case it was no story: in a battle, the next tap would land on a skill
         if (useSameSnapIn { currentScreen() } in listOf(null, Screen.Story)) {
             locations.menuStorySkipYesClick.click()
-            2.seconds.wait()
+            1.seconds.wait()
         }
     }
 

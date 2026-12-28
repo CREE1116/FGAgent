@@ -167,7 +167,7 @@ class ShownPartyTest {
         val all = front + reserve
         val (seen, looks, log) = check(all + (5 to ShownMember(17)) to 2)
         assertEquals(17, seen?.party?.get(5)?.servant)
-        assertEquals(3, looks)
+        assertEquals(2, looks)
         assertEquals(listOf("The party in the game is another one: place 6 has No.17; missing: No.15"), log)
 
         assertEquals(

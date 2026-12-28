@@ -179,7 +179,13 @@ class QuestStart @Inject constructor(
             if (i < CARD_LOOKS && cards?.members.orEmpty().none { it.servant != null }) {
                 cards = finder.onPartyScreen(screen, party.places).orElse(cards)
             }
-            if (party.places.isNotEmpty() && party.places.indices.all { levels[it]?.isComplete == true }) break
+            // The account knows the own ones, and only those of the friend have to be read
+            fun isKnown(place: Int) = levels[place]?.isComplete == true ||
+                (
+                    member != null && place != member &&
+                        cards?.members?.getOrNull(place)?.let(::ownLevels)?.isComplete == true
+                    )
+            if (party.places.isNotEmpty() && party.places.indices.all(::isKnown)) break
         }
 
         val seen = cards ?: PartyCards(emptyList(), null)

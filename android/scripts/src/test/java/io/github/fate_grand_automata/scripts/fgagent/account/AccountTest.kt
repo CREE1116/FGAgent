@@ -41,6 +41,18 @@ class AccountTest {
         assertTrue(Account.parse(old.copy(isPartyOutdated = true).toJson()).isPartyOutdated)
     }
 
+    /** Otherwise somebody who was raised would only get in if that makes a big difference. */
+    @Test
+    fun `a party that stays after a raise is still outdated`() {
+        val (old, new) = listOf(12, 17).map { listOf(PartyMember(it, 50)) }
+        val account = Account(storyParty = old, isPartyOutdated = true)
+
+        assertTrue(account.withStoryParty(15, old).isPartyOutdated)
+        assertFalse(account.withStoryParty(15, new).isPartyOutdated)
+        assertFalse(Account(storyParty = old).withStoryParty(15, old).isPartyOutdated)
+        assertEquals(new, account.withStoryParty(15, new).ownParties.getValue(15).members)
+    }
+
     /** The roster of FGAgent has the same field. */
     @Test
     fun `Mystic Codes come with and without levels`() {

@@ -77,7 +77,7 @@ internal object MysticCodeKeys : JsonTransformingSerializer<List<String>>(ListSe
  * @param partyLimit how much a party may cost. It grows with the level of the Master
  * @param storyParty the own servants who were put into the party of the game last, two for the front line first
  * @param ownParties the parties of the game as they were seen last, by their number
- * @param isPartyOutdated whether a servant is new or stronger since then, so that the party has to be chosen again
+ * @param isPartyOutdated whether a servant is new or stronger since then, so that the party only stays if hardly another one is better
  * @param newest collection numbers of the newest cards, to know the next time which ones came after them
  * @param readAt when each part was read, in seconds since 1970
  * @param unclear what could not be read for certain, for the user to look at
@@ -123,6 +123,13 @@ data class Account(
                 new.appends.zip(old.appends).any { (now, then) -> now > then }
         }
     }
+
+    /** After [members] were found in a party of the game, or put there. If they are who was there before, nobody new had a chance yet. */
+    fun withStoryParty(number: Int, members: List<PartyMember>) = copy(
+        storyParty = members,
+        isPartyOutdated = isPartyOutdated && members == storyParty,
+        ownParties = ownParties + (number to SeenParty.put(members)),
+    )
 
     fun toJson() = json.encodeToString(serializer(), this)
 

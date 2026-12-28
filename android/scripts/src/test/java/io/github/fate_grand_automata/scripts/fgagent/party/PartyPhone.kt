@@ -124,7 +124,11 @@ class PartyPhone(
         AccountSamples.readers.menus,
         AccountSamples.readers.lists,
         cards = { picture, layout -> AccountSamples.readers.lists.findTiles(picture, layout).map { it.read(layout) } },
-        cost = { PartyCost(wrongCost ?: costs.of(members.values.map { it.toMember() }), limit) },
+        cost = {
+            val cost = costs.of(members.values.map { it.toMember() })
+            check(cost <= limit) { "A cost of $cost is shown in red" }
+            PartyCost(wrongCost ?: cost, limit)
+        },
         beforeBattle = object : BattlePartyReader {
             override fun isShown(picture: MenuPicture) = isBattle && screen == Screen.Party && !isChanged
             override fun support(picture: MenuPicture) = this@PartyPhone.support
@@ -356,7 +360,8 @@ class PartyPhone(
             emptied += place
         } else {
             check(!isTaken(card)) { "Servant $card is in the party" }
-            change(members + (place to Worn(card)))
+            // The Craft Essence belongs to the place
+            change(members + (place to Worn(card, members[place]?.craftEssence)))
         }
         close()
     }

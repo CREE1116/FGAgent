@@ -87,6 +87,12 @@ internal fun farmClasses(costs: List<GrowthCost>, stock: Stock, classes: List<St
 
 private val FROM_TRAINING = setOf("skill_blue", "skill_red", "skill_gold", "piece", "monument")
 
+/** After the best card of [servant] was raised to [level] with embers, which left [qp] */
+internal fun Account.withLevelRaised(servant: Int, level: Int, qp: Int) = copy(
+    qp = qp,
+    servants = servants.map { if (it.number == servant) it.copy(level = maxOf(it.level, level)) else it },
+)
+
 /** After [skill] of the best card of [servant] was raised by a level */
 internal fun Account.withSkillRaised(servant: Int, skill: Int, cost: GrowthCost) = paid(cost).copy(
     servants = servants.map { owned ->

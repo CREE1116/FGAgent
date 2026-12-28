@@ -31,6 +31,7 @@ import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthFacts
 import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthPlanner
 import io.github.fate_grand_automata.scripts.fgagent.growth.ascensionsDone
 import io.github.fate_grand_automata.scripts.fgagent.growth.withAscension
+import io.github.fate_grand_automata.scripts.fgagent.growth.withLevelRaised
 import io.github.fate_grand_automata.scripts.fgagent.growth.withSkillRaised
 import io.github.fate_grand_automata.scripts.fgagent.party.StoryParties
 import io.github.lib_automata.dagger.ScriptScope
@@ -182,11 +183,28 @@ class StoryComeback @Inject constructor(
 
     override fun raise(servant: Int, level: Int): Boolean {
         toMenus()
-        val isDone = raiseWalk().raise(servant, level)
-        readChanges()
-        readItems()
+        val walk = raiseWalk()
+        val isDone = walk.raise(servant, level)
+        val now = if (isDone) raised(walk, servant, level) else null
+        if (now != null) {
+            accounts.save(accounts.account().withLevelRaised(servant, now.first, now.second))
+        } else {
+            readChanges()
+            readItems()
+        }
 
         return isDone
+    }
+
+    /** `null` if the account has to be read to know what became of it */
+    private fun raised(walk: RaiseWalk, servant: Int, level: Int) = try {
+        walk.raised(servant, level)
+    } catch (e: ScreenLostException) {
+        log("The new level of No.$servant was not seen: ${e.message}")
+        null
+    } catch (e: ScanException) {
+        log("The new level of No.$servant was not seen: ${e.message}")
+        null
     }
 
     override fun raiseSkill(servant: Int, level: Int, skill: Int): Boolean {

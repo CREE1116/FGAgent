@@ -61,6 +61,9 @@ class ListScroller(
         )
     }
 
+    /** The page that is open now, without scrolling */
+    fun standing() = look().picture
+
     /** The list once it has moved, or stands still for longer than the game ever hangs */
     private fun lookAfter(before: Look): Look {
         val look = look()

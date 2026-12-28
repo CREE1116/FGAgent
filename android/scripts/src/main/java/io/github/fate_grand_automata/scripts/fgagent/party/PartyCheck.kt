@@ -12,7 +12,9 @@ internal class PartyCheck(
     private val log: (String) -> Unit,
 ) {
     /** @param support its place, `null` if that isn't clear */
-    class Seen(val party: ShownParty, val support: Int?)
+    class Seen(val party: ShownParty, val support: Int?) {
+        val isClear get() = support != null && party.values.none { it == null }
+    }
 
     /**
      * What is on the screen instead of these [members], `null` if it has the same servants and Craft Essences. If it seems to be
@@ -37,7 +39,11 @@ internal class PartyCheck(
             }
             if (i < LOOKS) {
                 wait()
-                seen = look()
+                val next = look()
+                val isSettled = next.isClear && next.support == support && next.party == party
+                seen = next
+                // Everybody is recognised, twice in a row the same: a third look would not change that
+                if (isSettled) break
             }
         }
         log("The party in the game is another one: ${members.differenceTo(seen.party, seen.support, known)}")
@@ -49,7 +55,7 @@ internal class PartyCheck(
     fun settled(): Seen {
         var seen = look()
         repeat(LOOKS - 1) {
-            if (seen.support != null && seen.party.values.none { it == null }) return seen
+            if (seen.isClear) return seen
             wait()
             val before = seen
             seen = look()

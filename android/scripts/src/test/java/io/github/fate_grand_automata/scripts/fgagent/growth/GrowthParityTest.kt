@@ -187,6 +187,9 @@ class GrowthParityTest {
         assertEquals(account.qp!! - ascension.qp, after.qp)
         for ((key, count) in ascension.items) assertEquals(999 - count, after.items.first { it.key == key }.count)
 
+        val raised = account.withLevelRaised(servant.number, 30, 1234)
+        assertEquals(30 to 1234, raised.servants[0].level to raised.qp)
+
         val skill = growthCosts.skill(servant.number, 1)!!
         assertEquals(listOf(1, 2, 1), account.withSkillRaised(servant.number, 2, skill).servants[0].skills)
         assertFalse(Stock(account).has(growthCosts.skill(servant.number, 9)))

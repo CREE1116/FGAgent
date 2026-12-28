@@ -126,7 +126,7 @@ class PartyWalkTest {
     // Mostly the first three of FIVE and No. 47 behind them
     @TestFactory
     fun `only what is different is changed`() = listOf(
-        Change("a servant", FULL + (5 to Worn(2)), FIVE, listOf(5), mapOf(5 to 1)),
+        Change("a servant", FULL + (5 to Worn(2)), FIVE, emptyList(), mapOf(5 to 1)),
         Change(
             "their order",
             mapOf(0 to Worn(0), 1 to Worn(1, 1), 3 to Worn(24), 4 to Worn(4), 5 to Worn(23)),
@@ -142,10 +142,17 @@ class PartyWalkTest {
             mapOf(0 to 12, 1 to 351, 3 to 15, 4 to 64, 5 to 1),
         ),
         Change("a craft essence", FULL + (0 to Worn(1)), FIVE.take(3), listOf(0, 4), mapOf(0 to 12, 1 to 351, 3 to 15)),
+        Change(
+            "somebody with a craft essence",
+            FULL + (5 to Worn(11, 2)),
+            FIVE,
+            listOf(5),
+            mapOf(5 to 1),
+        ),
         Change("one too many", FULL, FIVE.take(3), listOf(4), mapOf(0 to 12, 1 to 351, 3 to 15)),
     ).map { (name, party, members, emptied, wanted) ->
         dynamicTest(name) {
-            val phone = phone(party, isBattle = true)
+            val phone = phone(party, limit = 90, isBattle = true)
             phone.putHere(members)
 
             assertEquals(emptied, phone.emptied)
@@ -163,6 +170,18 @@ class PartyWalkTest {
         assertEquals(listOf(0, 1, 3).zip(FIVE).toMap(), phone.members())
     }
 
+    /** The game would show the cost in red, and the drawn one fails then. */
+    @Test
+    fun `a party never costs too much on the way`() {
+        val before = mapOf(0 to Worn(24), 1 to Worn(1, 1), 3 to Worn(2), 4 to Worn(6))
+        val members = listOf(FIVE[1], FIVE[0], FIVE[2], FIVE[3])
+        val phone = phone(before, limit = costs.of(members), isBattle = true)
+        phone.putHere(members)
+
+        assertEquals(emptyList(), phone.emptied)
+        assertEquals(members.toSet(), phone.members().values.toSet())
+    }
+
     @Test
     fun `somebody who is not known stays if the party costs the same as before`() {
         val before = listOf(FIVE[0], FIVE[1], FIVE[2], FIVE[3])
@@ -171,7 +190,9 @@ class PartyWalkTest {
             PartyWalk(phone, phone.readers, costs) {}.putHere(PARTIES, before) { members }
 
         put(before.take(3) + FIVE[4])
-        assertEquals(listOf(4), phone.emptied)
+        // Somebody new goes right to the place
+        assertEquals(emptyList(), phone.emptied)
+        assertEquals(FIVE[4], phone.members()[4])
         assertEquals(1, phone.saved)
 
         // The game shows the cost of another one
@@ -191,7 +212,7 @@ class PartyWalkTest {
             phone.wrongCost = if (it == "편성 1/1") 30 else null
         }.put(PARTIES) { FIVE.take(3) }
 
-        assertEquals(listOf(3, 0, 1, 3), phone.emptied)
+        assertEquals(listOf(0, 1, 3), phone.emptied)
         assertEquals(listOf(0, 1, 3).zip(FIVE).toMap(), phone.members())
         assertEquals(1, phone.saved)
         assertEquals(1, said.count { "처음부터" in it })
@@ -287,7 +308,7 @@ class PartyWalkTest {
 
     /** The drawn game fails the test if OK is tapped without a change. */
     @TestFactory
-    fun `a game that stops reacting is never given OK`() = (0..22 step 2).map { dead ->
+    fun `a game that stops reacting is never given OK`() = (0..20 step 2).map { dead ->
         dynamicTest("after $dead taps") {
             val phone = phone(mapOf(0 to Worn(2)), start = Screen.Terminal)
             phone.dead = dead
@@ -326,7 +347,7 @@ class PartyWalkTest {
     }
 
     @TestFactory
-    fun `a game that stops reacting never starts the battle`() = (0..20 step 2).map { dead ->
+    fun `a game that stops reacting never starts the battle`() = (0..18 step 2).map { dead ->
         dynamicTest("after $dead taps") {
             val phone = phone(mapOf(0 to Worn(2)), isBattle = true)
             phone.dead = dead

@@ -103,12 +103,13 @@ class PartyWalk(
         if (members.size < FRONT - (if (support < FRONT) 1 else 0)) throw PartyException(PartyProblem.TooFewServants)
         if (costs.of(members) > now.limit) throw PartyException(PartyProblem.TooExpensive)
 
-        val stay = if (taken.isEmpty()) emptyMap() else staying(members, support, known, now.used)
+        val there = if (taken.isEmpty()) There() else whoIsThere(members, support, known, now.used)
+        val stay = there.stay
         if (stay.isNotEmpty()) say("그대로 둘 서번트 ${stay.size}명, 바꿀 서번트 ${members.size - stay.size}명")
-        var cost = orTakeBack(party) { replace(members, support, taken, stay) }
-        if (cost.isFailure && stay.isNotEmpty()) {
+        var cost = orTakeBack(party) { replace(members, support, taken, there) }
+        if (cost.isFailure && there.isKnown) {
             say("파티를 처음부터 다시 넣음: ${cost.exceptionOrNull()?.message}")
-            cost = orTakeBack(party) { replace(members, support, taken, emptyMap()) }
+            cost = orTakeBack(party) { replace(members, support, taken, There()) }
         }
 
         return cost.getOrThrow().also { save(party) }
@@ -163,61 +164,75 @@ class PartyWalk(
         return Result.failure(problem)
     }
 
+    /**
+     * The own servants of the party that is shown, by place. Empty if they are not known.
+     *
+     * @param stay those who are also in the new party
+     * @param others those who are not, or who have to go to another place
+     */
+    private class There(val stay: Map<Int, PartyMember> = emptyMap(), val others: Map<Int, ShownMember> = emptyMap()) {
+        val isKnown get() = stay.isNotEmpty() || others.isNotEmpty()
+    }
+
     /** Nobody if the game shows another cost than that of the servants and Craft Essences that were recognised. */
-    private fun staying(
-        members: List<PartyMember>,
-        support: Int,
-        known: List<PartyMember>,
-        cost: Int,
-    ): Map<Int, PartyMember> {
-        val read = readers.shown ?: return emptyMap()
+    private fun whoIsThere(members: List<PartyMember>, support: Int, known: List<PartyMember>, cost: Int): There {
+        val read = readers.shown ?: return There()
         repeat(SHOWN_LOOKS) { look ->
             // The pictures of the servants may still be loading
             if (look > 0) screen.wait(1.seconds)
             // The cost tells whether those who aren't recognised are the ones from before
             val shown = read(unchanged()).filledFrom(known, support)
-            val own = (shown - support).values.filterNotNull()
-            if (own.size == (shown - support).size && own.sumOf { costs.of(it.servant, it.craftEssence) } == cost) {
-                return members.staying(shown, support, known)
+            val own = (shown - support).mapNotNull { (place, who) -> who?.let { place to it } }.toMap()
+            if (own.size == (shown - support).size && own.values.sumOf(::costOf) == cost) {
+                val stay = members.staying(shown, support, known)
+                return There(stay, own - stay.keys)
             }
         }
 
-        return emptyMap()
+        return There()
     }
 
+    private fun costOf(who: ShownMember) = costs.of(who.servant, who.craftEssence)
+
     /**
-     * Takes out who doesn't stay, and puts in who is missing.
+     * Takes out who doesn't stay, and puts in who is missing. Somebody new can go right to the place of another one, which saves
+     * half of the way. Not if the old one is needed elsewhere, or has a Craft Essence: that would stay in the place.
      *
      * @param taken the places where somebody is
      */
-    private fun replace(
-        members: List<PartyMember>,
-        support: Int,
-        taken: List<Int>,
-        stay: Map<Int, PartyMember>,
-    ): PartyCost {
+    private fun replace(members: List<PartyMember>, support: Int, taken: List<Int>, there: There): PartyCost {
+        val stay = there.stay
         val front = if (support < FRONT) FRONT - 1 else FRONT
         val (freeFront, freeReserve) = (PLACES - support - stay.keys).partition { it < FRONT }
         val new = freeFront.zip(members.take(front) - stay.values.toSet()) +
             freeReserve.zip(members.drop(front) - stay.values.toSet())
-        val out = taken - stay.keys
+        val servants = members.map { it.servant }
+        val left = there.others.filter { (place, who) ->
+            who.craftEssence == null && who.servant !in servants && new.any { it.first == place }
+        }.toMutableMap()
         val inside = stay.values.toMutableList()
 
-        out.forEachIndexed { i, place ->
-            say("비우기 ${i + 1}/${out.size}")
-            takeOut(place)
-        }
-        new.forEachIndexed { i, (place, member) ->
+        takeOut(taken - stay.keys - left.keys)
+        // Whoever makes the party cheaper goes first. So it never costs more on the way than before or after, which the game would
+        // allow until OK, but show in red.
+        val order = new.sortedBy { (place, member) -> costs.of(listOf(member)) - (left[place]?.let(::costOf) ?: 0) }
+        order.forEachIndexed { i, (place, member) ->
             say("편성 ${i + 1}/${new.size}")
             open(place, ListLayout.PartyServants)
-            checkCost(inside)
+            checkCost(costs.of(inside) + left.values.sumOf(::costOf))
             put(place, member)
+            left -= place
             inside += member
         }
         // The list shows the cost of all of them
         open((stay.keys + new.map { it.first }).max(), ListLayout.PartyServants)
 
-        return checkCost(members).also { tap(CLOSE) }
+        return checkCost(costs.of(members)).also { tap(CLOSE) }
+    }
+
+    private fun takeOut(places: List<Int>) = places.forEachIndexed { i, place ->
+        say("비우기 ${i + 1}/${places.size}")
+        takeOut(place)
     }
 
     // -- the party screen -------------------------------------------------------------------------
@@ -362,9 +377,8 @@ class PartyWalk(
     }
 
     /** It also tells whether the Craft Essences are in. */
-    private fun checkCost(members: List<PartyMember>): PartyCost {
+    private fun checkCost(expected: Int): PartyCost {
         val cost = cost()
-        val expected = costs.of(members)
         if (cost.used !=
             expected
         ) {
@@ -384,14 +398,22 @@ class PartyWalk(
 
     /** Taps a card of the open list. Those that are in the party already are not taken again. */
     private fun choose(layout: ListLayout, number: Int, isRight: (Tile) -> Boolean) {
-        var isFound = false
-        ListScroller(screen, readers.lists, layout, ::uncover).forEachPage { _, picture ->
+        fun tapIn(picture: MenuPicture): Boolean {
             val tile = readers.cards(picture, layout)
                 .firstOrNull { it.card?.number == number && !it.isInParty && !it.isMaterial && isRight(it) }
             tile?.tap(layout)
-            isFound = tile != null
 
-            !isFound
+            return tile != null
+        }
+        val list = ListScroller(screen, readers.lists, layout, ::uncover)
+        // It opens where it was the last time. The way to the top takes seconds, and it may not be needed
+        var isFound = tapIn(list.standing())
+        if (!isFound) {
+            list.forEachPage { _, picture ->
+                isFound = tapIn(picture)
+
+                !isFound
+            }
         }
         if (!isFound) throw PartyException(PartyProblem.NotInList, number)
         screen.wait(AFTER_TAP)

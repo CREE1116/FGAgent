@@ -190,7 +190,7 @@ abstract class MenuWalk(protected val screen: MenuScreen, protected val menus: M
                     if (here == TitleTerminal) closeNotices()
                     tap(MENU)
                     // It doesn't open if the screen was still coming in
-                    if (appears(listOf(CloseMenu)) != null) tap(icon)
+                    if (appears(listOf(CloseMenu), LOOKS / 2) != null) tap(icon)
                 }
 
                 // From a list to its screen, and from there to the menu

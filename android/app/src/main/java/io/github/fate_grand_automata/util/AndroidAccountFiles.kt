@@ -117,11 +117,7 @@ class AndroidAccountFiles @Inject constructor(
     override fun setStoryParty(number: Int, members: List<PartyMember>) {
         val account = account()
         // Without a file, there is no account that they could be from
-        val new = account.copy(
-            storyParty = members,
-            isPartyOutdated = false,
-            ownParties = account.ownParties + (number to SeenParty.put(members)),
-        )
+        val new = account.withStoryParty(number, members)
         if (exists && new != account) write(new)
     }
 

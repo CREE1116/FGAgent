@@ -67,6 +67,29 @@ class RaiseWalk(screen: MenuScreen, readers: AccountReaders, private val buttons
     }
 
     /**
+     * Right after [raise], from the screen where it ends. That takes seconds, and to read the account again takes two minutes.
+     *
+     * @param level that it had before
+     * @return the level that it has now, and the QP that are left. `null` if no card of this servant is above that level
+     */
+    fun raised(servant: Int, level: Int): Pair<Int, Int>? {
+        val qp = qp()
+        openServants(MenuMark.TitleLevels, ListLayout.Levels)
+        var now: Int? = null
+        ListScroller(screen, readers.lists, ListLayout.Levels, ::uncover).forEachPage { _, picture ->
+            now = readers.lists.read(picture, ListLayout.Levels)
+                .filter { it.card?.number == servant && !it.isMaterial }
+                .mapNotNull { it.level }
+                .filter { it > level }
+                .maxOrNull()
+
+            now == null
+        }
+
+        return now?.let { it to qp }
+    }
+
+    /**
      * One level of a skill. The game says how much QP it wants before it takes anything. Only if that is what [cost] says, and
      * if it is this skill that shines, the right thing is on the screen.
      *

@@ -215,8 +215,8 @@ class StoryParties @Inject constructor(
     }
 
     /**
-     * The party of the game stays if it is about as good as the best one. Not after a servant has become stronger, or where it
-     * has lost: there the best one goes, or somebody who was raised could be left out.
+     * The party of the game stays if it is about as good as the best one. After a servant has become stronger it has to be nearly
+     * as good, or somebody who was raised could be left out. Where it has lost, the best one goes.
      */
     fun onLost(battle: String) {
         lost += battle
@@ -380,13 +380,17 @@ class StoryParties @Inject constructor(
     private fun <T> withPlanner(target: Target, choose: StoryPlanner.() -> T) = decks.openDeckNet().use {
         val first = if (target.isStory) emptySet() else supporters.numbers
 
-        StoryPlanner(decks.deckBook, it, supporters = first).choose()
+        if (accounts.account().isPartyOutdated) {
+            StoryPlanner(decks.deckBook, it, KEEP_OUTDATED_WITHIN, KEEP_OUTDATED_WITHIN, first).choose()
+        } else {
+            StoryPlanner(decks.deckBook, it, supporters = first).choose()
+        }
     }
 
     private fun roster() = DeckRoster.of(accounts.account(), decks.deckBook)
 
     private fun partyToKeep(target: Target) = target.fixed
-        ?: accounts.account().run { if (target.battle.key in lost || isPartyOutdated) emptyList() else storyParty }
+        ?: if (target.battle.key in lost) emptyList() else accounts.account().storyParty
 
     /** A party that has started already does not cost too much. */
     private fun limitFor(target: Target, limit: Int?) = limit?.takeUnless { target.isFixed }?.let(::costLimit)
@@ -546,9 +550,15 @@ class StoryParties @Inject constructor(
      */
     private fun chooseMysticCode() {
         if (!prefs.storyMysticCodes) return
+        var isTouched = false
+        val wear = { key: String ->
+            isTouched = true
+            scanner.equipment.wear(key)
+        }
         try {
-            MysticCodeChoice(accounts, scanner.equipment::wear, ::log).wearBest(finder.mysticCode(hud.screenshot()))
-            walk.save(prefs.recommendedParty)
+            MysticCodeChoice(accounts, wear, ::log).wearBest(finder.mysticCode(hud.screenshot()))
+            // It takes seconds to be sure that there is nothing to save
+            if (isTouched) walk.save(prefs.recommendedParty)
         } catch (e: ScreenLostException) {
             log("The Mystic Code was not changed: ${e.message}")
         }
@@ -590,5 +600,8 @@ class StoryParties @Inject constructor(
 
     private companion object {
         const val FRONT_LINE = 3
+
+        /** To change the party takes most of a minute, so not even somebody who was just raised gets in for less than a point. */
+        const val KEEP_OUTDATED_WITHIN = .01
     }
 }
