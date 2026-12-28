@@ -73,6 +73,34 @@ def test_parties_are_within_the_cost():
     assert sizes[5] > sum(sizes.values()) / 2
 
 
+def test_command_codes():
+    codes, main, rest, young = set(A.command_codes()), 0, 0, 0
+    for account in many():
+        for n, s in enumerate(account.servants):
+            on = [i for i in s["commandCodeIds"] if i]
+            assert len(s["commandCodeIds"]) == A.CARDS and len(set(on)) == len(on) and codes >= set(on)
+            if n < 5:
+                main += bool(on) and account.user_level >= 160
+                young += bool(on) and account.user_level == 1
+            elif n > 8:
+                rest += bool(on)
+    assert main > 50 and young < 5 and rest == 0
+
+
+def test_the_rule_takes_the_strongest_that_fit():
+    rng = np.random.default_rng(4)
+    for account in many(10):
+        friends = [A.sample_friend(rng) for _ in range(3)]
+        team, code = A.best_party(account, friends, [(1, 100_000, 1)], places=4)  # one saber
+        own = [s for s in team if s and "supportType" not in s]
+        assert len(team) == A.PARTY and sum(map(bool, team)) <= 4 and own and A.party_cost(team) <= account.cost_limit
+        assert sum("supportType" in s for s in team[:A.FRONT] if s) == 1 and code in account.mystic_codes
+    archer, young = (A.make_servant(201300, level, 4, [10] * 3) for level in (60, 10))
+    against = lambda class_id, servant=archer: A.strength(servant, [(class_id, 1, 1)])  # noqa: E731
+    assert against(1) > against(2) > against(3) and against(1) > against(1, young)
+    assert A.strength(archer, [(1, 1, 3)]) > against(1)  # his noble phantasm hits everyone
+
+
 def test_same_seed_same_account_and_json():
     a, b = (A.sample_party(rng, A.sample_account(rng), A.sample_friend(rng)) for rng in map(np.random.default_rng, (3, 3)))
     assert a == b and json.dumps(a)
