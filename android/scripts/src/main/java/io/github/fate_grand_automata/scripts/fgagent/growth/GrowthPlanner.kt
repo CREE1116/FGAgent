@@ -79,16 +79,27 @@ class GrowthPlanner(
     private val rating: DeckRating,
     private val policy: GrowthPolicy,
 ) {
-    /** @throws IllegalArgumentException if nobody of the account is known, or no party fits the limit */
+    /**
+     * @param isUseful whether to raise this servant at all, a collection number. If not, the model is asked again without them
+     * @throws IllegalArgumentException if nobody of the account is known, or no party fits the limit
+     */
     fun advise(
         account: Account,
         quest: DeckQuest,
         facts: GrowthFacts = GrowthFacts(),
         limit: DeckLimit? = null,
+        isUseful: (Int) -> Boolean = { true },
     ): GrowthAdvice {
         val outlook = outlook(account, quest, facts, limit)
         val state = outlook.state
-        val (action, who) = state.action(policy.decide(state.observation(), state.mask()))
+        val useless = mutableSetOf<Int>()
+        fun ask() = state.action(policy.decide(state.observation(), state.mask(useless)))
+        var answer = ask()
+        while (answer.second?.let { !isUseful(it.servant) } == true) {
+            useless += answer.second!!.servant
+            answer = ask()
+        }
+        val (action, who) = answer
         val gain = (if (action == GrowthAction.SkillUp) who?.skillWin else who?.levelWin) ?: 0.0
         val levels = state.candidates.filter { it.isInParty }.map { it.level }
 

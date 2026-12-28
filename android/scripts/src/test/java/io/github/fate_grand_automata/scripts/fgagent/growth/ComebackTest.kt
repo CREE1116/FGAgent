@@ -27,7 +27,22 @@ class ComebackTest {
             done += "withdraw"
         }
 
-        override fun advise(battle: String, losses: Int, mayUseMaterials: Boolean): GrowthAdvice {
+        /** Who has a place in the front line once raised, and from which level on */
+        var front: (Int) -> Int? = { 0 }
+
+        override fun wouldFight(battle: String, servant: Int, isRaised: Boolean): Boolean {
+            val from = front(servant) ?: return false
+
+            return isRaised || level(servant) >= from
+        }
+
+        override fun advise(
+            battle: String,
+            losses: Int,
+            mayUseMaterials: Boolean,
+            isUseful: (Int) -> Boolean,
+        ): GrowthAdvice {
+            if (advice[0].servant?.let(isUseful) == false) return advice(GrowthAction.Fight)
             // It looks for something else then
             if (!mayUseMaterials && advice[0].isFor(materials = true)) return NOTHING
             this.losses += losses
@@ -467,12 +482,6 @@ class ComebackTest {
 
     @Test
     fun `a slow battle is a reason to raise the one who makes it quicker`() {
-        fun candidate(servant: Int, strength: Double, isInParty: Boolean = true, canLevel: Boolean = true) =
-            GrowthCandidate(
-                servant, isInParty, rarity = 4, level = 30, naturalLevel = 80, ascension = 0, skillLevel = 1.0, np = 1,
-                advantage = 1.0, levelWin = .0, levelStrength = strength, skillWin = .0, canLevel, canAscend = false,
-                canSkill = false, isSupport = false,
-            )
         fun winning(vararg candidates: GrowthCandidate) =
             fight.copy(state = fight.state.copy(win = .97, candidates = candidates.toList()))
         val some = winning(
@@ -490,6 +499,37 @@ class ComebackTest {
         val slow = Game(some, winning(candidate(1, .01)))
         comeback(slow).grow(BATTLE, isSlow = true)
         assertEquals(listOf("raise 2 30", "story"), slow.done)
+    }
+
+    @Test
+    fun `whoever is still too weak for the front line is raised further`() {
+        val weak = raise.copy(state = raise.state.copy(candidates = listOf(candidate(7, .0))))
+        val game = Game(weak, weak, fight).apply { front = { 30 } }
+        val comeback = comeback(game).apply { grow(BATTLE, isSlow = false) }
+        assertEquals(listOf("raise 7 20", "raise 7 30", "story"), game.done)
+
+        // If there was no time for it, that goes on after the next battle, though the model says something else then
+        val slow = Game(weak, weak, weak, fight.copy(state = weak.state)).apply { front = { 40 } }
+        val later = comeback(slow).apply { grow(BATTLE, isSlow = false) }
+        assertEquals(3, later.raised.size)
+        later.grow(BATTLE, isSlow = false)
+        assertEquals(listOf(7, 7, 7, 7), later.raised)
+    }
+
+    @Test
+    fun `after a win nobody is raised who would not fight`() {
+        val game = Game(raise).apply { front = { null } }
+        comeback(game).grow(BATTLE, isSlow = false)
+
+        assertEquals(listOf("story"), game.done)
+    }
+
+    @Test
+    fun `after a defeat even the reserve is raised if nobody else is left`() {
+        val game = Game(raise, raise, fight).apply { front = { null } }
+        comeback(game).apply { lose() }.prepare()
+
+        assertTrue("raise 7 20" in game.done, "${game.done}")
     }
 
     @Test
@@ -512,6 +552,13 @@ class ComebackTest {
 
         fun GrowthAdvice.isFor(materials: Boolean) = materials ==
             (isAscension || action == GrowthAction.SkillUp || action == GrowthAction.FarmMaterials)
+
+        fun candidate(servant: Int, strength: Double, isInParty: Boolean = true, canLevel: Boolean = true) =
+            GrowthCandidate(
+                servant, isInParty, rarity = 4, level = 30, naturalLevel = 80, ascension = 0, skillLevel = 1.0, np = 1,
+                advantage = 1.0, levelWin = .0, levelStrength = strength, skillWin = .0, canLevel, canAscend = false,
+                canSkill = false, isSupport = false,
+            )
 
         fun advice(action: GrowthAction, win: Double = 0.2, helps: Boolean = true, isAscension: Boolean = false) =
             GrowthAdvice(

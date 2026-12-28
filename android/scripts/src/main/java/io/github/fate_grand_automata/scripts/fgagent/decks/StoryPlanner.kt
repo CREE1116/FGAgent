@@ -18,6 +18,7 @@ data class StoryFriend(val servant: Int, val level: Int) {
  * @param before what the model expects of the party that is in the game, `null` = there is none
  * @param after and of the best one, which may be another
  * @param isKept whether it is still that party
+ * @param raised those of [members] who go because they were just raised, though another party is as good or a bit better
  * @param rank what the friend was chosen by: the strength, and a bit more for one of those who go first
  */
 class StoryParty(
@@ -30,6 +31,7 @@ class StoryParty(
     val after: DeckForecast? = null,
     val isKept: Boolean = false,
     val rank: Float = forecast.strength,
+    val raised: List<Int> = emptyList(),
 ) {
     /**
      * Why this friend, and why this party, for the player.
@@ -59,7 +61,7 @@ class StoryParty(
         } else {
             "파티: ${if (isKept) "그대로 둠" else "바꿈"}. 지금 파티는 ${percent(before.win)}에 ${points(before.strength)}, " +
                 "새로 짜면 ${percent(after.win)}에 ${points(after.strength)}"
-        }
+        } + if (raised.isEmpty()) "" else ". 방금 키운 ${raised.joinToString(transform = name)} 출전"
 
         return listOf(why, party)
     }
@@ -163,6 +165,8 @@ class StoryPlanner(
      * more than a minute to change them
      * @param maxParties only tries the first ones, which is quicker
      * @param isFixed whether the game starts with those of [current], whoever would be better
+     * @param raised who should fight now, because they were just raised for it: in the front line, or at least in the party, if that
+     * is about as good
      * @throws IllegalArgumentException if there is no such party
      */
     fun plan(
@@ -173,6 +177,7 @@ class StoryPlanner(
         current: List<PartyMember> = emptyList(),
         maxParties: Int = Int.MAX_VALUE,
         isFixed: Boolean = false,
+        raised: Set<Int> = emptySet(),
     ): StoryParty {
         val guests = friends.mapNotNull { friend -> book.servant(friend.servant, friend.growth)?.let { friend to it } }
         require(guests.isNotEmpty()) { "There is nobody to borrow whom the simulator knows" }
@@ -200,11 +205,31 @@ class StoryPlanner(
             forecasts[it].strength + if (options[it].first.servant in supporters) SUPPORTER_LEAD else 0f
         }
         val order = compareBy<Int>({ ranks[it] }, { forecasts[it].win })
-        val new = options.indices.maxWith(order)
+        val strongest = options.indices.maxWith(order)
+
+        fun use(option: Int) = options[option].second.members.withIndex()
+            .sumOf { (place, it) ->
+                if (it.number !in raised) {
+                    0L
+                } else if (place < FRIEND_PLACE) {
+                    FRONT_USE
+                } else {
+                    1L
+                }
+            }
+        val new = if (raised.isEmpty()) {
+            strongest
+        } else {
+            options.indices.filter {
+                ranks[it] >= ranks[strongest] - RAISED_LEAD &&
+                    forecasts[it].win >= forecasts[strongest].win - RAISED_LEAD
+            }.maxWith(compareBy(::use).then(order))
+        }
         // With each friend, it is the first one
         val old = same?.let { options.indices.step(parties.size).maxWith(order) }
-        val isKept = old != null && forecasts[old].win.toDouble() >= forecasts[new].win - keepWithin &&
-            forecasts[old].strength.toDouble() >= forecasts[new].strength - keepWithinStrength
+        val isKept =
+            old != null && use(old) >= use(new) && forecasts[old].win.toDouble() >= forecasts[new].win - keepWithin &&
+                forecasts[old].strength.toDouble() >= forecasts[new].strength - keepWithinStrength
         val best = if (isKept) old else new
         val (friend, party, _) = options[best]
         // Of each friend with this party, or the best one for that friend
@@ -225,6 +250,7 @@ class StoryPlanner(
             after = old?.takeUnless { isFixed }?.let { forecasts[new] },
             isKept = isKept,
             rank = ranks[best],
+            raised = members.map { it.servant }.filter { it in raised && !isFixed },
         )
     }
 
@@ -253,6 +279,12 @@ class StoryPlanner(
 
 /** In the front line, from 0. The model rates every place in it the same. */
 private const val FRIEND_PLACE = 2
+
+/** How much weaker the party may be with somebody who was just raised */
+private const val RAISED_LEAD = .01f
+
+/** One in the front line is more than all in the reserve. */
+private const val FRONT_USE = 10L
 
 /** How much less likely to win the party of the game may be if it stays, and how much weaker. `harness/story_party.py` says why. */
 private const val KEEP_WITHIN = .1

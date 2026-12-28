@@ -142,9 +142,18 @@ data class GrowthState(
         return out
     }
 
-    /** Which actions are possible */
-    fun mask(): BooleanArray {
+    /** Which actions are possible. @param without servants who are not to be raised */
+    fun mask(without: Set<Int> = emptySet()): BooleanArray {
         val out = BooleanArray(ACTIONS)
+        val slots = slots.map {
+            if (it.servant in
+                without
+            ) {
+                it.copy(canLevel = false, canAscend = false, canSkill = false)
+            } else {
+                it
+            }
+        }
         slots.forEachIndexed { slot, it ->
             out[LEVEL_UP + slot] = it.canRaiseLevel
             out[SKILL_UP + slot] = it.canRaiseSkill

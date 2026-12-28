@@ -90,11 +90,13 @@ private val FROM_TRAINING = setOf("skill_blue", "skill_red", "skill_gold", "piec
 /** After the best card of [servant] was raised to [level] with embers, which left [qp] */
 internal fun Account.withLevelRaised(servant: Int, level: Int, qp: Int) = copy(
     qp = qp,
+    raised = raised + servant,
     servants = servants.map { if (it.number == servant) it.copy(level = maxOf(it.level, level)) else it },
 )
 
 /** After [skill] of the best card of [servant] was raised by a level */
 internal fun Account.withSkillRaised(servant: Int, skill: Int, cost: GrowthCost) = paid(cost).copy(
+    raised = raised + servant,
     servants = servants.map { owned ->
         if (owned.number != servant) {
             owned
@@ -106,6 +108,7 @@ internal fun Account.withSkillRaised(servant: Int, skill: Int, cost: GrowthCost)
 
 /** After the best card of [servant] was ascended. The first ascension opens the second skill, and the third one the last. */
 internal fun Account.withAscension(servant: Int, natural: Int, cost: GrowthCost) = paid(cost).copy(
+    raised = raised + servant,
     servants = servants.map { owned ->
         if (owned.number != servant) {
             owned
@@ -114,6 +117,16 @@ internal fun Account.withAscension(servant: Int, natural: Int, cost: GrowthCost)
             val done = ascensionsDone(natural, cap)
             owned.copy(maxLevel = cap, lockedSkills = owned.lockedSkills.filter { done < (OPENED_BY[it] ?: 0) })
         }
+    },
+)
+
+/** With the levels that this servant can still get. Whoever has none left is taken as ascended once. @param natural without grails */
+internal fun Account.withLevelsLeft(servant: Int, natural: Int) = copy(
+    servants = servants.map {
+        if (it.number != servant) return@map it
+        val cap = if (it.level < it.maxLevel) it.maxLevel else it.maxLevel + ASCENSION_LEVELS
+
+        it.copy(level = maxOf(it.level, minOf(cap, natural)))
     },
 )
 

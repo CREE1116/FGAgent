@@ -18,6 +18,7 @@ import io.github.fate_grand_automata.scripts.fgagent.RunButton
 import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.StoryBattle
 import io.github.fate_grand_automata.scripts.fgagent.SupporterChooser
+import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountScanner
 import io.github.fate_grand_automata.scripts.fgagent.account.LiveMenuScreen
@@ -143,6 +144,9 @@ class StoryParties @Inject constructor(
     /** The battle that was started last, as far as the quest list said. If it isn't certain which one, that is the hardest. */
     var started: StoryBattle? = null
         private set
+
+    /** Who was in the support list the last time. Most of them are there the next time as well. */
+    internal var friends = emptyList<StoryFriend>()
 
     /** Battles that were lost in this run */
     private val lost = mutableSetOf<String>()
@@ -284,7 +288,7 @@ class StoryParties @Inject constructor(
         return object : FriendChooser {
             override fun tabs(good: List<SupportClass>) = listOf(SupportClass.All) + wishes.tabs(good)
 
-            override fun chooseAtOnce(friends: List<StoryFriend>) = tryFor(target) { plan(target, friends, limit) }
+            override fun chooseAtOnce(friends: List<StoryFriend>) = tryFor(target) { planWith(friends) }
                 ?.takeIf(wishes::isNear)
                 ?.let {
                     log("Found somebody as good as that")
@@ -292,7 +296,13 @@ class StoryParties @Inject constructor(
                 }
 
             override fun choose(friends: List<StoryFriend>) =
-                tryFor(target) { plan(target, friends, limit) }?.let { use(target, it) }
+                tryFor(target) { planWith(friends) }?.let { use(target, it) }
+
+            private fun planWith(friends: List<StoryFriend>): StoryParty {
+                this@StoryParties.friends = friends
+
+                return plan(target, friends, limit)
+            }
 
             override fun forget() {
                 log("The friend who was chosen is not in the list any more, so the party of before goes")
@@ -366,7 +376,44 @@ class StoryParties @Inject constructor(
         limit: Int?,
         keep: List<PartyMember> = partyToKeep(target),
     ) = withPlanner(target) {
-        plan(roster(), target.quest, friends, limitFor(target, limit), keep, isFixed = target.isFixed)
+        plan(
+            roster(),
+            target.quest,
+            friends,
+            limitFor(target, limit),
+            keep,
+            isFixed = target.isFixed,
+            raised = accounts.account().raised,
+        )
+    }
+
+    /**
+     * Whether Sheba would send this servant into the front line of a battle, together with friends like the last ones, and with
+     * everybody who was raised before and still waits for that.
+     *
+     * @param account as it would be then
+     */
+    fun wouldFight(servant: Int, battle: DeckStoryBattle, account: Account): Boolean {
+        if (friends.isEmpty()) return true
+        val roster = DeckRoster.of(account, decks.deckBook)
+        val quest = decks.deckStories.quest(battle)
+        val raised = account.raised + servant
+        val now = if (battle.key in lost) emptyList() else account.storyParty
+        val limit = account.partyLimit?.let(::costLimit)
+
+        return try {
+            decks.openDeckNet().use {
+                val planner = StoryPlanner(decks.deckBook, it)
+                fun front(raised: Set<Int>) = planner.plan(roster, quest, friends, limit, now, raised = raised)
+                    .members.take(FRONT_LINE - 1).map { it.servant }.filter { it in raised }
+                val front = front(raised)
+
+                servant in front && front.size > front(raised - servant).size
+            }
+        } catch (_: IllegalArgumentException) {
+            // Then nobody knows
+            true
+        }
     }
 
     /** @throws IllegalArgumentException if there is no party for this battle */

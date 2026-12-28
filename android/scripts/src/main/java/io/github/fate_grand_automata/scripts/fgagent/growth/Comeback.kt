@@ -27,9 +27,17 @@ interface ComebackGame : SummonGame {
      * What Trismegistus says about this battle.
      *
      * @param mayUseMaterials without that it looks for another way than ascensions and skills
+     * @param isUseful who may be raised, by collection number
      * @throws IllegalArgumentException if it can't say anything
      */
-    fun advise(battle: String, losses: Int, mayUseMaterials: Boolean): GrowthAdvice
+    fun advise(battle: String, losses: Int, mayUseMaterials: Boolean, isUseful: (Int) -> Boolean): GrowthAdvice
+
+    /**
+     * Whether this servant would be in the front line of this battle, beside a friend.
+     *
+     * @param isRaised as strong as it can get, instead of as it is now
+     */
+    fun wouldFight(battle: String, servant: Int, isRaised: Boolean): Boolean
 
     /** Of the best card of this servant, as far as is known */
     fun level(servant: Int): Int
@@ -122,6 +130,9 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
 
     val isUnderway get() = battle != null
 
+    /** Who was raised after a battle that was won, but is still too weak for the front line. Nobody else comes before that is done. */
+    private var unfinished: Int? = null
+
     /** For the report */
     var defeats = 0
         private set
@@ -197,16 +208,18 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
      * After a battle that was won, from a screen of the menus: raises those who need it for battles like that one. A strong friend can
      * win for weak servants, so without this nobody would be raised before the first defeat, and battles would take longer and longer.
      *
-     * Trismegistus sees the own servants without a friend. Only what is there already is used: nothing is farmed or summoned.
+     * Trismegistus sees the own servants without a friend. So nobody is raised who would not fight beside one either. Only what is there
+     * already is used: nothing is farmed or summoned.
      *
      * @param isSlow whether it took many turns. Then a servant is also raised if that only makes it quicker
      */
     fun grow(won: String, isSlow: Boolean) {
         if (isUnderway || isStopped || !rules.mayRaise) return
         for (step in 1..MAX_RAISES) {
-            val advice = game.advise(won, 0, rules.mayUseMaterials)
-            val next = advice.takeIf { it.servant != null && it.helps && it.isAllowed }
-                ?: advice.takeIf { isSlow }?.quicker()
+            val advice = askForFront(won)
+            val next = advice.toFinish()
+                ?: advice.takeIf { it.servant != null && it.helps && it.isAllowed }
+                ?: advice.takeIf { isSlow }?.quicker(won)
             if (next == null) {
                 game.log(
                     "Nobody is raised now: Trismegistus says ${advice.name}, " +
@@ -221,6 +234,7 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
                 stopGrowing()
                 break
             }
+            unfinished = next.servant?.takeUnless { game.wouldFight(won, it, isRaised = false) }
         }
         game.toStory()
     }
@@ -232,21 +246,25 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
     }
 
     /** The one of the party whose levels shorten a battle the most, for one that is won anyway */
-    private fun GrowthAdvice.quicker() = state.candidates
+    private fun GrowthAdvice.quicker(battle: String) = state.candidates
         .filter { it.isInParty && it.canLevel && it.level < it.naturalLevel && it.levelStrength >= MIN_QUICKER }
-        .maxByOrNull { it.levelStrength }
-        ?.let {
-            copy(
-                action = GrowthAction.LevelUp,
-                servant = it.servant,
-                level = it.level,
-                isAscension = false,
-                gain = it.levelWin,
-                helps = true,
-                skill = null,
-                classes = emptyList(),
-            )
-        }
+        .sortedByDescending { it.levelStrength }
+        .firstOrNull { game.wouldFight(battle, it.servant, isRaised = true) }
+        ?.let { levels(it) }
+
+    private fun GrowthAdvice.toFinish() =
+        state.candidates.find { it.servant == unfinished && it.canLevel }?.let { levels(it) }
+
+    private fun GrowthAdvice.levels(candidate: GrowthCandidate) = copy(
+        action = GrowthAction.LevelUp,
+        servant = candidate.servant,
+        level = candidate.level,
+        isAscension = false,
+        gain = candidate.levelWin,
+        helps = true,
+        skill = null,
+        classes = emptyList(),
+    )
 
     private sealed class Plan {
         class Fight(val advice: GrowthAdvice) : Plan()
@@ -256,7 +274,14 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
     }
 
     private fun plan(battle: String): Plan {
-        val advice = ask(battle, rules.mayUseMaterials)
+        // The reserve fights as well in a battle that is hard, so if nobody is left for the front line, anybody will do
+        var isSomebodyLeftOut = false
+        val first = askForFront(battle) { isSomebodyLeftOut = true }
+        val advice = if (isSomebodyLeftOut && (first.servant == null || !first.helps || !first.isAllowed)) {
+            ask(battle, rules.mayUseMaterials)
+        } else {
+            first
+        }
 
         return when {
             advice.action == GrowthAction.Fight -> Plan.Fight(advice)
@@ -267,7 +292,13 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
     }
 
     private fun ask(battle: String, mayUseMaterials: Boolean) =
-        game.advise(battle, losses[battle] ?: 0, mayUseMaterials)
+        game.advise(battle, losses[battle] ?: 0, mayUseMaterials) { true }
+
+    /** Only for those who would fight in the front line. @param leftOut is called for each of the others */
+    private fun askForFront(battle: String, leftOut: () -> Unit = {}) =
+        game.advise(battle, losses[battle] ?: 0, rules.mayUseMaterials) {
+            game.wouldFight(battle, it, isRaised = true).also { goes -> if (!goes) leftOut() }
+        }
 
     /** Why it is no use to go on from here */
     private fun end(advice: GrowthAdvice, battle: String): End {

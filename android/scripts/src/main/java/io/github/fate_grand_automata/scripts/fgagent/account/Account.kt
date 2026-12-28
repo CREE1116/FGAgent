@@ -78,6 +78,7 @@ internal object MysticCodeKeys : JsonTransformingSerializer<List<String>>(ListSe
  * @param storyParty the own servants who were put into the party of the game last, two for the front line first
  * @param ownParties the parties of the game as they were seen last, by their number
  * @param isPartyOutdated whether a servant is new or stronger since then, so that the party only stays if hardly another one is better
+ * @param raised whom the app has raised, and who has not been in the front line of [storyParty] since
  * @param newest collection numbers of the newest cards, to know the next time which ones came after them
  * @param readAt when each part was read, in seconds since 1970
  * @param unclear what could not be read for certain, for the user to look at
@@ -99,6 +100,7 @@ data class Account(
     val storyParty: List<PartyMember> = emptyList(),
     val ownParties: Map<Int, SeenParty> = emptyMap(),
     val isPartyOutdated: Boolean = false,
+    val raised: Set<Int> = emptySet(),
     val newest: List<Int> = emptyList(),
     val readAt: Map<AccountPart, Long> = emptyMap(),
     val unclear: List<UnclearCard> = emptyList(),
@@ -128,6 +130,7 @@ data class Account(
     fun withStoryParty(number: Int, members: List<PartyMember>) = copy(
         storyParty = members,
         isPartyOutdated = isPartyOutdated && members == storyParty,
+        raised = raised - members.take(OWN_FRONT).map { it.servant }.toSet(),
         ownParties = ownParties + (number to SeenParty.put(members)),
     )
 
@@ -135,6 +138,9 @@ data class Account(
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
+
+        /** The third one in the front line is the friend. */
+        private const val OWN_FRONT = 2
 
         /** @throws IllegalArgumentException if this isn't an account */
         fun parse(text: String) = json.decodeFromString(serializer(), text)

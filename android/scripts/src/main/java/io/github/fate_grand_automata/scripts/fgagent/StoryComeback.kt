@@ -32,6 +32,7 @@ import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthPlanner
 import io.github.fate_grand_automata.scripts.fgagent.growth.ascensionsDone
 import io.github.fate_grand_automata.scripts.fgagent.growth.withAscension
 import io.github.fate_grand_automata.scripts.fgagent.growth.withLevelRaised
+import io.github.fate_grand_automata.scripts.fgagent.growth.withLevelsLeft
 import io.github.fate_grand_automata.scripts.fgagent.growth.withSkillRaised
 import io.github.fate_grand_automata.scripts.fgagent.party.StoryParties
 import io.github.lib_automata.dagger.ScriptScope
@@ -160,12 +161,33 @@ class StoryComeback @Inject constructor(
         images[Images.NoticeClose] in locations.noticeCloseRegion ||
         locations.menuStorySkipRegion.exists(images[Images.StorySkip], similarity = 0.7)
 
-    override fun advise(battle: String, losses: Int, mayUseMaterials: Boolean): GrowthAdvice {
+    override fun advise(
+        battle: String,
+        losses: Int,
+        mayUseMaterials: Boolean,
+        isUseful: (Int) -> Boolean,
+    ): GrowthAdvice {
         val account = accounts.account()
         val facts = GrowthFacts(losses, mayUseMaterials = mayUseMaterials)
 
-        return plan { advise(account, quest(battle), facts, account.partyLimit?.let(parties::costLimit)) }
+        return plan { advise(account, quest(battle), facts, account.partyLimit?.let(parties::costLimit), isUseful) }
     }
+
+    override fun wouldFight(battle: String, servant: Int, isRaised: Boolean): Boolean {
+        val account = accounts.account()
+        val then = if (isRaised) naturalLevel(servant)?.let { account.withLevelsLeft(servant, it) } else null
+        val goes = parties.wouldFight(servant, requireNotNull(decks.deckStories.battle(battle)), then ?: account)
+        if (!goes) {
+            log(
+                "No.$servant would not be in the front line beside a friend${if (isRaised) ", even if raised" else " yet"}",
+            )
+        }
+
+        return goes
+    }
+
+    private fun naturalLevel(servant: Int) =
+        decks.deckBook.servant(servant, DeckGrowth(level = 1))?.let { decks.deckBook.naturalLevel(it.rarity) }
 
     override fun ratePickups(battle: String, pickups: List<List<Int>>): Map<List<Int>, Double> {
         val account = accounts.account()
@@ -219,8 +241,7 @@ class StoryComeback @Inject constructor(
     }
 
     override fun ascend(servant: Int, level: Int): Boolean {
-        val natural = decks.deckBook.servant(servant, DeckGrowth(level = 1))
-            ?.let { decks.deckBook.naturalLevel(it.rarity) } ?: return false
+        val natural = naturalLevel(servant) ?: return false
         val cap = owned(servant)?.maxLevel ?: return false
         val cost = decks.growthCosts.ascension(servant, ascensionsDone(natural, cap)) ?: return false
         toMenus()

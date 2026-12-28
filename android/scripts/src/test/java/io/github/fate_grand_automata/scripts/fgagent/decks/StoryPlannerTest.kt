@@ -114,6 +114,26 @@ class StoryPlannerTest {
     }
 
     @Test
+    fun `whoever was just raised goes if that is about as good`() {
+        val account = roster(1, 12, 351, 15, 64, 17, 26)
+        val friends = listOf(StoryFriend(2, 90))
+
+        /** @param less how much weaker every other party is than the one of the game */
+        fun goes(less: Float): StoryParty {
+            val rating = rating(friends) { _, isInGame -> DeckForecast(.9f, if (isInGame) .8f else .8f - less) }
+
+            return StoryPlanner(Decks.book, rating).plan(account, quest, friends, current = inGame, raised = setOf(12))
+        }
+
+        val plan = goes(.005f)
+        assertFalse(plan.isKept)
+        assertTrue(12 in plan.members.take(2).map { it.servant })
+        assertTrue("방금 키운 12 출전" in plan.reasons { "$it" }.last())
+        // More than a point is too much
+        assertTrue(goes(.02f).isKept)
+    }
+
+    @Test
     fun `a party that the account does not have any more does not stay`() {
         val account = roster(1, 12, 351, 15, 64, 17, 26)
         fun before(party: List<PartyMember>) = StoryPlanner(Decks.book, Decks.net, 1.0, 1.0)
