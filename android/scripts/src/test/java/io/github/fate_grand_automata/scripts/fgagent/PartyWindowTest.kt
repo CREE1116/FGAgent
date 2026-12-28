@@ -13,15 +13,19 @@ import kotlin.test.assertTrue
 
 /** What the game says and asks before a quest that has rules for the party, on both shapes of screen */
 class PartyWindowTest {
-    private enum class Mark(val file: String, val region: Locations.() -> Region) {
+    private enum class Mark(
+        val file: String,
+        val region: Locations.() -> Region,
+        val minSimilarity: Double = MIN_SIMILARITY,
+    ) {
         Start("start_battle", { startQuestRegion }),
         Notice("notice_close", { noticeCloseRegion }),
         Rules("notice_close", { rulesCloseRegion }),
         AutoParty("auto_party", { autoPartyRegion }),
         Confirm("confirm_party", { startQuestRegion }),
         Stop("stop_question", { stopQuestionRegion }),
-        StartQuestion("start_question", { startQuestionRegion }),
-        StartScene("start_scene_question", { startQuestionRegion }),
+        StartQuestion("start_question", { startQuestionRegion }, MIN_START_QUESTION),
+        StartScene("start_scene_question", { startQuestionRegion }, MIN_START_QUESTION),
 
         // Also the news about missions, after the title
         InterludeEnd("close", { interludeEndScreenClose }),
@@ -41,7 +45,7 @@ class PartyWindowTest {
         val seen = Mark.entries.filter { mark ->
             val score = screen.score(BattleSamples.asset("Kr/${mark.file}.png"), mark.region(locations))
 
-            score > MIN_SIMILARITY
+            score > mark.minSimilarity
         }
 
         assertEquals(expected, seen.joinToString(" "))

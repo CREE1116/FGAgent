@@ -8,9 +8,11 @@ import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.TestFactory
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.time.Duration
 
 /** There is no account to try this with that has more than one Mystic Code, so the other ones are only drawn. */
@@ -23,13 +25,17 @@ class EquipmentWalkTest {
      *
      * @param codes names of their pictures. The first one is worn
      * @param isRound whether the first one follows after the last
-     * @param ignored which swipes do nothing
+     * @param hasStrip whether the frame in the strip can be seen
+     * @param drags whether dragging the large one does anything. It didn't on the phone of a player
+     * @param ignored which touches do nothing
      */
     private inner class Phone(
         private val codes: List<String>,
         worn: Int = 0,
         private val isRound: Boolean = false,
         width: Int = Drawing.WIDTH,
+        private val hasStrip: Boolean = true,
+        private val drags: Boolean = false,
         private val ignored: (Int) -> Boolean = { false },
     ) : MapScreen {
         override val stage = MenuStage(width)
@@ -37,7 +43,10 @@ class EquipmentWalkTest {
             private set
         private var isParty = true
         private var at = worn
-        private var swipes = 0
+        private var touches = 0
+
+        /** The middle of the first one in the strip */
+        private var first = 0
         val worn get() = codes[at]
 
         override fun look(): MenuPicture {
@@ -53,10 +62,17 @@ class EquipmentWalkTest {
             if (isOpen) {
                 drawing.on(Side.Middle) {
                     paste(pictures.getValue(worn), 894, 241, 225 / 56.0, isStencil = true)
+                    val left = first + PITCH * at - 55
+                    if (hasStrip && left >= STRIP.first && left + 110 <= STRIP.last) frame(left)
                 }
             }
 
             return drawing.toPicture()
+        }
+
+        private fun Drawing.frame(left: Int) {
+            fill(left..left + 109, 893..1004, 250, 230, 110)
+            fill(left + 7..left + 102, 900..997, 120, 90, 40)
         }
 
         fun button(picture: MenuPicture) = BUTTON.copy(x = stage.x(BUTTON)).takeIf {
@@ -67,16 +83,35 @@ class EquipmentWalkTest {
             fun isOn(point: Point) = abs(x - stage.x(point)) < 40 && abs(y - point.y) < 40
             when {
                 isOpen && isOn(CLOSE) -> isOpen = false
-                !isOpen && isParty && isOn(BUTTON) -> isOpen = true
+
+                isOpen && y in STRIP_ROWS && x - stage.shift(Side.Middle) in STRIP -> {
+                    val hit = ((x - stage.shift(Side.Middle) - first) / PITCH.toDouble()).roundToInt()
+                    if (!ignored(touches++) && hit in codes.indices) at = hit
+                }
+
+                !isOpen && isParty && isOn(BUTTON) -> {
+                    isOpen = true
+                    // The one that is worn is in the middle
+                    first = 1323 - PITCH * at
+                }
+
                 !isOpen && isParty && isOn(CLOSE) -> isParty = false
+
                 !isOpen && !isParty && isOn(PARTY) -> isParty = true
+
                 else -> error("There is nothing at $x, $y")
             }
         }
 
         override fun drag(fromX: Int, fromY: Int, toX: Int, toY: Int) {
-            check(isOpen && fromY == toY && fromY in 440..460)
-            if (ignored(swipes++)) return
+            check(isOpen && fromY == toY)
+            if (ignored(touches++)) return
+            if (fromY in STRIP_ROWS) {
+                first += toX - fromX
+                return
+            }
+            check(fromY in 440..460)
+            if (!drags) return
             val next = at + if (toX < fromX) 1 else -1
             at = if (isRound) next.mod(codes.size) else next.coerceIn(codes.indices)
         }
@@ -93,15 +128,56 @@ class EquipmentWalkTest {
 
     @TestFactory
     fun `all that there are`() = listOf(1920, 2340).flatMap { width ->
-        listOf(false, true).flatMap { isRound ->
+        listOf("strip", "drag", "drag, round").flatMap { way ->
             some.indices.map { worn ->
-                dynamicTest("$width, ${some[worn]}, ${if (isRound) "round" else "with ends"}") {
-                    val phone = Phone(some, worn, isRound, width) { it % 3 == 1 }
+                dynamicTest("$width, ${some[worn]}, $way") {
+                    val isStrip = way == "strip"
+                    val phone = Phone(some, worn, "round" in way, width, isStrip, !isStrip) { it % 3 == 1 }
 
                     assertEquals(keys.toSet(), phone.walk.owned().toSet())
                     assertEquals(some[worn], phone.worn)
                     assertEquals(false, phone.isOpen)
                 }
+            }
+        }
+    }
+
+    @TestFactory
+    fun `more than the strip can show`() = listOf(0, 4, 13).map { worn ->
+        val names = pictures.keys.filter { it.endsWith("+male") }.sorted().take(14)
+        dynamicTest(names[worn]) {
+            val phone = Phone(names, worn, width = 2340)
+
+            assertEquals(names.map { it.substringBefore('+') }.toSet(), phone.walk.owned().toSet())
+            assertEquals(names[worn], phone.worn)
+        }
+    }
+
+    /** Screenshots of an account with many. In the second one, the strip was moved by one. */
+    @TestFactory
+    fun `the ones beside are tapped on the real screen`() = listOf(1 to 1533, 2 to 1413).map { (number, middle) ->
+        dynamicTest("$number") {
+            val picture = AccountSamples.picture("equipment-0$number.png")
+            val taps = mutableListOf<Pair<Int, Int>>()
+            var isOpen = false
+            val phone = object : MapScreen {
+                override val stage = picture.stage
+                override fun look() = if (isOpen) picture else Drawing(intArrayOf(0, 0, 0), stage).toPicture()
+                override fun tap(x: Int, y: Int) {
+                    if (y in STRIP_ROWS && isOpen) taps += x to y else isOpen = !isOpen
+                }
+
+                override fun drag(fromX: Int, fromY: Int, toX: Int, toY: Int) = Unit
+                override fun swipe(x: Int, fromY: Int, toY: Int) = error("Nothing scrolls here")
+                override fun wait(duration: Duration) = Unit
+            }
+            val walk = EquipmentWalk(phone, AccountSamples.readers.menus, book) { BUTTON.takeIf { !isOpen } }
+
+            assertEquals(listOf("decisive_battle"), walk.wear("arctic"))
+            assertEquals(6, taps.size)
+            taps.forEachIndexed { i, (x, _) ->
+                val place = middle + if (i < 3) PITCH else -PITCH
+                assertTrue(abs(x - place) <= 5, "$x instead of $place")
             }
         }
     }
@@ -164,5 +240,8 @@ class EquipmentWalkTest {
         val CLOSE = Point(137, 63, Side.Left)
         val BUTTON = Point(160, 985, Side.Left)
         val PARTY = Point(1430, 260, Side.Right)
+        val STRIP = 832..1815
+        val STRIP_ROWS = 893..1005
+        const val PITCH = 120
     }
 }

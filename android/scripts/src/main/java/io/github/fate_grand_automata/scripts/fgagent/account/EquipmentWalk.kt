@@ -8,12 +8,14 @@ import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.TitleForma
 import io.github.fate_grand_automata.scripts.hud.GrayImage
 import io.github.fate_grand_automata.scripts.hud.MatchTemplate
 import io.github.fate_grand_automata.scripts.hud.resizeArea
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
 
 /**
  * Looks at the Mystic Codes on the screen of the Master Equipment, and changes the one of a party. That screen shows one of them,
- * and dragging it brings the next one. The one that is there when the screen is closed is worn: there is no button for it.
+ * and has a strip with small pictures of all below, where a tap brings another one. The one that is there when the screen is closed
+ * is worn: there is no button for it.
  *
  * This is a port of `EquipmentWalk` in `harness/equipment_walk.py` in FGAgent.
  *
@@ -25,8 +27,11 @@ class EquipmentWalk(
     private val book: MysticCodeBook,
     private val button: (MenuPicture) -> Point?,
 ) : MenuWalk(map, menus) {
-    /** @param key `null` if nobody knows it, e.g. as it is new */
-    private class Code(val key: String?, private val look: GrayImage) {
+    /**
+     * @param key `null` if nobody knows it, e.g. as it is new
+     * @param place the middle of its small picture in the strip, counted from the left end of the screen. `null` if that isn't seen
+     */
+    private class Code(val key: String?, private val look: GrayImage, val place: Int?) {
         fun isSame(other: Code) = isSame(look, other.look)
     }
 
@@ -94,17 +99,18 @@ class EquipmentWalk(
     private fun tour(isWanted: (Code) -> Boolean): List<Code> {
         val codes = mutableListOf(current())
         if (isWanted(codes[0])) return codes
-        for (way in listOf(-SWIPE, SWIPE)) {
+        for (way in listOf(RIGHT, LEFT)) {
             var here = current()
             // The way back goes over those that are known already
             for (count in 1..MAX_CODES) {
                 val next = next(here, way) ?: break
                 if (isWanted(next)) return codes.apply { if (none(next::isSame)) add(next) }
-                // It may go round
                 if (codes.none(next::isSame)) {
                     codes += next
-                } else if (way < 0) {
-                    return codes
+                } else if (way == RIGHT) {
+                    // It goes round
+                    if (next.isSame(codes[0])) return codes
+                    break
                 }
                 here = next
             }
@@ -113,26 +119,45 @@ class EquipmentWalk(
         return codes
     }
 
-    /** `null` if there is nothing more this way. The game ignores a swipe now and then, so it tries again. */
+    /** `null` if there is nothing more this way. The game ignores a touch now and then, so it tries again. */
     private fun next(from: Code, way: Int): Code? {
-        repeat(TRIES) {
-            val x = screen.stage.x(FROM)
-            map.drag(x - way / 2, FROM.y, x + way / 2, FROM.y)
+        var place = from.place
+        for (count in 1..TRIES) {
+            val beside = place?.plus(way * PITCH)
+            when {
+                // Only the last resort: this did not bring the next one on the phone of a player
+                beside == null || count == TRIES -> drag(FROM, -way * SWIPE)
+
+                beside - screen.stage.shift(Side.Middle) in STRIP -> screen.tap(beside, STRIP_Y)
+
+                else -> drag(Point(STRIP_X, STRIP_Y), -way * SCROLL)
+            }
             screen.wait(1.seconds)
-            current().takeUnless(from::isSame)?.let { return it }
+            val now = current()
+            if (!now.isSame(from)) return now
+            place = now.place
         }
 
         return null
     }
 
+    private fun drag(middle: Point, by: Int) {
+        val x = screen.stage.x(middle)
+        map.drag(x - by / 2, middle.y, x + by / 2, middle.y)
+    }
+
     /** Once it stands still */
     private fun current(): Code {
         waitFor(TitleEquipment)
-        var before: GrayImage? = null
+        var before: Code? = null
         repeat(LOOKS) {
             val picture = shot()
-            val now = if (picture.shows(TitleEquipment)) icon(picture) else null
-            if (now != null && before?.let { isSame(it, now) } == true) return Code(book.which(now), now)
+            val now = if (picture.shows(TitleEquipment)) {
+                icon(picture).let { Code(book.which(it), it, place(picture)) }
+            } else {
+                null
+            }
+            if (now != null && before?.let { it.isSame(now) && isStill(it.place, now.place) } == true) return now
             before = now
             screen.wait(LOOK_WAIT)
         }
@@ -148,6 +173,30 @@ class EquipmentWalk(
         return area.resizeArea(size, size)
     }
 
+    /** The strip may still move. The frame in it glows, so it may be missed once. */
+    private fun isStill(before: Int?, now: Int?) = before == null || now == null || abs(before - now) <= STILL
+
+    /** Where the one that is worn has its frame in the strip */
+    private fun place(picture: MenuPicture): Int? {
+        val shift = screen.stage.shift(Side.Middle)
+        fun MenuPicture.glow(xs: IntRange, ys: IntRange) =
+            color(xs.first + shift..xs.last + shift, ys).let { (_, green, red) -> green - red }
+
+        return STRIP.map { x ->
+            val left = picture.glow(x - 54..x - 52, FRAME_SIDES)
+            // Most places have not even that one
+            x to if (left < MIN_GLOW) {
+                0.0
+            } else {
+                minOf(
+                    left,
+                    picture.glow(x + 51..x + 53, FRAME_SIDES),
+                    picture.glow(x - 45..x + 44, FRAME_TOP),
+                )
+            }
+        }.maxBy { it.second }.takeIf { it.second >= MIN_GLOW }?.let { it.first + shift }
+    }
+
     private companion object {
         /** Entry of the Formation menu */
         val PARTY = Point(1430, 260, Side.Right)
@@ -160,7 +209,22 @@ class EquipmentWalk(
         /** Between the text and the skills, where nothing can be tapped */
         val FROM = Point(1323, 450)
         const val SWIPE = 474
-        const val TRIES = 2
+        const val TRIES = 4
+        const val RIGHT = 1
+        const val LEFT = -1
+
+        // The strip goes from 832 to 1815, and the worn one is in its middle at first. These are the places where a frame is whole
+        val STRIP = 887..1760
+        const val STRIP_X = 1323
+        const val STRIP_Y = 948
+        const val PITCH = 120
+        const val SCROLL = 3 * PITCH
+        const val STILL = 4
+
+        // The light blue frame is 110 wide. It is 96 more green than red, and anything else in the strip 29 at most
+        val FRAME_SIDES = 905..995
+        val FRAME_TOP = 895..898
+        const val MIN_GLOW = 60.0
 
         /** There are 27 now. */
         const val MAX_CODES = 60

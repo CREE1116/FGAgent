@@ -382,6 +382,8 @@ START_QUEST = {"Kr": ("start_quest", "start_quest_small", "start_battle")}
 
 
 START_QUESTION = ("start_question", "start_scene_question")  # the second one if the quest has no battle
+# What is behind the window shines through it. Over a bright servant the words have 0.75, and other screens reach 0.22.
+MIN_START_QUESTION = 0.5
 
 ONLY_KOREAN = {"notice", "news", "help", "start_question", "touch"}  # there are no samples of the others
 
@@ -409,7 +411,7 @@ def screen_name(frame: Frame, loc: Locations) -> str | None:
         ("interlude", "close", loc.interlude_close, MIN_SIMILARITY),
         ("notice", "notice_close", loc.notice_close, MIN_SIMILARITY),
         ("news", "news_close", loc.news_close, 0.85),  # other screens reach 0.66
-        ("start_question", START_QUESTION, loc.start_question, MIN_SIMILARITY),
+        ("start_question", START_QUESTION, loc.start_question, MIN_START_QUESTION),
         ("touch", "touch_screen", loc.touch_screen, 0.70),  # what is there reaches 0.87, other screens 0.50
         ("menu", "menu", loc.menu, MIN_SIMILARITY),
         ("party", START_QUEST.get(frame.server, "start_quest"), loc.start_quest_search, MIN_SIMILARITY),

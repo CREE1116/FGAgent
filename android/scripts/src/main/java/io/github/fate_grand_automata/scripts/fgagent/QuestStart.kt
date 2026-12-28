@@ -15,9 +15,16 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
+/**
+ * What is behind the window of [isAskedToStart] shines through it, and the words stand out less if that is bright. Over a bright
+ * servant they have 0.75, and other screens reach 0.22.
+ */
+internal const val MIN_START_QUESTION = 0.5
+
 /** Whether the game asks if a quest should start. It uses other words if the quest has no battle. */
-internal fun IFgoAutomataApi.isAskedToStart() =
-    listOf(Images.StartQuestion, Images.StartSceneQuestion).map { images[it] } in locations.startQuestionRegion
+internal fun IFgoAutomataApi.isAskedToStart() = listOf(Images.StartQuestion, Images.StartSceneQuestion).any {
+    locations.startQuestionRegion.exists(images[it], similarity = MIN_START_QUESTION)
+}
 
 /**
  * The screens between choosing a quest and its battle: picks a support, reads the party and starts. If the next battle is known,

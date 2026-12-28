@@ -16,9 +16,15 @@ BUTTON = 160, 985
 
 
 class Phone:
-    def __init__(self, codes=SOME, worn=0, is_round=False, ignored=lambda n: False):
+    """`has_strip`: whether the frame in the strip can be seen. `drags`: whether dragging the large one does anything."""
+
+    def __init__(self, codes=SOME, worn=0, is_round=False, ignored=lambda n: False, has_strip=True, drags=False):
         self.codes, self.at, self.round, self.ignored = codes, worn, is_round, ignored
-        self.screen, self.swipes = "party", 0
+        self.has_strip, self.drags = has_strip, drags
+        self.screen, self.touches, self.first = "party", 0, 0
+
+    def place(self, i):
+        return self.first + 120 * i
 
     @property
     def worn(self):
@@ -33,6 +39,9 @@ class Phone:
             icon = cv2.resize(mc.samples()[self.worn], (225, 225), interpolation=cv2.INTER_LINEAR)
             part = image[241:466, 894:1119]
             part[icon > 0] = icon[icon > 0][:, None]
+            x = self.place(self.at)
+            if self.has_strip and 832 <= x - 55 and x + 55 <= 1815:
+                cv2.rectangle(image, (x - 53, 896), (x + 52, 1002), (250, 230, 110), 5)
         return image
 
     def tap(self, x, y):
@@ -42,7 +51,12 @@ class Phone:
         if on(CLOSE):
             self.screen = {"equipment": "party", "party": "formation"}[self.screen]
         elif self.screen == "party" and on(BUTTON):
-            self.screen = "equipment"
+            self.screen, self.first = "equipment", 1323 - 120 * self.at  # the worn one is in the middle
+        elif self.screen == "equipment" and 893 <= y <= 1005 and 832 <= x <= 1815:
+            self.touches += 1
+            hit = round((x - self.first) / 120)
+            if not self.ignored(self.touches) and 0 <= hit < len(self.codes):
+                self.at = hit
         elif self.screen == "formation" and on(PARTY_ENTRY):
             self.screen = "party"
         else:
@@ -50,8 +64,12 @@ class Phone:
 
     def swipe(self, x1, y1, x2, y2, duration_ms):
         assert self.screen == "equipment" and y1 == y2
-        self.swipes += 1
-        if not self.ignored(self.swipes):
+        self.touches += 1
+        if self.ignored(self.touches):
+            return
+        if 893 <= y1 <= 1005:
+            self.first += x2 - x1
+        elif self.drags:
             at = self.at + (1 if x2 < x1 else -1)
             self.at = at % len(self.codes) if self.round else min(max(at, 0), len(self.codes) - 1)
 
@@ -65,11 +83,18 @@ def walk(monkeypatch):
     return make
 
 
-@pytest.mark.parametrize("is_round", [False, True])
+@pytest.mark.parametrize("ways", [dict(), dict(has_strip=False, drags=True), dict(has_strip=False, drags=True, is_round=True)])
 @pytest.mark.parametrize("worn", range(5))
-def test_all_that_there_are(walk, worn, is_round):
-    phone = Phone(worn=worn, is_round=is_round, ignored=lambda n: n % 3 == 1)
+def test_all_that_there_are(walk, worn, ways):
+    phone = Phone(worn=worn, ignored=lambda n: n % 3 == 1, **ways)
     assert set(walk(phone).owned()) == set(KEYS) and (phone.worn, phone.screen) == (SOME[worn], "party")
+
+
+@pytest.mark.parametrize("worn", [0, 4, 13])
+def test_more_than_the_strip_can_show(walk, worn):
+    names = [name for name in mc.samples() if name.endswith("+male")][:14]
+    phone = Phone(names, worn=worn)
+    assert set(walk(phone).owned()) == {name.split("+")[0] for name in names} and phone.worn == names[worn]
 
 
 @pytest.mark.parametrize("wanted", range(5))

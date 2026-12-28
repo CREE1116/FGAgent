@@ -1,7 +1,7 @@
 """Looks at the Mystic Codes on the screen of the Master Equipment, and changes the one of a party.
 
-That screen shows one Mystic Code, and dragging it brings the next one. The one that is there when the screen is closed is worn:
-there is no button for it. The FGAgent app does the same in `account/EquipmentWalk.kt` and `party/MysticCodeChoice.kt`.
+That screen shows one Mystic Code, and has a strip with small pictures of all below, where a tap brings another one. The one that
+is there when the screen is closed is worn: there is no button for it. The FGAgent app does the same in `account/EquipmentWalk.kt` and `party/MysticCodeChoice.kt`.
 """
 from __future__ import annotations
 
@@ -26,7 +26,12 @@ SIDE = round(ICON_SIZE * mystic_codes.SIZE / ICON_WIDTH)
 BADGE, EDGE = 12, 3  # rows with the word that only the one has that is worn, and what the picture may be off
 MIN_SAME = 0.93  # the two most alike have 0.77
 FROM, SWIPE, SWIPE_MS = (1323, 450), 474, 700  # between the text and the skills, where nothing can be tapped
-TRIES = 2  # the game ignores a swipe now and then
+TRIES = 4  # the game ignores a touch now and then
+RIGHT, LEFT = 1, -1
+# The strip goes from 832 to 1815, and the worn one is in its middle at first. These are the places where its frame is whole
+STRIP, STRIP_X, STRIP_Y, PITCH = range(887, 1761), 1323, 948, 120
+SCROLL, STILL = 3 * PITCH, 4
+MIN_GLOW = 60  # the light blue frame is 96 more green than red, and anything else in the strip 29 at most
 MAX_CODES = 60  # there are 27 now
 
 
@@ -34,6 +39,7 @@ MAX_CODES = 60  # there are 27 now
 class Code:
     key: str | None  # None if nobody knows it, e.g. as it is new
     look: np.ndarray
+    place: int | None = None  # the middle of its small picture in the strip. None if that is not seen
 
     def same(self, other: Code) -> bool:
         return _same(self.look, other.look)
@@ -41,6 +47,16 @@ class Code:
 
 def _same(a: np.ndarray, b: np.ndarray) -> bool:
     return float(cv2.matchTemplate(b, a[BADGE:-EDGE, EDGE:-EDGE], cv2.TM_CCOEFF_NORMED).max()) >= MIN_SAME
+
+
+def place_in_strip(image: np.ndarray) -> int | None:
+    """Where the one that is worn has its frame in the strip. The frame is 110 wide."""
+    glow = image[..., 1].astype(float) - image[..., 2]
+    sides, top = (np.concatenate([[0], glow[rows].mean(axis=0).cumsum()]) for rows in (slice(905, 996), slice(895, 899)))
+    x = np.arange(STRIP.start, STRIP.stop)
+    scores = np.min([(line[x + b] - line[x + a]) / (b - a) for line, a, b in ((sides, -54, -51), (sides, 51, 54), (top, -45, 45))],
+                    axis=0)
+    return int(x[scores.argmax()]) if scores.max() >= MIN_GLOW else None
 
 
 class EquipmentWalk(MenuWalk):
@@ -102,7 +118,7 @@ class EquipmentWalk(MenuWalk):
         codes = [self._current()]
         if wanted(codes[0]):
             return codes
-        for way in (-SWIPE, SWIPE):
+        for way in (RIGHT, LEFT):
             here = self._current()
             for _ in range(MAX_CODES):  # the way back goes over those that are known already
                 if (code := self._next(here, way)) is None:
@@ -110,20 +126,33 @@ class EquipmentWalk(MenuWalk):
                 is_new = not any(map(code.same, codes))
                 if is_new:
                     codes.append(code)
-                if wanted(code) or not is_new and way < 0:  # it goes round
+                if wanted(code):
                     return codes
+                if not is_new and way == RIGHT:
+                    if code.same(codes[0]):  # it goes round
+                        return codes
+                    break
                 here = code
         return codes
 
     def _next(self, code: Code, way: int) -> Code | None:
         """None if there is nothing more this way."""
-        x, y = FROM
-        for _ in range(TRIES):
-            self.device.swipe(*(round(v * self._scale) for v in (x - way // 2, y, x + way // 2, y)), SWIPE_MS)
+        now = code
+        for count in range(1, TRIES + 1):
+            if now.place is None or count == TRIES:
+                self._drag(FROM, -way * SWIPE)
+            elif (beside := now.place + way * PITCH) in STRIP:
+                self._tap((beside, STRIP_Y))
+            else:
+                self._drag((STRIP_X, STRIP_Y), -way * SCROLL)
             self._sleep(1.0)
             if not (now := self._current()).same(code):
                 return now
         return None
+
+    def _drag(self, middle: tuple[int, int], by: int) -> None:
+        x, y = middle
+        self.device.swipe(*(round(v * self._scale) for v in (x - by // 2, y, x + by // 2, y)), SWIPE_MS)
 
     def _current(self) -> Code:
         """Once it stands still."""
@@ -131,9 +160,13 @@ class EquipmentWalk(MenuWalk):
         before = None
         for _ in range(LOOKS):
             image = self._shot()
-            now = self._icon(image) if find(image, TITLE) else None
-            if now is not None and before is not None and _same(before, now):
-                return Code(mystic_codes.which(now), now)
+            now = None
+            if find(image, TITLE):
+                icon = self._icon(image)
+                now = Code(mystic_codes.which(icon), icon, place_in_strip(image))
+            # The strip may still move. The frame in it glows, so it may be missed once
+            if now and before and before.same(now) and (None in (before.place, now.place) or abs(before.place - now.place) <= STILL):
+                return now
             before = now
             self._sleep(LOOK_S)
         raise ScreenLost("The Master Equipment does not stand still")
