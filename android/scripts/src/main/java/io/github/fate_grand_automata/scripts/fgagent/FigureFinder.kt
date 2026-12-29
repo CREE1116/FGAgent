@@ -23,6 +23,7 @@ class FigureFinder(private val faces: FaceBook, private val window: Window) {
      * @param scales to try roughly
      * @param minLead over the best other servant
      * @param columns of the pictures in the [FaceBook] that count, `null` = all
+     * @param wider where to look after that if it isn't certain who it is. It takes longer, and has the same columns
      */
     class Window(
         val left: ClosedFloatingPointRange<Double>,
@@ -31,6 +32,7 @@ class FigureFinder(private val faces: FaceBook, private val window: Window) {
         val minScore: Double,
         val minLead: Double,
         val columns: IntRange? = null,
+        val wider: Window? = null,
     )
 
     /** @param name for [io.github.fate_grand_automata.scripts.ai.ServantTables.find] */
@@ -62,6 +64,12 @@ class FigureFinder(private val faces: FaceBook, private val window: Window) {
      * `false`.
      */
     fun find(screen: Pixels, x: Double, y: Double): Match {
+        val match = find(screen, x, y, window)
+
+        return if (match.isSure || window.wider == null) match else find(screen, x, y, window.wider)
+    }
+
+    private fun find(screen: Pixels, x: Double, y: Double, window: Window): Match {
         val views = mutableMapOf<Int, View>()
         fun view(scale: Double) = views.getOrPut((scale * 100).round()) {
             View(
@@ -69,6 +77,7 @@ class FigureFinder(private val faces: FaceBook, private val window: Window) {
                 x,
                 y,
                 (scale * 100).round() / 100.0,
+                window,
             )
         }
 
@@ -126,7 +135,7 @@ class FigureFinder(private val faces: FaceBook, private val window: Window) {
     }
 
     /** The window at the size where a portrait of this [scale] is as large as the pictures in the [FaceBook] */
-    private inner class View(screen: Pixels, x: Double, y: Double, val scale: Double) {
+    private inner class View(screen: Pixels, x: Double, y: Double, val scale: Double, window: Window) {
         val cell = CELL * scale
 
         /** Places to try */
@@ -185,8 +194,26 @@ class FigureFinder(private val faces: FaceBook, private val window: Window) {
         /** Added to the scale of the rough look */
         private val CLOSER = listOf(-0.05, 0.0, 0.05)
 
-        /** From the left end of a card on the party screen, and where the picture of the servant starts */
-        val CARD = Window(-26.0..22.0, 12.0..54.0, listOf(1.35, 1.45, 1.55, 1.65), minScore = 0.80, minLead = 0.06)
+        /**
+         * From the left end of a card on the party screen, and where the picture of the servant starts. Almost all have the same
+         * size, but Asterios is much larger.
+         */
+        val CARD = Window(
+            -26.0..22.0,
+            12.0..54.0,
+            listOf(1.35, 1.45, 1.55, 1.65),
+            minScore = 0.80,
+            minLead = 0.06,
+            wider = Window(
+                -50.0..22.0,
+                4.0..60.0,
+                (115..215 step 10).map {
+                    it / 100.0
+                },
+                minScore = 0.80,
+                minLead = 0.06,
+            ),
+        )
 
         /** From [BattleHudLayout.firstSkill]. The battlefield is behind the figure, so the sides don't count. */
         val BATTLE =

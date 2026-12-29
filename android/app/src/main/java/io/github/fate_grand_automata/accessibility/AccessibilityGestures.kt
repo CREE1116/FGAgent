@@ -4,22 +4,19 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.os.Build
+import android.provider.Settings
 import androidx.annotation.RequiresApi
 import io.github.fate_grand_automata.scripts.prefs.IGesturesPreferences
+import io.github.fate_grand_automata.util.KnownException
+import io.github.fate_grand_automata.util.RunLog
 import io.github.lib_automata.GestureService
 import io.github.lib_automata.Location
 import io.github.lib_automata.Waiter
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.suspendCancellableCoroutine
 import timber.log.Timber
 import javax.inject.Inject
-import kotlin.coroutines.resume
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.pow
-import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlin.math.sqrt
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Class to perform gestures using Android's [AccessibilityService].
@@ -64,16 +61,10 @@ class AccessibilityGestures @Inject constructor(
      */
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun swipe8(start: Location, end: Location) {
-        val xDiff = (end.x - start.x).toFloat()
-        val yDiff = (end.y - start.y).toFloat()
-        val direction = atan2(xDiff, yDiff)
-        var distanceLeft = sqrt(xDiff.pow(2) + yDiff.pow(2))
-
         val swipeDelay = 1L
         val swipeDuration = 1L
 
         val timesToSwipe = gesturePrefs.swipeDuration.inWholeMilliseconds / (swipeDelay + swipeDuration)
-        val thresholdDistance = distanceLeft / timesToSwipe
 
         var from = start
         val mouseDownPath = Path().moveTo(start)
@@ -83,17 +74,11 @@ class AccessibilityGestures @Inject constructor(
             0,
             200L,
             true,
-        ).also {
-            performGesture(it)
-        }
+        )
+        // Without its first part, the rest has nothing to go on from
+        if (!performGesture(lastStroke)) return
 
-        while (distanceLeft > 0) {
-            val distanceToScroll = minOf(thresholdDistance, distanceLeft)
-
-            val x = (from.x + distanceToScroll * sin(direction)).roundToInt()
-            val y = (from.y + distanceToScroll * cos(direction)).roundToInt()
-            val to = Location(x, y)
-
+        for (to in swipeSteps(start, end, timesToSwipe.toInt())) {
             val swipePath = Path()
                 .moveTo(from)
                 .lineTo(to)
@@ -103,12 +88,10 @@ class AccessibilityGestures @Inject constructor(
                 swipeDelay,
                 swipeDuration,
                 true,
-            ).also {
-                performGesture(it)
-            }
+            )
+            if (!performGesture(lastStroke)) return
 
             from = to
-            distanceLeft -= distanceToScroll
         }
 
         val mouseUpPath = Path().moveTo(from)
@@ -151,24 +134,85 @@ class AccessibilityGestures @Inject constructor(
         wait(gesturePrefs.clickWaitTime)
     }
 
-    private suspend fun performGesture(StrokeDesc: GestureDescription.StrokeDescription): Boolean =
-        suspendCancellableCoroutine {
-            val gestureDesc = GestureDescription.Builder()
-                .addStroke(StrokeDesc)
-                .build()
+    /** @return whether it was done. It isn't tried again, as the game may have seen a part of it. */
+    private suspend fun performGesture(stroke: GestureDescription.StrokeDescription): Boolean {
+        val service = service()
+        val gesture = GestureDescription.Builder()
+            .addStroke(stroke)
+            .build()
 
+        return awaitAnswer((stroke.startTime + stroke.duration).milliseconds + ANSWER_WITHIN) { answer ->
             val callback = object : AccessibilityService.GestureResultCallback() {
-                override fun onCompleted(gestureDescription: GestureDescription?) {
-                    it.resume(true)
-                }
-
-                override fun onCancelled(gestureDescription: GestureDescription?) {
-                    it.resume(false)
-                }
+                override fun onCompleted(gestureDescription: GestureDescription?) = answer(true)
+                override fun onCancelled(gestureDescription: GestureDescription?) = answer(false)
             }
 
-            TapperService.instance?.dispatchGesture(gestureDesc, callback, null)
+            service.dispatchGesture(gesture, callback, null)
+        }.also { count(it, service) } == Answer.Done
+    }
+
+    private val refusals = Refusals()
+    private var hasWorked = false
+
+    /** One can fail, e.g. if the player touches the screen at the same time. */
+    private fun count(answer: Answer, service: TapperService) {
+        val isDone = answer == Answer.Done
+        val isHopeless = refusals.add(isDone)
+        if (isDone) {
+            if (!hasWorked) note("Android did the first touch of this run")
+            hasWorked = true
+            return
+        }
+        note("Android did not do a touch (${refusals.count} in a row): ${answer.text}")
+        if (refusals.count == TOUCHES_BEFORE_HELP) {
+            note("켜져 있는 다른 접근성 앱: ${others(service).ifEmpty { "없음" }}")
+            service.register()
+        }
+        if (isHopeless) {
+            val others = others(service)
+            throw KnownException(
+                if (others.isEmpty()) {
+                    KnownException.Reason.TouchesRefused
+                } else {
+                    KnownException.Reason.TouchesRefusedBesideOthers(others)
+                },
+            )
+        }
+    }
+
+    private fun others(service: TapperService) = otherServices(
+        Settings.Secure.getString(service.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
+        own = service.packageName,
+    ).joinToString()
+
+    /** The player can read it in the settings. */
+    private fun note(text: String) {
+        Timber.w(text)
+        RunLog.add(text)
+    }
+
+    /** Android may cut it off for a moment, e.g. after an update of the app. */
+    private fun service(): TapperService {
+        repeat(SERVICE_LOOKS) { i ->
+            TapperService.instance?.let { return it }
+            if (i == 0) note("The accessibility service is off or was cut off. Waiting for it")
+            wait(SERVICE_WAIT, applyMultiplier = false)
         }
 
+        throw KnownException(KnownException.Reason.AccessibilityStopped)
+    }
+
     override fun close() {}
+
+    private companion object {
+        /** In a row. The player may just be touching the screen before that. */
+        const val TOUCHES_BEFORE_HELP = 3
+
+        /** After the end of a gesture */
+        val ANSWER_WITHIN = 3.seconds
+
+        // Ten seconds
+        const val SERVICE_LOOKS = 40
+        val SERVICE_WAIT = 250.milliseconds
+    }
 }

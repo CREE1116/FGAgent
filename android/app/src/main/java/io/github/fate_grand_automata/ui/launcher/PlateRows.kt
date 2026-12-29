@@ -143,7 +143,7 @@ internal fun Counter(
     name: String,
     value: Int,
     range: IntRange,
-    text: (Int) -> String = { "$it" },
+    text: @Composable (Int) -> String = { "$it" },
     onChange: (Int) -> Unit,
 ) {
     Rule()

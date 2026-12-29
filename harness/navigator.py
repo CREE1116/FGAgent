@@ -20,6 +20,7 @@ from .choices import resolve_choices
 from .client import BridgeClient, wave_specs
 from .config import Config, ConfigError
 from .device import Device
+from .equipment_walk import EquipmentWalk, wear_best
 from .executor import Executor, ScreenLost
 from .geometry import SCRIPT_TO_IMAGE
 from .logging_fmt import emit
@@ -28,7 +29,7 @@ from .party_reader import (
     PartySlotRead, choose_best_support_class, party_places, party_support_slot, read_party_from_frames, support_tab,
 )
 from .party_cards import read_members, read_mystic_code, with_party
-from .party_setup import PartyError, PartyWalk
+from .party_setup import PartyError, PartyWalk, difference, filled
 from .policy import may_eat
 from .quest_row import NextQuest, read_quest
 from .recorder import FrameRecorder
@@ -560,10 +561,22 @@ class Navigator:
             log.warning("The chosen party was not put in, so the one of before goes: %s", exc)
             if before is not None:
                 walk.show(before)
+        else:
+            self._wear_best_code()
         finally:
             if walk.seen_limit:
                 remember_party_limit(self.roster, walk.seen_limit)
         return self._look()
+
+    def _wear_best_code(self) -> None:
+        """The party is right already, so if this does not work, it goes with the Mystic Code that it has."""
+        if not self.cfg.story.auto_mystic_code:
+            return
+        try:
+            wear_best(EquipmentWalk(self.ex.device, say=log.info, sleep=self.ex.sleep), self.roster,
+                      read_mystic_code(self._look(), self.ex.loc), log.info)
+        except ScreenLost as exc:
+            log.warning("The Mystic Code was not changed: %s", exc)
 
     def _instead_of(self, plan: story_party.StoryParty) -> tuple[list[PartyMember], int | None] | None:
         """The party on the screen and the place of the support, or None if it is the one of the plan. If it seems to be another
@@ -576,6 +589,11 @@ class Navigator:
             there = read_members(shown, self.ex.loc), party_support_slot(shown, self.ex.loc)
             if plan.is_in(*there, known):
                 return None
+            # Somebody who is not recognised in the first look may only have been loading
+            if look and plan.is_in(filled(*there, known), there[1], known):
+                log.info("Not everybody is recognised, but everybody else is where they were put in last")
+                return None
+        log.info("The party in the game is another one: %s", difference(plan.members, *there, known))
         return there
 
     def _select_party(self, frame: Frame) -> Frame:

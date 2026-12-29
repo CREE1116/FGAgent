@@ -44,7 +44,7 @@ SERVER_WITH_ALL = "JP"  # some skills and Noble Phantasms are only there yet
 # What can change without the code: the same list as in GameDataStore.kt. Pictures of buttons and digits belong to the code.
 CONTENTS = ("account/*.json", "account/pictures/*.webp", "ai/*.json", "ai/*.onnx", "decks/*.json", "faces/*.bin", "quests/*.json",
             "quests/*.bin", "story/war_*.json", "Kr/banners/*.png", "Kr/ces/*.png", "Kr/items/*.png", "Kr/mystic_codes/*.png")
-NEEDED = ("account/catalog.json", "account/costs.json", "ai/fgo_android_tables.json", "decks/decks.json", "decks/story.json",
+NEEDED = ("account/catalog.json", "account/costs.json", "ai/models.json", "ai/fgo_android_tables.json", "decks/decks.json", "decks/story.json",
           "decks/quests.json", "faces/faces.bin", "faces/ces.bin", "faces/materials.bin", "quests/letters.bin",
           "quests/missions.json", "quests/mission_letters.bin", "quests/free_quests.json")
 

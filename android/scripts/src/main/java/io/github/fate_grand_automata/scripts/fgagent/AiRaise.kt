@@ -2,10 +2,10 @@ package io.github.fate_grand_automata.scripts.fgagent
 
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
+import io.github.fate_grand_automata.scripts.contract.Ahead
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckFiles
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckPlan
 import io.github.fate_grand_automata.scripts.fgagent.growth.RaiseGame
 import io.github.fate_grand_automata.scripts.fgagent.growth.Raising
 import io.github.fate_grand_automata.scripts.fgagent.growth.RaisingGame
@@ -15,7 +15,7 @@ import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Raises the servants whom Trismegistus chooses: levels, ascensions and skills, and farms what is missing for that. See [Raising].
+ * Raises the servants whom the model chooses: levels, ascensions and skills, and farms what is missing for that. See [Raising].
  * When nothing more can be done, it goes on like [AiFreeQuests] with the free quests that still have Saint Quartz.
  */
 @ScriptScope
@@ -113,11 +113,6 @@ class RaiseRound @Inject constructor(
             .map { it.key }
     }
 
-    override fun isEasy(quest: FarmQuest): Boolean {
-        val battles = decks.sideQuests.battles(quest)
-
-        return battles.isNotEmpty() && battles.all { comeback.chance(decks.sideQuests.quest(it)) >= DeckPlan.READY }
-    }
-
+    override fun ask(battle: String, ahead: Ahead) = comeback.ask(battle, ahead)
     override fun open(quest: FarmQuest) = missions.open(quest)
 }

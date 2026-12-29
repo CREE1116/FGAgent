@@ -3,6 +3,9 @@ package io.github.fate_grand_automata.scripts.fgagent
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
+import io.github.fate_grand_automata.scripts.contract.Ahead
+import io.github.fate_grand_automata.scripts.contract.CheckedModels
+import io.github.fate_grand_automata.scripts.contract.NextQuestion
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountScanner
@@ -14,6 +17,7 @@ import io.github.fate_grand_automata.scripts.fgagent.account.LiveMenuScreen
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark
 import io.github.fate_grand_automata.scripts.fgagent.account.RaiseButtons
 import io.github.fate_grand_automata.scripts.fgagent.account.RaiseWalk
+import io.github.fate_grand_automata.scripts.fgagent.account.ScanException
 import io.github.fate_grand_automata.scripts.fgagent.account.SummonKind
 import io.github.fate_grand_automata.scripts.fgagent.account.SummonReader
 import io.github.fate_grand_automata.scripts.fgagent.account.SummonWalk
@@ -21,23 +25,21 @@ import io.github.fate_grand_automata.scripts.fgagent.account.TerminalWalk
 import io.github.fate_grand_automata.scripts.fgagent.account.WithdrawWalk
 import io.github.fate_grand_automata.scripts.fgagent.account.pixels
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckFiles
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckGrowth
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckQuest
 import io.github.fate_grand_automata.scripts.fgagent.growth.Comeback
 import io.github.fate_grand_automata.scripts.fgagent.growth.ComebackGame
 import io.github.fate_grand_automata.scripts.fgagent.growth.ComebackRules
-import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthAdvice
-import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthFacts
-import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthPlanner
+import io.github.fate_grand_automata.scripts.fgagent.growth.Raising
 import io.github.fate_grand_automata.scripts.fgagent.growth.ascensionsDone
+import io.github.fate_grand_automata.scripts.fgagent.growth.naturalLevelOf
 import io.github.fate_grand_automata.scripts.fgagent.growth.withAscension
+import io.github.fate_grand_automata.scripts.fgagent.growth.withLevelRaised
 import io.github.fate_grand_automata.scripts.fgagent.growth.withSkillRaised
 import io.github.fate_grand_automata.scripts.fgagent.party.StoryParties
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
-/** Does in the game what [Comeback] decides after a lost battle of the story. */
+/** What [Comeback] does in the game after a battle of the story. The [models] say what that should be. */
 @ScriptScope
 class StoryComeback @Inject constructor(
     api: IFgoAutomataApi,
@@ -49,6 +51,7 @@ class StoryComeback @Inject constructor(
     private val menu: StoryMenu,
     private val help: QuestHelp,
     private val notes: QuestNotes,
+    private val models: CheckedModels,
 ) : IFgoAutomataApi by api,
     ComebackGame {
     private val comeback by lazy { Comeback(rules(), this) }
@@ -73,6 +76,12 @@ class StoryComeback @Inject constructor(
     /** Whether the game is away from the maps and quest lists of the story */
     private var isInMenus = false
 
+    /** A battle that was won, and how many turns that took. Nobody has asked yet whether to raise somebody after it. */
+    private var won: Pair<String, Int>? = null
+
+    /** Whether to call [grow] in the menus */
+    val isGrowing get() = won != null && !isUnderway
+
     /** Whether the way to the next try is not over yet. Every screen of the menus then belongs to [prepare]. */
     val isUnderway get() = comeback.isUnderway
 
@@ -93,6 +102,7 @@ class StoryComeback @Inject constructor(
         // This was a daily quest
         if (isUnderway) return comeback.onDefeat(null)
         isInMenus = false
+        won = null
 
         val battle = (seen ?: parties.started)?.takeIf(::canComeBack)?.key
         battle?.let(parties::onLost)
@@ -100,12 +110,39 @@ class StoryComeback @Inject constructor(
         return comeback.onDefeat(battle)
     }
 
+    /** @param battle `null` if it isn't known. @param turns that it took */
+    fun onWin(battle: StoryBattle?, turns: Int) {
+        won = battle?.takeIf { prefs.storyRaises && parties.isChosen && !it.limited }
+            ?.takeIf { decks.deckStories.battle(it.key) != null && accounts.account().servants.isNotEmpty() }
+            ?.let { it.key to turns }
+    }
+
+    /** See [Comeback.grow]. If it gets lost there, the story goes on from the Terminal. */
+    fun grow() {
+        val (battle, turns) = won ?: return
+        won = null
+        isInMenus = false
+        try {
+            comeback.grow(battle, turns)
+        } catch (e: ScreenLostException) {
+            giveUpGrowing(e)
+        } catch (e: ScanException) {
+            giveUpGrowing(e)
+        }
+    }
+
+    private fun giveUpGrowing(reason: Exception) {
+        log("Nobody was raised: ${reason.message}")
+        comeback.stopGrowing()
+        toStory()
+    }
+
     /** See [Comeback.prepare]. */
     fun prepare() = comeback.prepare()
 
     private fun canComeBack(battle: StoryBattle): Boolean {
         val why = when {
-            !parties.isOn -> "the party is not chosen automatically, so raising somebody may not change it"
+            !parties.isChosen -> "the party is not chosen automatically, so raising somebody may not change it"
             battle.limited -> "this battle only allows certain servants"
             decks.deckStories.battle(battle.key) == null -> "this battle is not known well enough"
             accounts.account().servants.isEmpty() -> "the account was not read yet"
@@ -125,41 +162,70 @@ class StoryComeback @Inject constructor(
         images[Images.NoticeClose] in locations.noticeCloseRegion ||
         locations.menuStorySkipRegion.exists(images[Images.StorySkip], similarity = 0.7)
 
-    override fun advise(battle: String, losses: Int, mayUseMaterials: Boolean): GrowthAdvice {
-        val account = accounts.account()
-        val facts = GrowthFacts(losses, mayUseMaterials = mayUseMaterials)
+    override fun ask(
+        battle: String,
+        wonIn: Int?,
+        losses: Int,
+        mayRaise: Boolean,
+        mayUseMaterials: Boolean,
+        summon: SummonKind?,
+        banners: List<List<Int>>?,
+    ) = models.next(
+        NextQuestion(
+            accounts.account(),
+            decks.deckStories.run { quest(requireNotNull(battle(battle))) },
+            wonIn,
+            losses,
+            parties.wasLost(battle),
+            parties.friends,
+            mayRaise,
+            mayUseMaterials,
+            summon,
+            banners,
+        ),
+    )
 
-        return plan { advise(account, quest(battle), facts, account.partyLimit?.let(parties::costLimit)) }
-    }
-
-    /** How often the best party of the account wins, without a friend */
-    fun chance(quest: DeckQuest): Double {
-        val account = accounts.account()
-
-        return plan { chance(account, quest, account.partyLimit?.let(parties::costLimit)) }
-    }
-
-    override fun ratePickups(battle: String, pickups: List<List<Int>>): Map<List<Int>, Double> {
-        val account = accounts.account()
-
-        return plan { ratePickups(account, quest(battle), pickups, account.partyLimit?.let(parties::costLimit)) }
-    }
-
-    private fun quest(battle: String) = decks.deckStories.run { quest(requireNotNull(battle(battle))) }
-
-    private fun <T> plan(ask: GrowthPlanner.() -> T) = decks.openDeckNet().use { net ->
-        decks.openGrowthNet().use { GrowthPlanner(decks.deckBook, decks.growthCosts, net, it).ask() }
-    }
+    /** Before the battle is tried, see [Raising] */
+    fun ask(battle: String, ahead: Ahead) = models.next(
+        NextQuestion(
+            accounts.account(),
+            decks.deckStories.run { quest(requireNotNull(battle(battle))) },
+            wonIn = null,
+            losses = 0,
+            wasLost = false,
+            friends = emptyList(),
+            mayRaise = true,
+            mayUseMaterials = true,
+            ahead = ahead,
+        ),
+    )
 
     override fun level(servant: Int) = owned(servant)?.level ?: 1
 
     override fun raise(servant: Int, level: Int): Boolean {
         toMenus()
-        val isDone = raiseWalk().raise(servant, level)
-        readChanges()
-        readItems()
+        val walk = raiseWalk()
+        val isDone = walk.raise(servant, level)
+        val now = if (isDone) raised(walk, servant, level) else null
+        if (now != null) {
+            accounts.save(accounts.account().withLevelRaised(servant, now.first, now.second))
+        } else {
+            readChanges()
+            readItems()
+        }
 
         return isDone
+    }
+
+    /** `null` if the account has to be read to know what became of it */
+    private fun raised(walk: RaiseWalk, servant: Int, level: Int) = try {
+        walk.raised(servant, level)
+    } catch (e: ScreenLostException) {
+        log("The new level of No.$servant was not seen: ${e.message}")
+        null
+    } catch (e: ScanException) {
+        log("The new level of No.$servant was not seen: ${e.message}")
+        null
     }
 
     override fun raiseSkill(servant: Int, level: Int, skill: Int): Boolean {
@@ -174,8 +240,7 @@ class StoryComeback @Inject constructor(
     }
 
     override fun ascend(servant: Int, level: Int): Boolean {
-        val natural = decks.deckBook.servant(servant, DeckGrowth(level = 1))
-            ?.let { decks.deckBook.naturalLevel(it.rarity) } ?: return false
+        val natural = decks.deckBook.naturalLevelOf(servant) ?: return false
         val cap = owned(servant)?.maxLevel ?: return false
         val cost = decks.growthCosts.ascension(servant, ascensionsDone(natural, cap)) ?: return false
         toMenus()
@@ -234,7 +299,7 @@ class StoryComeback @Inject constructor(
     override fun summonEleven(pickup: List<Int>): Int? {
         check(prefs.storyQuartzSummons) { "The player has not allowed to use Saint Quartz" }
 
-        return summons.summonEleven(pickup)
+        return summons.summonEleven(pickup) { prefs.storyQuartzSummons }
     }
 
     override fun toStory() {

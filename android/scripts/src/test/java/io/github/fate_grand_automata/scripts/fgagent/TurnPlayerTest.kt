@@ -1,14 +1,23 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
-import io.github.fate_grand_automata.scripts.ai.ActionMask56
-import io.github.fate_grand_automata.scripts.ai.ObsBuilder338
-import io.github.fate_grand_automata.scripts.ai.OnnxBattlePolicy
-import io.github.fate_grand_automata.scripts.ai.PolicyInference
-import io.github.fate_grand_automata.scripts.ai.PolicyResult
+import io.github.fate_grand_automata.scripts.ai.AiAction
+import io.github.fate_grand_automata.scripts.ai.AiBattleState
+import io.github.fate_grand_automata.scripts.ai.CurrentModels
+import io.github.fate_grand_automata.scripts.ai.ModelFiles
 import io.github.fate_grand_automata.scripts.ai.ServantTables
+import io.github.fate_grand_automata.scripts.ai.laplace.ActionMask56
+import io.github.fate_grand_automata.scripts.ai.laplace.ObsBuilder338
+import io.github.fate_grand_automata.scripts.ai.laplace.OnnxBattlePolicy
+import io.github.fate_grand_automata.scripts.ai.laplace.PolicyInference
+import io.github.fate_grand_automata.scripts.ai.laplace.PolicyResult
+import io.github.fate_grand_automata.scripts.contract.CheckedModels
+import io.github.fate_grand_automata.scripts.contract.FakeModels
+import io.github.fate_grand_automata.scripts.contract.Models
 import io.github.fate_grand_automata.scripts.fgagent.FakeBattle.Companion.hand
 import io.github.fate_grand_automata.scripts.hud.BattleHud
 import io.github.fate_grand_automata.scripts.models.CommandCard
+import io.mockk.every
+import io.mockk.mockk
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -23,13 +32,27 @@ class TurnPlayerTest {
         val left = actions.toMutableList()
         val masks = mutableListOf<BooleanArray>()
         val inputs = mutableListOf<FloatArray>()
+        private var orders = emptyList<Int>()
+
+        /** After an Order Change, it is asked who that is for every order of the reserve. It always means the same one. */
+        private fun samePerson(mask: BooleanArray): Int? {
+            if (mask.withIndex().any { (i, legal) -> legal && i !in ORDER until TARGETS }) return null
+            return orders.first().also { orders = orders.drop(1) }
+        }
+
+        private fun ordersFor(action: Int): List<Int> {
+            val places = listOf("012", "021", "102", "120", "201", "210")
+            return places.map { ORDER + (action - ORDER) / 3 * 3 + it.indexOf('0' + (action - ORDER) % 3) }
+        }
 
         override fun selectAction(obs338: FloatArray, mask56: BooleanArray): PolicyResult {
+            samePerson(mask56)?.let { return PolicyResult(it, confidence = 1f, latencyMs = 0.0) }
             masks += mask56
             inputs += obs338
             val action =
                 left.removeFirstOrNull() ?: mask56.withIndex().first { (i, legal) -> legal && i >= CARDS }.index
             check(mask56[action]) { "Action $action is not legal" }
+            if (action in ORDER until TARGETS) orders = ordersFor(action)
 
             return PolicyResult(action, confidence = 1f, latencyMs = 0.0)
         }
@@ -43,13 +66,20 @@ class TurnPlayerTest {
     private val battle = FakeBattle()
     private val log = mutableListOf<String>()
 
-    private fun player(
-        policy: PolicyInference,
-        // Altria (Caster), Altria, Cu Chulainn | Altria (Alter), Van Gogh (Miner), Emiya
-        setup: BattleSetup =
-            BattleSetup(listOf("castoria", "2", "17", "3", "428", "11"), mysticCode = "combat_uniform"),
-        story: List<StoryBattle> = emptyList(),
-    ) = TurnPlayer(BattlePlan(setup, tables), tables, policy, battle, story) { log += it }
+    /** Plays with [policy] as the model of the app */
+    private fun modelsWith(policy: PolicyInference): Models {
+        val files = mockk<AiFiles> { every { tables } returns TurnPlayerTest.tables }
+
+        val nets = mockk<ModelFiles> { every { openPolicy() } returns policy }
+
+        return CurrentModels(nets, files, decks = mockk(), accounts = mockk()).apply { prepare() }
+    }
+
+    private fun player(policy: PolicyInference, setup: BattleSetup = party, story: List<StoryBattle> = emptyList()) =
+        player(modelsWith(policy), setup, story)
+
+    private fun player(models: Models, setup: BattleSetup = party, story: List<StoryBattle> = emptyList()) =
+        TurnPlayer(BattlePlan(setup, tables), CheckedModels(models), battle, story) { log += it }
 
     @Test
     fun skillsThenCards() {
@@ -179,6 +209,69 @@ class TurnPlayerTest {
         assertEquals(1, player.fallbackTurns)
     }
 
+    /** Uses the second skill of the first servant, and then does [then] as often as it is asked */
+    private fun afterOneSkill(then: (AiBattleState, List<AiAction>) -> AiAction): FakeModels {
+        var isFirst = true
+
+        return FakeModels(act = { state, legal ->
+            if (isFirst) AiAction.ServantSkill(0, 1, 1).also { isFirst = false } else then(state, legal)
+        })
+    }
+
+    @Test
+    fun illegalSkillIsNotUsed() {
+        // It has just been used. Only wanted once more, as the turn would never end if it was used each time.
+        val illegal = mutableListOf(AiAction.ServantSkill(0, 1, 1))
+        val models = afterOneSkill { _, legal ->
+            illegal.removeFirstOrNull() ?: legal.first { it is AiAction.CommandCard }
+        }
+        val player = player(models)
+        player.playTurn()
+
+        assertEquals(listOf("skill 1.2 on 2", "open", "attack 1 2 3"), battle.done)
+        assertEquals(0, player.fallbackTurns)
+        assertEquals(1, log.count { it.startsWith("No skills:") && "is not legal" in it })
+    }
+
+    @Test
+    fun brokenModelDuringSkillsMeansCards() {
+        val models = afterOneSkill { _, legal ->
+            check(legal.none { it is AiAction.SetTarget }) { "broken" }
+            legal.first()
+        }
+        val player = player(models)
+        player.playTurn()
+
+        assertEquals(listOf("skill 1.2 on 2", "open", "attack 1 2 3"), battle.done)
+        assertEquals(0, player.fallbackTurns)
+        assertEquals(1, log.count { it.startsWith("No skills:") && "broken" in it })
+    }
+
+    /** Nothing of what was picked before is used then. */
+    @Test
+    fun illegalCardMeansCardsByPriority() {
+        val player = player(FakeModels(act = { _, _ -> AiAction.CommandCard(0) }))
+        player.playTurn()
+
+        assertEquals(listOf("open", "attack 2 4 1"), battle.done)
+        assertEquals(1, player.fallbackTurns)
+        assertEquals(1, log.count { it.startsWith("Cards by priority:") && "is not legal" in it })
+    }
+
+    @Test
+    fun brokenModelOnTheCardScreenMeansCardsByPriority() {
+        val models = FakeModels(act = { state, _ ->
+            check(state.selected.isEmpty()) { "broken" }
+            AiAction.CommandCard(0)
+        })
+        val player = player(models)
+        player.playTurn()
+
+        assertEquals(listOf("open", "attack 2 4 1"), battle.done)
+        assertEquals(1, player.fallbackTurns)
+        assertEquals(1, log.count { it.startsWith("Cards by priority:") && "broken" in it })
+    }
+
     @Test
     fun npOnTheCardScreenIsReady() {
         battle.allyNp = listOf(null, 99, 0)
@@ -240,8 +333,9 @@ class TurnPlayerTest {
         }
         val plan = BattlePlan(BattleSetup(listOf("2", "17", "3")), tables)
         battle.front.indices.forEach { battle.front[it] = it }
+        val models = CheckedModels(modelsWith(Script(skill(0, 0))))
 
-        assertFailsWith<ScreenLostException> { TurnPlayer(plan, tables, Script(skill(0, 0)), lost).playTurn() }
+        assertFailsWith<ScreenLostException> { TurnPlayer(plan, models, lost).playTurn() }
         assertTrue(battle.done.isEmpty())
     }
 
@@ -266,8 +360,11 @@ class TurnPlayerTest {
     }
 
     private companion object {
+        /** Altria (Caster), Altria, Cu Chulainn | Altria (Alter), Van Gogh (Miner), Emiya */
+        val party = BattleSetup(listOf("castoria", "2", "17", "3", "428", "11"), mysticCode = "combat_uniform")
         val tables = ServantTables.parse(File("../app/src/main/assets/ai/fgo_android_tables.json").readText())
         const val MASTER = ActionMask56.MASTER_SKILLS
+        const val ORDER = ActionMask56.ORDER_CHANGES
         const val TARGETS = ActionMask56.TARGETS
         const val CARDS = ActionMask56.CARDS
         const val NPS = ActionMask56.NPS

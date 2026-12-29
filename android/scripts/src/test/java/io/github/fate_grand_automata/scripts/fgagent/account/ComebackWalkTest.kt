@@ -4,6 +4,8 @@ import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest.Kind
 import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthCost
 import io.github.fate_grand_automata.scripts.hud.BattleSamples
+import io.github.fate_grand_automata.scripts.safety.ForbiddenTapException
+import io.github.fate_grand_automata.scripts.safety.ScreenFence
 import io.github.lib_automata.Pixels
 import org.junit.jupiter.api.TestFactory
 import kotlin.math.abs
@@ -11,6 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -282,6 +285,8 @@ class ComebackWalkTest {
                     if (takesTaps) at = "servant"
                 }
 
+                "servant" -> if (Point(x, y) == CHOOSE_SERVANT) at = "list" else buttons += Point(x, y)
+
                 else -> buttons += Point(x, y)
             }
         }
@@ -293,6 +298,7 @@ class ComebackWalkTest {
         override fun wait(duration: Duration) = Unit
 
         private companion object {
+            val CHOOSE_SERVANT = Point(295, 600)
             val RESULT = Drawing(intArrayOf(60, 40, 20)).toPicture()
             val MENU = Drawing(intArrayOf(120, 90, 40)).run {
                 val pictures = AccountSamples.pictures("account")
@@ -306,6 +312,18 @@ class ComebackWalkTest {
     }
 
     private fun RaisePhone.raise(servant: Int, level: Int) = RaiseWalk(this, readers, BUTTONS).raise(servant, level)
+
+    /** The pictures don't change, so the level from before is a lower one here. */
+    @Test
+    fun `the new level and the QP are seen without reading the account`() {
+        val phone = RaisePhone()
+        val walk = RaiseWalk(phone, phone.readers, BUTTONS)
+        assertTrue(walk.raise(47, 15))
+        val qp = phone.readers.qp(AccountSamples.picture("levels-02.png"))
+
+        assertNotNull(qp)
+        assertEquals(15 to qp, walk.raised(47, 1))
+    }
 
     @Test
     fun `a servant is chosen and gets the embers of the game`() {
@@ -663,7 +681,7 @@ class ComebackWalkTest {
 
         override fun swipe(x: Int, fromY: Int, toY: Int) = error("Nothing scrolls here")
         override fun wait(duration: Duration) = Unit
-        fun leave() = WithdrawWalk(this, BUTTON) { at == "menu" }.leave()
+        fun leave(screen: MenuScreen = this) = WithdrawWalk(screen, BUTTON) { at == "menu" }.leave()
 
         companion object {
             val BUTTON = BattleSamples.asset("Kr/withdraw.png")
@@ -679,6 +697,29 @@ class ComebackWalkTest {
 
             assertEquals("menu", phone.at)
             assertEquals(listOf("withdraw"), phone.done)
+        }
+    }
+
+    @Test
+    fun `the fence lets the battle be left, and nothing else be tapped`() {
+        val phone = DefeatPhone(sticks = 1, loads = 2)
+        val fence = ScreenFence(phone)
+        assertFailsWith<ForbiddenTapException> { fence.check(1324, 540) }
+        phone.leave(
+            object : MenuScreen by phone {
+                override fun tap(x: Int, y: Int) {
+                    fence.check(x, y)
+                    phone.tap(x, y)
+                }
+            },
+        )
+
+        assertEquals("menu", phone.at)
+        assertEquals(listOf("withdraw"), phone.done)
+
+        val asked = ScreenFence(DefeatPhone(at = "revive"))
+        for ((x, y) in listOf(1324 to 540, 596 to 540, 952 to 855)) {
+            assertFailsWith<ForbiddenTapException> { asked.check(x, y) }
         }
     }
 

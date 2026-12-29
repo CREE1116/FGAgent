@@ -1,7 +1,7 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
+import io.github.fate_grand_automata.scripts.ai.sheba.Decks
 import io.github.fate_grand_automata.scripts.enums.SupportClass
-import io.github.fate_grand_automata.scripts.fgagent.decks.Decks
 import io.github.fate_grand_automata.scripts.fgagent.decks.StoryFriend
 import io.github.fate_grand_automata.scripts.fgagent.decks.Supporters
 import org.junit.jupiter.api.Test

@@ -145,6 +145,25 @@ data class BattleSetup(
         return arranged(order, order.map { party[it] })
     }
 
+    /**
+     * This party with another support, for a quest that is repeated: the game shows no party screen then, only the list of
+     * supports. Nothing is known about the new one but the name.
+     *
+     * @param front at the start of the battle, so that all others are where they were
+     * @return `null` if it isn't just one place that is different
+     */
+    fun withNewSupport(front: List<String?>, tables: ServantTables): BattleSetup? {
+        val new = front.withIndex().singleOrNull { (slot, name) ->
+            name != null && party.getOrNull(slot)?.let { tables.looksLike(name, it) } != true
+        } ?: return null
+        if (new.index !in party.indices) return null
+
+        return arranged(
+            party.indices.map { slot -> slot.takeIf { it != new.index } },
+            party.mapIndexed { slot, name -> if (slot == new.index) new.value!! else name },
+        )
+    }
+
     /** @param from position in this party for each member of the new one */
     private fun arranged(from: List<Int?>, names: List<String>) = copy(
         party = names,

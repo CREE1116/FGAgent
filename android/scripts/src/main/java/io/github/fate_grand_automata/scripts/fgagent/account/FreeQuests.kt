@@ -46,11 +46,15 @@ class FreeQuest(val x: Int, val y: Int, val name: Look, val row: QuestRow)
  * the story itself, or an interlude, so the list of the place decides: there a free quest is green and says so, and the label
  * for the reward of the first time goes away with the reward.
  *
- * @param pictures "logo" and "first_reward", from a screen that is 720 pixels high
+ * @param pictures "logo", "first_reward", "clear" and the names of the main records, from a screen that is 720 pixels high
  */
 class FreeQuestReader(pictures: Map<String, Pixels>) {
     private val logo = sample(pictures.getValue("logo"))
     private val reward = sample(pictures.getValue("first_reward"))
+    private val ribbon = sample(pictures.getValue("clear"))
+    private val records = pictures.filterKeys {
+        it.startsWith("record")
+    }.mapValues { (_, picture) -> Look(sample(picture)) }
 
     private fun sample(picture: Pixels) = GrayImage.of(picture).let {
         it.resizeCubic((it.width * SAMPLE_SCALE).round(), (it.height * SAMPLE_SCALE).round())
@@ -126,6 +130,21 @@ class FreeQuestReader(pictures: Map<String, Pixels>) {
 
     /** What stands around the number of a place: its picture, its name and the map behind them */
     fun place(picture: MenuPicture, badge: Badge) = Look(picture.crop(badge.x - 189, badge.y - 18, 249, 207))
+
+    /** Whether the story of the chapter with this number is finished, so that nothing new comes up in it */
+    fun isCleared(picture: MenuPicture, badge: Badge): Boolean {
+        val area = picture.crop(
+            BANNERS.first + picture.stage.shift(Side.Right),
+            badge.y + 125,
+            BANNERS.last - BANNERS.first,
+            80,
+        )
+
+        return (ribbon.findFast(area)?.score ?: 0.0) >= MIN_RIBBON
+    }
+
+    /** Which main record this is. `null` if it is a new one */
+    fun nameOf(record: Look) = records.entries.firstOrNull { it.value.isLike(record) }?.key
 
     /** The banner of a chapter on the Terminal, without the number */
     fun chapter(picture: MenuPicture, badge: Badge) = Look(picture.crop(badge.x - 660, badge.y + 24, 420, 105))
@@ -216,6 +235,12 @@ class FreeQuestReader(pictures: Map<String, Pixels>) {
         private const val MIN_LOGO = 0.85
         private const val MIN_REWARD = 0.70
 
+        /** The banners of the chapters, with the ribbon at either end */
+        private val BANNERS = 985..1820
+
+        /** 0.98 or more, and up to 0.43 without one */
+        private const val MIN_RIBBON = 0.75
+
         /** 0..255, of the letters */
         private const val MIN_BRIGHT = 190
 
@@ -229,21 +254,31 @@ class FreeQuestReader(pictures: Map<String, Pixels>) {
  * Finds free quests of the story that were not cleared yet, on the maps of all chapters, and opens them. That costs nothing: AP
  * is spent when the quest starts.
  *
+ * @param notes chapters that need not be looked at again
  * @param isOpen whether the support screen is there, or the list that comes instead if there is too little AP
  */
 class FreeQuestWalk(
     map: MapScreen,
     menus: MenuFinder,
     private val reader: FreeQuestReader,
+    private val chapters: ChapterReader,
+    private val notes: ChapterNotes,
     private val log: (String) -> Unit,
     isOpen: () -> Boolean,
 ) : MapWalk(map, menus, isOpen) {
     /** Places and chapters where nothing is left for us */
     private val donePlaces = mutableListOf<Look>()
     private val doneChapters = mutableListOf<Look>()
+    private val doneRecords = mutableListOf<Look>()
+
+    /** Chapters where a quest is left that was not won, or that could not be opened. They are for the next run. */
+    private val unfinished = mutableListOf<Look>()
 
     /** Quests that are not opened again */
     private val left = mutableListOf<Look>()
+
+    /** Whether one of them was seen on this map, or a place on it didn't open */
+    private var isLeft = false
 
     /** The one that was opened last */
     private var quest: Look? = null
@@ -275,15 +310,24 @@ class FreeQuestWalk(
             if (here() == Here.Map) {
                 if (searchMap()) return true
                 log("Nothing is left on this map")
-                chapter?.let { doneChapters += it }
-                chapter = null
-                donePlaces.clear()
+                // First, because a window over the map looks as if nothing was left on it
                 back(Here.Other)
+                chapter?.let {
+                    doneChapters += it
+                    if (isLeft) unfinished += it
+                }
+                chapter = null
+                forgetMap()
             }
             if (!openChapter()) return false
         }
 
         throw ScreenLostException("There are too many chapters")
+    }
+
+    private fun forgetMap() {
+        donePlaces.clear()
+        isLeft = false
     }
 
     // -- the quests of a place --------------------------------------------------------------------
@@ -293,7 +337,9 @@ class FreeQuestWalk(
         var before: Look? = null
         repeat(MAX_PAGES) {
             val picture = shot()
-            val found = reader.quests(picture).firstOrNull { quest -> left.none(quest.name::isLike) }
+            val (others, new) = reader.quests(picture).partition { quest -> left.any(quest.name::isLike) }
+            if (others.isNotEmpty()) isLeft = true
+            val found = new.firstOrNull()
             if (found != null) {
                 quest = found.name
                 row = found.row
@@ -348,6 +394,8 @@ class FreeQuestWalk(
             if (appears(listOf(MenuMark.CloseList), FEW_PLACE_LOOKS) != null) {
                 if (openQuest()) return true
                 back(Here.Map)
+            } else {
+                isLeft = true
             }
             donePlaces += look
         }
@@ -359,46 +407,78 @@ class FreeQuestWalk(
 
     /** Opens the map of the oldest chapter that has a number. @return `false` if there is none */
     private fun openChapter(): Boolean {
-        toMenu(MenuMark.TitleTerminal, TERMINAL)
-        tap(LIST_END)
-        screen.wait(1.seconds)
-        repeat(MAX_PAGES) {
-            waitFor(MenuMark.TitleTerminal)
-            val picture = shot()
-            // Everything above it is no chapter of the story
-            val gate = menus.find(picture, MenuMark.EntryGate)?.y
-            val columns =
-                CHAPTERS.first + screen.stage.shift(Side.Right)..CHAPTERS.last + screen.stage.shift(Side.Right)
-            val chapters = reader.badges(picture)
-                .filter { it.x in columns && it.y in CHAPTER_VIEW && (gate == null || it.y > gate) }
-                .map { it to reader.chapter(picture, it) }
-            val (badge, look) = chapters.lastOrNull { (_, look) -> doneChapters.none(look::isLike) } ?: run {
-                if (gate != null) return false
-                screen.swipe(screen.stage.x(Point(BANNER_X, 0, Side.Right)), 400, 760)
-                screen.wait(AFTER_MOVE)
-                return@repeat
-            }
-            screen.tap(screen.stage.x(Point(BANNER_X, 0, Side.Right)), badge.y + BANNER_Y)
-            screen.wait(2.seconds)
-            if (appears(listOf(MenuMark.ToTerminal), OPEN_LOOKS) != null) {
+        repeat(MAX_CHAPTERS) {
+            val (badge, look) = findChapter(::recordsWithNumber, doneRecords, goesOn = true, ::nextChapter)
+                ?: return false
+            if (openMap(badge.y + BANNER_Y) { picture -> numbers(picture).firstOrNull()?.let { it.y + BANNER_Y } }) {
+                log("Looking for free quests on a map")
                 chapter = look
-                donePlaces.clear()
-                // It moves to the last place
-                screen.wait(2.seconds)
+                forgetMap()
 
-                return openedChapter()
+                return true
             }
+            log("The banner at ${badge.y} opened no map")
             doneChapters += look
-            toMenu(MenuMark.TitleTerminal, TERMINAL)
+            unfinished += look
         }
 
         return false
     }
 
-    private fun openedChapter(): Boolean {
-        log("Looking for free quests on a map")
+    /** The numbers on the banners in a list, from the top */
+    private fun numbers(picture: MenuPicture): List<FreeQuestReader.Badge> {
+        // Everything above it is no chapter of the story
+        val gate = menus.find(picture, MenuMark.EntryGate)?.y
+        val columns = CHAPTERS.first + screen.stage.shift(Side.Right)..CHAPTERS.last + screen.stage.shift(Side.Right)
 
-        return true
+        return reader.badges(picture)
+            .filter { it.x in columns && it.y in CHAPTER_VIEW && (gate == null || it.y > gate) }
+    }
+
+    private fun nextChapter(picture: MenuPicture): Pair<FreeQuestReader.Badge, Look>? {
+        val names by lazy { chapters.read(picture) }
+
+        return numbers(picture).asReversed()
+            .filter { badge ->
+                NO_CHAPTERS.none { bannerWord(picture, it, badge.y + BANNER_Y - 60..badge.y + BANNER_Y + 60) != null }
+            }
+            .map { it to reader.chapter(picture, it) }
+            .firstOrNull { (badge, look) ->
+                val name = names.entries.firstOrNull { badge.isOn(it.value) }?.key?.toString()
+                val isDone = doneChapters.any(look::isLike)
+                if (isDone && unfinished.none(look::isLike)) note(picture, badge, name)
+
+                !isDone && !isNoted(picture, badge, name)
+            }
+    }
+
+    private fun recordsWithNumber(picture: MenuPicture): List<Record> {
+        val numbers = numbers(picture)
+
+        return records(picture).filter { record ->
+            val badge = numbers.firstOrNull { it.isOn(record.y) } ?: return@filter false
+            val name = reader.nameOf(record.look)
+            val isDone = doneRecords.any(record.look::isLike)
+            // It may be one of its chapters that is unfinished
+            if (isDone && unfinished.isEmpty()) note(picture, badge, name)
+
+            !isDone && !isNoted(picture, badge, name)
+        }
+    }
+
+    private fun FreeQuestReader.Badge.isOn(banner: Int) = abs(y + BANNER_Y - banner) < 40
+
+    /** Remembers that the number is for something else. In a chapter that goes on, the same number could soon be for a free quest. */
+    private fun note(picture: MenuPicture, badge: FreeQuestReader.Badge, name: String?) {
+        if (name == null || isNoted(picture, badge, name) || !reader.isCleared(picture, badge)) return
+        notes.save(name, NumberLook(picture, badge.x, badge.y).code)
+        log("Nothing is left in $name")
+    }
+
+    private fun isNoted(picture: MenuPicture, badge: FreeQuestReader.Badge, name: String?): Boolean {
+        val number = name?.let(notes::get) ?: return false
+
+        return NumberLook(picture, badge.x, badge.y).isLike(number)
     }
 
     private companion object {
@@ -414,11 +494,15 @@ class FreeQuestWalk(
         // How far the map goes at once, less than what is in view and free
         const val STEP_X = 800
         const val STEP_Y = 330
-        const val MAX_MOVES = 14
 
-        /** The lower end of the scroll bar */
-        val LIST_END = Point(1886, 870, Side.Right)
-        const val BANNER_X = 1400
+        /** The highest map has 17 such steps. */
+        const val MAX_MOVES = 20
+
+        /**
+         * Banners that can have a number, but have no map with free quests for Saint Quartz. Those on the globe of the Ordeal Call give
+         * something else. Its chapters have banners of their own.
+         */
+        val NO_CHAPTERS = listOf(MenuWord.RecordBanner, MenuWord.InterludeBanner, MenuWord.OrdealBanner)
 
         /** From the number of a chapter to its banner */
         const val BANNER_Y = 80

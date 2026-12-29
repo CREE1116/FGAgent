@@ -22,6 +22,7 @@ import kotlin.time.Duration
 
 class FreeQuestTest {
     private val reader = FreeQuestReader(PICTURES)
+    private val chapters = ChapterReader(BANNERS)
 
     /** The orange numbers and the free quests, by where they are */
     @TestFactory
@@ -30,6 +31,61 @@ class FreeQuestTest {
 
         assertEquals(badges, reader.badges(picture).joinToString(" | ") { "${it.x} ${it.y}" })
         assertEquals(quests, reader.quests(picture).joinToString(" | ") { "${it.x} ${it.y}" })
+    }
+
+    /** Real lists of chapters: which numbers are the same, whether the story is finished there, and the names of the records */
+    @Test
+    fun `numbers on the banners`() {
+        class Number(val file: String, val picture: MenuPicture, val badge: FreeQuestReader.Badge)
+        val numbers = (0..5).flatMap { i ->
+            val file = "records-%02d.png".format(i)
+            val picture = AccountSamples.picture(file)
+            reader.badges(picture).filter { it.x - picture.stage.shift(Side.Right) in 1770..1850 && it.y in 150..860 }
+                .map { Number(file, picture, it) }
+        }
+        val groups = mutableListOf<MutableList<Number>>()
+        for (number in numbers) {
+            val code = NumberLook(number.picture, number.badge.x, number.badge.y).code
+            val group = groups.filter { group ->
+                group.any { NumberLook(it.picture, it.badge.x, it.badge.y).isLike(code) }
+            }
+            if (group.isEmpty()) groups += mutableListOf(number) else group.single() += number
+        }
+
+        assertEquals(
+            REAL_NUMBERS,
+            groups.map { group ->
+                group.joinToString(" ") {
+                    it.file.removeSurrounding("records-", ".png") +
+                        ":" +
+                        it.badge.y
+                }
+            },
+        )
+        // The interludes of the story and the globe have no end
+        assertEquals(
+            listOf("01:765", "04:182"),
+            numbers.filter { !reader.isCleared(it.picture, it.badge) }.map {
+                it.file.removeSurrounding("records-", ".png") +
+                    ":" +
+                    it.badge.y
+            },
+        )
+    }
+
+    @Test
+    fun `names of the main records`() {
+        val finder = AccountSamples.readers.menus
+        val names = mapOf("00" to 620, "01" to 450, "04" to 450).map { (file, middle) ->
+            val picture = AccountSamples.picture("records-$file.png")
+            val shift = picture.stage.shift(Side.Right)
+            listOf(150..middle, middle..860).mapNotNull { rows ->
+                finder.find(picture, MenuWord.RecordBanner, rows, 1035 + shift..1755 + shift)
+                    ?.let { reader.nameOf(Look(picture.crop(1530 + shift, it.y - 30, 168, 60))) }
+            }
+        }
+
+        assertEquals(listOf(listOf("record_1_5", "record_1"), listOf("record_1_5", "record_1"), emptyList()), names)
     }
 
     // -- the way to them --------------------------------------------------------------------------
@@ -42,24 +98,66 @@ class FreeQuestTest {
         val isMarked get() = others > 0 || rewards.any { it > 0 }
     }
 
-    private class Chapter(vararg val places: Place) {
-        val isMarked get() = places.any { it.isMarked }
+    /** Where its banner is: on the Terminal, in the main record there, or on the Terminal too but with the globe in between */
+    private enum class At { Terminal, Record, Globe }
+
+    /** @param war its number, if it has the banner of a real chapter */
+    private class Chapter(
+        vararg val places: Place,
+        val at: At = At.Terminal,
+        val war: Int? = null,
+        val isCleared: Boolean = true,
+    ) {
+        val isMarked get() = left > 0
+        val left get() = places.sumOf { it.others + it.rewards.count { times -> times > 0 } }
+    }
+
+    private class Notes : ChapterNotes {
+        val saved = mutableMapOf<String, String>()
+        override fun get(chapter: String) = saved[chapter]
+        override fun save(chapter: String, number: String) {
+            saved[chapter] = number
+        }
     }
 
     /**
      * The Terminal, the maps of the [chapters], the newest first, and the lists of their places. Everything looks a little like
      * the game, and lies where it does there.
+     *
+     * @param hasMore whether the Terminal also has the globe and the interludes of the story, both with a number
      */
-    private class Game(private vararg val chapters: Chapter, private var chapter: Int? = null) : MapScreen {
+    private class Game(
+        private vararg val chapters: Chapter,
+        private var chapter: Int? = null,
+        private val hasMore: Boolean = false,
+    ) : MapScreen {
         override val stage = MenuStage(Drawing.WIDTH)
         private var x = 500
         private var y = 200
         private var place: Int? = null
         private var scrolled = 0
 
+        /** The list with the chapters that are finished is open. */
+        private var isInRecord = false
+
+        /** The chapter whose banner is beside the globe */
+        private var onGlobe: Int? = null
+        var records = 0
+            private set
+
+        /** The chapters whose maps were opened */
+        val maps = mutableListOf<Int>()
+
+        /** How often the list was moved to its lower end */
+        var ends = 0
+            private set
+
         /** The chapter, the place and the row of the quest whose support list is open */
         var quest: Triple<Int, Int, Int>? = null
             private set
+
+        /** The party screen that opens from the menu. It has the same button as the list of a place. */
+        var isParty = false
 
         fun win() {
             val (chapter, place, row) = quest!!
@@ -77,7 +175,18 @@ class FreeQuestTest {
             when {
                 quest != null -> Unit
 
-                chapter == null -> terminal()
+                isParty -> {
+                    paste(MENUS.getValue("title_party"), 1490, 12)
+                    paste(MENUS.getValue("close_list"), 37, 28)
+                }
+
+                chapter == null && onGlobe != null -> {
+                    paste(MENUS.getValue("title_ordeal"), 1643, 10)
+                    paste(MENUS.getValue("go_back"), 105, 42)
+                    banner(onGlobe!!, 300)
+                }
+
+                chapter == null -> list()
 
                 place == null -> map(chapter)
 
@@ -94,21 +203,69 @@ class FreeQuestTest {
             }
         }.toPicture()
 
-        private fun Drawing.terminal() {
-            paste(MENUS.getValue("title_terminal"), 1650, 8)
-            val gate = MENUS.getValue("entry_gate")
-            if (gateY() > 130) paste(gate, 1450, gateY())
-            chapters.forEachIndexed { i, it ->
+        private fun chaptersAt(vararg at: At) = chapters.indices.filter { chapters[it].at in at }
+
+        /** The chapters by their number, and the others by the words on them, from the top */
+        private val banners: List<Any>
+            get() = if (isInRecord) {
+                chaptersAt(At.Record)
+            } else {
+                buildList {
+                    if (hasMore) add("banner_ordeal")
+                    addAll(chaptersAt(At.Terminal, At.Globe))
+                    if (chaptersAt(At.Record).isNotEmpty()) add("banner_record")
+                    if (hasMore) add("banner_interlude")
+                }
+            }
+
+        private fun Drawing.list() {
+            if (isInRecord) {
+                paste(MENUS.getValue("title_record"), 1452, 4)
+                paste(MENUS.getValue("close_list"), 37, 28)
+            } else {
+                paste(MENUS.getValue("title_terminal"), 1650, 8)
+                if (300 - scrolled > 130) paste(MENUS.getValue("entry_gate"), 1450, 300 - scrolled)
+            }
+            banners.forEachIndexed { i, it ->
                 val y = bannerY(i)
-                if (y !in 150..1000) return@forEachIndexed
-                pattern(1000 + i, 1100, y - 60, 640, 120)
-                if (it.isMarked) badge(1808, y - 80)
+                if (y in 150..1000) banner(it, y)
             }
         }
 
-        private fun gateY() = 300 - scrolled
-        private fun bannerY(i: Int) = 560 + 254 * i - scrolled
-        private val lastScroll get() = maxOf(0, bannerY(chapters.lastIndex) + scrolled - 800)
+        private fun Drawing.banner(what: Any, y: Int) {
+            if (what is Int) {
+                val chapter = chapters[what]
+                val bar = chapter.war?.let { BANNERS.getValue("$it") }
+                if (bar ==
+                    null
+                ) {
+                    pattern(1000 + what, 1100, y - 60, 640, 120)
+                } else {
+                    paste(bar, 1047, y - bar.height * 3 / 2, 3.0)
+                }
+                if (chapter.isMarked) badge(1808, y - 80, chapter.left)
+                if (chapter.isCleared) ribbon(y)
+            } else {
+                val word = MENUS.getValue(what as String)
+                val left = if (what == "banner_record") chaptersAt(At.Record).sumOf { chapters[it].left } else 7
+                fill(1050..1740, maxOf(y - 60, 0)..minOf(y + 60, 1079), 90, 60, 20)
+                if (what == "banner_record") {
+                    paste(word, 1188, y - word.height / 2)
+                    paste(PICTURES.getValue("record_1"), 1530, y - 30, 1.5)
+                } else {
+                    paste(word, 1390 - word.width / 2, y - word.height / 2)
+                }
+                if (left > 0) badge(1808, y - 80, left)
+                ribbon(y)
+            }
+        }
+
+        private fun Drawing.ribbon(y: Int) = paste(PICTURES.getValue("clear"), 1597, y + 62, 1.5)
+
+        private fun bannerY(i: Int) = (if (isInRecord) 280 else 560) + 254 * i - scrolled
+
+        /** The list can be moved until the last banner is at the upper end. */
+        private val lastScroll get() = maxOf(0, bannerY(banners.lastIndex) + scrolled - 280)
 
         private fun Drawing.map(chapter: Int) {
             for (row in 0..13) {
@@ -131,19 +288,28 @@ class FreeQuestTest {
                 pattern(chapter * 50 + i, left - 70, top - 60, 140, 100)
                 if (it.isMarked) badge(left + 78, top - 58)
             }
-            paste(MENUS.getValue("to_terminal"), 37, 28)
+            if (chapters[chapter].at == At.Globe) {
+                paste(MENUS.getValue("go_back"), 105, 42)
+            } else {
+                paste(MENUS.getValue("to_terminal"), 37, 28)
+            }
             // Presents that wait
             badge(660, 900)
         }
 
-        private fun Drawing.badge(x: Int, y: Int) {
+        /** @param count the number, which is only as many lines */
+        private fun Drawing.badge(x: Int, y: Int, count: Int = 1) {
             for ((radius, color) in listOf(34 to intArrayOf(250, 250, 250), 29 to intArrayOf(20, 100, 235))) {
                 for (row in -radius..radius) {
                     val half = sqrt((radius * radius - row * row).toDouble()).toInt()
                     fill(maxOf(x - half, 0)..minOf(x + half, Drawing.WIDTH - 1), y + row..y + row, *color)
                 }
             }
-            fill(x - 3..x + 3, y - 12..y + 12, 250)
+            val lines = minOf(count, 3)
+            repeat(lines) { i ->
+                val left = x - 3 + 5 * (2 * i - lines + 1)
+                fill(left..left + 5, y - 12..y + 12, 250)
+            }
         }
 
         private fun Drawing.pattern(seed: Int, left: Int, top: Int, width: Int, height: Int) {
@@ -164,18 +330,36 @@ class FreeQuestTest {
             when {
                 quest != null -> error("The quest is open already")
 
-                chapter == null -> if (x > 1870) {
-                    scrolled = lastScroll
+                isParty -> {
+                    check(isBack)
+                    isParty = false
+                }
+
+                chapter == null && onGlobe != null -> if (isBack) {
+                    onGlobe = null
                 } else {
-                    val banner = chapters.indices.single { abs(bannerY(it) - y) < 40 }
-                    this.chapter = banner
-                    this.x = 500
-                    this.y = 200
+                    check(abs(y - 300) < 40)
+                    openMap(onGlobe!!)
+                }
+
+                chapter == null -> when {
+                    x > 1870 -> {
+                        scrolled = lastScroll
+                        ends++
+                    }
+
+                    isBack -> {
+                        check(isInRecord) { "These are the news" }
+                        isInRecord = false
+                        scrolled = before
+                    }
+
+                    else -> tapBanner(banners[banners.indices.single { abs(bannerY(it) - y) < 40 }])
                 }
 
                 place == null -> if (isBack) {
                     this.chapter = null
-                    scrolled = 0
+                    if (onGlobe == null && !isInRecord) scrolled = 0
                 } else {
                     this.place = chapters[chapter].places.indexOfFirst {
                         abs(it.x - this.x - x) < 50 && abs(it.y - this.y - y) < 40
@@ -186,6 +370,33 @@ class FreeQuestTest {
 
                 else -> quest = Triple(chapter, place, (y - 200) / 282)
             }
+        }
+
+        /** How far the Terminal was moved when the record was opened */
+        private var before = 0
+
+        private fun tapBanner(what: Any) {
+            when {
+                what == "banner_record" -> {
+                    isInRecord = true
+                    records++
+                    before = scrolled
+                    scrolled = 0
+                }
+
+                what !is Int -> error("There are no free quests behind $what")
+
+                chapters[what].at == At.Globe -> onGlobe = what
+
+                else -> openMap(what)
+            }
+        }
+
+        private fun openMap(chapter: Int) {
+            this.chapter = chapter
+            maps += chapter
+            x = 500
+            y = 200
         }
 
         override fun swipe(x: Int, fromY: Int, toY: Int) {
@@ -201,7 +412,8 @@ class FreeQuestTest {
         override fun wait(duration: Duration) = Unit
     }
 
-    private fun walk(game: Game) = FreeQuestWalk(game, AccountSamples.readers.menus, reader, { }) { game.quest != null }
+    private fun walk(game: Game, notes: Notes = Notes()) =
+        FreeQuestWalk(game, AccountSamples.readers.menus, reader, chapters, notes, { }) { game.quest != null }
 
     /** Every quest until its reward is there, on one map after the other, the oldest first */
     @Test
@@ -223,6 +435,92 @@ class FreeQuestTest {
         }
 
         assertEquals(listOf(Triple(2, 0, 1), Triple(2, 0, 1), Triple(2, 2, 0), Triple(0, 0, 0)), opened)
+    }
+
+    /** It must not be taken for the quests of a place, from where the way back leads to a map. */
+    @Test
+    fun `starts at the parties`() {
+        val game = Game(Chapter(Place(700, 500, mutableListOf(1)))).apply { isParty = true }
+
+        assertTrue(walk(game).open())
+        assertEquals(Triple(0, 0, 0), game.quest)
+    }
+
+    /** The chapters of a finished part are in a list of their own, and those of the Ordeal Call behind the globe. */
+    @Test
+    fun `chapters that are not on the Terminal itself`() {
+        val game = Game(
+            Chapter(Place(1000, 600, mutableListOf(1)), at = At.Globe),
+            Chapter(Place(900, 500, mutableListOf(0))),
+            Chapter(Place(1000, 600, mutableListOf(1)), at = At.Record),
+            Chapter(Place(700, 500, mutableListOf(0)), at = At.Record),
+            Chapter(Place(700, 500, mutableListOf(0)), at = At.Record),
+            // Something is left there, but no free quest
+            Chapter(Place(1300, 700, mutableListOf(0), others = 1), at = At.Record),
+            hasMore = true,
+        )
+        val walk = walk(game)
+        val opened = mutableListOf<Triple<Int, Int, Int>>()
+        while (walk.open()) {
+            opened += game.quest!!
+            game.win()
+        }
+
+        assertEquals(listOf(Triple(2, 0, 0), Triple(0, 0, 0)), opened)
+        // It goes on where it was, instead of from the oldest chapter on
+        assertEquals(1, game.records)
+        assertEquals(2, game.ends)
+    }
+
+    /** What is left there is no free quest, so the next run does not look at it again, until the number changes. */
+    @Test
+    fun `chapters are remembered`() {
+        fun other() = Place(1300, 700, mutableListOf(0), others = 1)
+        val inRecord = Chapter(other(), Place(700, 500, mutableListOf(1)), at = At.Record, war = 106)
+        val goesOn = Chapter(other(), war = 302, isCleared = false)
+        val all =
+            arrayOf(
+                goesOn,
+                Chapter(other(), war = 301),
+                inRecord,
+                Chapter(Place(700, 500, mutableListOf(0)), at = At.Record),
+            )
+        val notes = Notes()
+        val first = Game(*all)
+        val walk = walk(first, notes)
+        assertTrue(walk.open())
+        first.win()
+        assertFalse(walk.open())
+        assertEquals(setOf("106", "301", "record_1"), notes.saved.keys)
+
+        val second = Game(*all)
+        assertFalse(walk(second, notes).open())
+        assertEquals(0, second.records)
+        assertEquals(listOf(0), second.maps)
+
+        inRecord.places[1].rewards[0] = 1
+        val third = Game(*all)
+        assertTrue(walk(third, notes).open())
+        assertEquals(Triple(2, 1, 0), third.quest)
+    }
+
+    @Test
+    fun `a chapter with a quest that was lost is not remembered`() {
+        val all =
+            arrayOf(
+                Chapter(Place(1000, 600, mutableListOf(1)), war = 301),
+                Chapter(Place(1000, 600, mutableListOf(1)), war = 201),
+            )
+        val notes = Notes()
+        val game = Game(*all)
+        val walk = walk(game, notes)
+        assertTrue(walk.open())
+        walk.leaveOut()
+        game.lose()
+        assertTrue(walk.open())
+        game.win()
+        assertFalse(walk.open())
+        assertEquals(emptySet(), notes.saved.keys)
     }
 
     /** The button for the news on the Terminal looks like the one of a list, except for the word on it. */
@@ -364,5 +662,7 @@ class FreeQuestTest {
     private companion object {
         val PICTURES by lazy { AccountSamples.pictures("free_quests") }
         val MENUS by lazy { AccountSamples.pictures("account") }
+        val REAL_NUMBERS = listOf("00:668 01:513 05:262", "01:765", "02:282 03:284 04:687", "04:182", "04:434")
+        val BANNERS by lazy { AccountSamples.pictures("banners") }
     }
 }

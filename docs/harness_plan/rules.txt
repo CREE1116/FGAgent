@@ -1,0 +1,53 @@
+HARNESS: harness classes take CheckedModels and never Models, OnnxBattlePolicy, DeckNet, GrowthNet, a planner or an action number. It never sends a list of candidate parties and never needs win, winNow, note or notes: these are shown or logged, and nothing in the app is decided or parsed from them.
+
+HARNESS, start: prepare() is called before the first tap. If it throws, the run ends as NotReady, as today with a broken battle model.
+
+HARNESS, invalid answers: every answer is checked before anything is tapped for it. One that breaks a rule is never repaired or half used. It counts as no answer (NoAnswerException), just like an IllegalArgumentException of the model.
+
+HARNESS, broken model: any other exception from lookFor, party or next is not caught and ends the run as Unexpected, as today when Sheba or Trismegistus can't be loaded or run. The app must not go on without its party model unnoticed. Only act turns every exception into no answer, because a battle can't wait.
+
+HARNESS, what now: legal comes from AiBattleState.legalActions() and is never empty; with nothing legal it does not ask. It asks for one action at a time and looks at the screen again after each. On the card screen only cards and Noble Phantasms are legal, and it asks three times with the cards so far in state.selected.
+
+HARNESS, no answer to what now: during skills it goes on to the cards; on the card screen it plays by priority and counts a fallback turn.
+
+HARNESS, who fights: up to three questions, each simpler than the one before, until lookFor has an answer. (1) The battle, with mayChange = true and storyParty as current, or the fixed party with mayChange = false. (2) The battle with the party that goes as it is, mayChange = false. (3) battle = null with whatever is known of the party. This is the order of StoryParties.chooser() today. Battles with rules for the party are not asked about.
+
+HARNESS, friends: party() gets those who are new in view with canLookOn = true, and at the end everybody who was seen with canLookOn = false. While looking, no answer means to look on. At the end it means the strongest friend, and the party stays.
+
+HARNESS, empty members mean that the party stays, also when mayChange is true. The harness then does what it does for a fixed party (look()): it only shows the party and looks who is in it. It opens no servant list, drags no card and saves nothing.
+
+HARNESS, the party is asked for again with only the picked friend if the game shows another cost limit, or if somebody has changed the party. No answer means what a failing planner means today: too expensive, so the old party goes, or the plan from before is put in. Empty members mean that the party that is in the game now goes.
+
+HARNESS, CHECK lookFor: there are tabs, None is not among them, and none comes twice.
+
+HARNESS, CHECK party: the friend was offered. Members are empty, or mayChange is true and there are 2 to 5, nobody twice, all owned with exactly the level in account.servants, enough copies of each Craft Essence (counted separately for fully limit broken ones and the others), and the cost is within partyLimit if that is known.
+
+HARNESS, CHECK next: raising a level and farming embers or QP need mayRaise; ascending, skills and training grounds need mayUseMaterials; the servant is owned; the skill is one of openSkills(), so not locked and below 9, as the last level takes Crystallized Lore; a summon needs `summon`. After a win only Fight and raising are possible.
+
+HARNESS, summons: `summon` is the one kind that comes next in the order of the player (Friend Points before Saint Quartz), and null after a win, after 3 summons for a battle or if nothing is allowed. With banners it is always SaintQuartz. The harness only asks with banners if there is enough quartz and at least one banner was read. Any step but Summon then means that none is worth it: nothing is spent, that step is not carried out, quartz counts as used up for this run, the screen is left, and the harness asks again.
+
+HARNESS, no answer to what next: the run ends with the reason, as an exception of the planner does today, also with banners given. After a defeat this comes before withdrawing, so the lost battle is still on the screen.
+
+HARNESS, limits that no answer changes: 3 refused actions per turn, maxDefeats, 12 steps before a try, 3 raises after a win, 3 summons per battle, the same servant fails twice = stop, daily quests only below a level that was lost (it lowers maxLevel by itself).
+
+SAFETY: the contract has no word for purchases, selling or burning servants and Craft Essences, Holy Grails, Crystallized Lore, Command Spells or going on after a defeat, and none may be added.
+
+SAFETY: Saint Quartz needs all of these: the player's switch, no Friend Points left to use first if those are allowed, enough quartz read from the screen, a banner that was read from the screen, and the check of the switch right before the tap (StoryComeback.summonEleven). RaiseWalk.checkCost refuses Crystallized Lore on its own.
+
+MODEL: answers from the question alone. The same question may come twice, and an answer may not be carried out. What it remembers may make it quicker or steadier, but the answer has to be valid without it. party() has to work without lookFor() before it.
+
+MODEL: act returns one of legal. party returns null only if canLookOn, and leaves members empty if mayChange is false. Members are own servants only: the friend is not listed there, but an own servant may be the same one as the friend.
+
+MODEL: if it can't answer, it throws IllegalArgumentException with a readable reason. It never makes up a default action. Everything else that it throws counts as broken.
+
+MODEL: summons only if no way of raising that is allowed would help, and with quartz only if somebody who is picked up helps in this battle. The text of the player's switch promises that, and the harness can't check it.
+
+MODEL: every question returns or throws within a fixed time, because the stop button can't interrupt a call. An adapter for a model outside Kotlin brings its own time limit, and turns a native library that can't be loaded (an Error, not an Exception) into an exception in prepare().
+
+MODEL: knows no screens, coordinates, settings or Android. It may look up its own data by servant number, Craft Essence number and battle key.
+
+MODEL, notes: harness/checks/run_log.py reads the texts of the current party model ("지금 파티는 ...", "파티: 바꿈", "예상 승률 N%", "방금 키운"). The app does not need them, but with a model that writes others the checks party_changes and forecasts find less.
+
+UNKNOWN VALUES: null means not known, never zero. Servants, Craft Essences, items, traits, buffs and battles that a model does not know are left out, and it still answers for the others. AiBattleState is the exception: nothing in it can be unknown, so the harness fills in what its comments say (unread HP = full, unread NP after the first turn = 0, a locked skill = cooldown 99). Buffs are those of passives, Craft Essences and used skills only: effects of Noble Phantasms and of enemies are missing.
+
+BOTH: the document, the Kotlin types, FakeModels and the tests change in one commit. Harness tests use FakeModels; only tests of the adapter open ONNX files.

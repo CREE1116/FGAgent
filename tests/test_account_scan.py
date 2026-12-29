@@ -22,10 +22,12 @@ class ListPhone:
     """A phone that shows a list of tiles and scrolls like the game.
 
     `short`: how many pixels the scroll bar stays away from its end. `handle`: length of its handle. `same`: rows that look
-    like the one before.
+    like the one before. `dark`: tiles that cannot be chosen.
     """
 
-    def __init__(self, layout, rows, scrolled=0.0, slide=list_scroll.SLIDE, ignored=(), *, short=0, has_bar=True, same=(), handle=75):
+    def __init__(self, layout, rows, scrolled=0.0, slide=list_scroll.SLIDE, ignored=(), *, short=0, has_bar=True, same=(), handle=75,
+                 dark=()):
+        self.dark = set(dark)
         self.layout, self.rows, self.offset, self.slide, self.ignored = layout, rows, scrolled, slide, ignored
         self.short, self.has_bar, self.handle = short, has_bar, handle
         random = np.random.default_rng(1)
@@ -55,6 +57,9 @@ class ListPhone:
                 part = view[max(y + 30, 0) : max(y + 170, 0), x + 4 : x + sl.TILE_W - 4]
                 part[:] = self.portraits[r][c][140 - part.shape[0] if y < 0 else 0 :][: part.shape[0]]
                 view[max(y + 181, 0) : max(y + 198, 0), x + 4 : x + 180] = sl.METALS["gold"]
+                if r * self.layout.columns + c in self.dark:
+                    tile = view[max(y, 0) : max(y + sl.TILE_H, 0), x : x + sl.TILE_W]
+                    tile[:] = (tile * 0.41).round()
         image = cv2.resize(view, (1920, 1080), interpolation=cv2.INTER_NEAREST)
         image[:start] = image[end:] = (120, 90, 40)
         bar = self.layout.bar_x
@@ -103,6 +108,15 @@ def rows_seen(phone, layout):
             assert abs((phone.first - phone.offset) / layout.zoom + sl.PITCH_Y * row - t.y) <= 3
             seen.add(row)
     return seen
+
+
+@pytest.mark.parametrize("layout", [SKILL_LIST, APPEND_LIST])
+@pytest.mark.parametrize("dark", [range(99), range(17), set(range(99)) - {9}], ids=["all", "the first ones", "all but one"])
+def test_servants_with_every_skill_at_10_are_part_of_the_list(layout, dark):
+    """A strong account begins with them. The game shows them darker, and once nothing was found."""
+    assert rows_seen(ListPhone(layout, 9, 500, dark=dark), layout) == set(range(9))
+    tiles = sl.find_tiles(sl.tile_view(ListPhone(layout, 9, dark=dark).screenshot(), layout), layout)
+    assert [(t.metal, t.dark) for t in tiles] == [("gold", i in dark) for i in range(len(tiles))]
 
 
 @pytest.mark.parametrize("rows", [1, 4, 5, 6, 8, 11])

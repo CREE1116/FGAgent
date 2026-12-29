@@ -1,5 +1,7 @@
 package io.github.fate_grand_automata.scripts.ai
 
+import io.github.fate_grand_automata.scripts.ai.laplace.ActionMask56
+import io.github.fate_grand_automata.scripts.ai.laplace.index
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -7,7 +9,7 @@ import kotlin.test.assertFailsWith
 class AiActionTest {
     @Test
     fun everyActionKeepsItsNumber() {
-        val actions = List(ActionMask56.SIZE) { AiAction.decode(it) }
+        val actions = List(ActionMask56.SIZE) { ActionMask56.decode(it) }
 
         assertEquals(List(ActionMask56.SIZE) { it }, actions.map { it.index })
         assertEquals(ActionMask56.SIZE, actions.toSet().size)
@@ -31,12 +33,12 @@ class AiActionTest {
             55 to AiAction.NoblePhantasm(servantIdx = 2),
         )
 
-        assertEquals(expected, expected.mapValues { AiAction.decode(it.key) })
+        assertEquals(expected, expected.mapValues { ActionMask56.decode(it.key) })
     }
 
     @Test
     fun otherNumbersAreRefused() {
-        assertFailsWith<IllegalArgumentException> { AiAction.decode(-1) }
-        assertFailsWith<IllegalArgumentException> { AiAction.decode(ActionMask56.SIZE) }
+        assertFailsWith<IllegalArgumentException> { ActionMask56.decode(-1) }
+        assertFailsWith<IllegalArgumentException> { ActionMask56.decode(ActionMask56.SIZE) }
     }
 }

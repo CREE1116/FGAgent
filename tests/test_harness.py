@@ -33,7 +33,7 @@ from harness.device import AdbDevice, DeviceError, ImageDevice, find_adb, pick_s
 from harness.executor import Executor, ScreenLost
 from harness.face_cache import DEFAULT_DIR as FACES
 from harness.fallback import choose_cards
-from harness.geometry import Geometry, Point, Region
+from harness.geometry import SCRIPT_TO_IMAGE, Geometry, Point, Region
 from harness.locations import Locations
 from harness.loop import BattleLoop
 from harness.navigator import Navigator
@@ -45,7 +45,8 @@ from harness.recorder import FrameRecorder
 from harness.state import CARD_TEMPLATES, MINI_FACE_SIMILARITY, NEVER_READY, BattleState, Hand, HandCard
 from harness.story_menu import BELOW
 from harness.vision import (
-    ASSETS, DigitReader, Frame, dialog_kind, has_recommended_support_tab, is_apple, is_loading, load_template,
+    ASSETS, MIN_SIMILARITY, MIN_START_QUESTION, DigitReader, Frame, dialog_kind, has_recommended_support_tab, is_apple,
+    is_loading, load_template,
     mini_card_owner, party_dot, read_enemy_gauge, read_mini_hand_colors, screen_name, skill_look, support_tabs_shown,
 )
 from sheba.servant_lookup import find_servant
@@ -1771,6 +1772,25 @@ def test_a_quest_that_asks_before_it_starts_is_started(size, question):
     result = navigate(world, "story").run()
     assert (result.outcome, result.runs, world.started) == ("out_of_ap", 1, 2)
     assert world.log == ["skip", "all:0", "battle"]
+
+
+@pytest.mark.parametrize("question", ["start_question", "start_scene_question"])
+def test_the_question_is_known_when_a_bright_picture_shines_through_its_window(question):
+    world = QuestionWorld(size=(2340, 1080), question=question)
+    world.asks = True
+    img = world.screenshot()
+    words, area = load_template(question, "Kr"), world.loc.start_question
+    # Letters keep their brightness, and what is around them gets that of the picture behind the window, which has edges
+    x, y = (round(v * SCRIPT_TO_IMAGE) for v in (area.center.x - words.shape[1], area.center.y - words.shape[0]))
+    behind = np.where(np.arange(words.shape[1]) // 60 % 2, 185, 105).astype(np.uint8)
+    scale = img.shape[0] / 720
+    letters = cv2.resize(np.maximum(words, behind), None, fx=scale, fy=scale, interpolation=cv2.INTER_LINEAR)
+    top, left = round(y * scale), round(x * scale)
+    img[top : top + letters.shape[0], left : left + letters.shape[1]] = letters[..., None]
+    frame = Frame(img, "Kr")
+    score = frame.score(words, area)[0]
+    assert MIN_START_QUESTION < score < MIN_SIMILARITY
+    assert screen_name(frame, world.loc) == "start_question"
 
 
 def test_a_question_without_the_known_button_is_left_alone():

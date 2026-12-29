@@ -361,7 +361,7 @@ class SummonWalkTest {
             phone.walk().leave()
             phone.walk().open()
             assertEquals(PICKUPS + listOf(emptyList()), phone.walk().pickups(), "$width")
-            assertEquals(63, phone.walk().summonEleven(PICKUPS[1]), "$width")
+            assertEquals(63, phone.walk().summonEleven(PICKUPS[1]) { true }, "$width")
             assertEquals(listOf(0, 2000, 30), phone.rolls.map { it.second })
             phone.walk().leave()
             assertEquals("terminal", phone.at)
@@ -415,7 +415,7 @@ class SummonWalkTest {
     fun `eleven with quartz`() {
         val phone = SummonPhone(banners = PICKUPS + listOf(emptyList()))
 
-        assertEquals(63, phone.walk().summonEleven(PICKUPS[1]))
+        assertEquals(63, phone.walk().summonEleven(PICKUPS[1]) { true })
         assertEquals(listOf(PICKUPS[1] to 30), phone.rolls)
         assertEquals(44_210, phone.points)
         phone.walk().leave()
@@ -432,10 +432,20 @@ class SummonWalkTest {
             SummonPhone().apply { banner = 0 } to PICKUPS[0],
             SummonPhone(fullAfter = 0) to PICKUPS[0],
         )) {
-            assertFailsWith<ScreenLostException> { phone.walk().summonEleven(pickup) }
+            assertFailsWith<ScreenLostException> { phone.walk().summonEleven(pickup) { true } }
             assertEquals(emptyList(), phone.rolls)
         }
-        assertFailsWith<IllegalArgumentException> { SummonPhone().walk().summonEleven(emptyList()) }
+        assertFailsWith<IllegalArgumentException> { SummonPhone().walk().summonEleven(emptyList()) { true } }
+    }
+
+    /** The way to the banner takes long enough to switch it off meanwhile. */
+    @Test
+    fun `quartz is not spent if the player forbids it on the way`() {
+        val phone = SummonPhone()
+
+        assertFailsWith<ScreenLostException> { phone.walk().summonEleven(PICKUPS[0]) { phone.at != "dialog" } }
+        assertEquals(emptyList(), phone.rolls)
+        assertEquals("banner", phone.at)
     }
 
     private companion object {

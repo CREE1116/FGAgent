@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+from . import mystic_codes
 from .account_scan import SIMULATED_CES, is_scanned
 from .config import APPLES, SPENDABLE, STOPS, SUPPORT_TABS, BridgeConfig, Config, ConfigError, DelayConfig, parse_config
 from .face_cache import DEFAULT_DIR, load_faces
@@ -143,6 +144,7 @@ SETTINGS: list[dict[str, Any]] = [
     {"id": "play", "title": "진행", "place": "app", "items": [
         _number("recommended_party", "추천 파티를 넣을 자리", "게임의 파티 번호(1~15). 이 자리에 있던 파티는 추천 파티로 바뀝니다", low=1, high=15),
         _switch("story.auto_party", "스토리에서 파티 자동 편성", "전투마다 AI가 프렌드와 내 서번트를 골라 위 자리에 넣고 출격합니다. 계정을 먼저 읽어 두어야 합니다"),
+        _switch("story.auto_mystic_code", "마스터 예장 자동 선택", "파티를 넣을 때, 가진 마스터 예장 중 가장 좋은 것을 그 파티에 입힙니다. 끄면 입고 있던 것을 그대로 씁니다"),
         _number("story.max_defeats", "스토리에서 지면 다시 도전", "한 전투에서 이 횟수까지, 철수하고 AI가 고른 대로 키우거나 모은 뒤 다시 도전합니다. 0이면 바로 멈춥니다",
                 high=20),
         _choice("policy.spend", "AI가 스스로 써도 되는 것", SPEND_NAMES, "끈 것은 어떤 기능도 쓰지 않습니다", many=True),
@@ -329,7 +331,7 @@ class App:
         """The roster, ready to be shown. `exists` is false until something was scanned or entered."""
         if not self.roster_path.is_file():
             return {"exists": False, "servants": [], "materials": {}, "ces": [], "resources": {}, "items": [],
-                    "updated": None}
+                    "mystic_codes": [], "updated": None}
         from sheba.servant_lookup import find_servant
 
         roster, faces = load_roster(self.roster_path), self._faces()
@@ -339,7 +341,8 @@ class App:
                 for e in roster.get("_unsupported_servants", ())]
         return {"exists": True, "servants": out, "ces": self._ces(roster),
                 "materials": {**roster.get("_materials", {}), "ce_exp": roster.get("_ce_exp", {})},
-                "resources": roster.get("_resources", {}), "items": roster.get("_items", []), "updatable": is_scanned(roster),
+                "resources": roster.get("_resources", {}), "items": roster.get("_items", []),
+                "mystic_codes": [mystic_codes.NAMES[key] for key in mystic_codes.PRIORITY if key in mystic_codes.owned(roster)], "updatable": is_scanned(roster),
                 "updated": self.roster_path.stat().st_mtime}
 
     @staticmethod

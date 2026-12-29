@@ -2,20 +2,20 @@ package io.github.fate_grand_automata.ui.laplace
 
 import io.github.fate_grand_automata.data.GameData
 import io.github.fate_grand_automata.prefs.core.PrefsCore
+import io.github.fate_grand_automata.scripts.ai.sheba.DECK_SIZE
+import io.github.fate_grand_automata.scripts.ai.sheba.Deck
+import io.github.fate_grand_automata.scripts.ai.sheba.DeckLimit
+import io.github.fate_grand_automata.scripts.ai.sheba.DeckPlan
+import io.github.fate_grand_automata.scripts.ai.sheba.DeckPlanner
+import io.github.fate_grand_automata.scripts.ai.sheba.DeckRoster
+import io.github.fate_grand_automata.scripts.ai.sheba.DeckUpgrade
+import io.github.fate_grand_automata.scripts.ai.sheba.FRONT_SIZE
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthAdvice
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthPlanner
 import io.github.fate_grand_automata.scripts.fgagent.account.CardInfo
-import io.github.fate_grand_automata.scripts.fgagent.decks.DECK_SIZE
-import io.github.fate_grand_automata.scripts.fgagent.decks.Deck
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckCeKey
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckLimit
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckPlan
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckPlanner
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckQuest
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckRoster
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckServant
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckUpgrade
-import io.github.fate_grand_automata.scripts.fgagent.decks.FRONT_SIZE
-import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthAdvice
-import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthPlanner
 import io.github.fate_grand_automata.scripts.fgagent.party.AiParty
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyCosts
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyException
@@ -60,9 +60,21 @@ class MockBattle @Inject constructor(
 
     /** The quest whose party the user wants to have in the game */
     private var asked = ""
+        get() = field.takeIf { askedFor == accounts.chosen.id }.orEmpty()
+        set(value) {
+            field = value
+            askedFor = accounts.chosen.id
+        }
+    private var askedFor = 0
 
     /** The quest whose party was put there last, and how that went */
     private var ended: Pair<String, String>? = null
+        get() = field?.takeIf { endedFor == accounts.chosen.id }
+        set(value) {
+            field = value
+            endedFor = accounts.chosen.id
+        }
+    private var endedFor = 0
 
     /** Whether a party is being put into the game right now */
     @Volatile

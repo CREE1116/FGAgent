@@ -1,0 +1,167 @@
+package io.github.fate_grand_automata.scripts.safety
+
+import io.github.fate_grand_automata.scripts.IImageLoader
+import io.github.fate_grand_automata.scripts.Images
+import io.github.fate_grand_automata.scripts.hud.GrayImage
+import io.github.fate_grand_automata.scripts.hud.mean
+import io.github.fate_grand_automata.scripts.locations.Locations
+import io.github.lib_automata.Clicker
+import io.github.lib_automata.ExitManager
+import io.github.lib_automata.Location
+import io.github.lib_automata.Pattern
+import io.github.lib_automata.PlatformImpl
+import io.github.lib_automata.RealClicker
+import io.github.lib_automata.RealSwiper
+import io.github.lib_automata.Region
+import io.github.lib_automata.ScreenshotManager
+import io.github.lib_automata.Swiper
+import io.github.lib_automata.Transformer
+import io.github.lib_automata.dagger.ScriptScope
+import javax.inject.Inject
+import javax.inject.Provider
+import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
+
+/** This tap could cost Saint Quartz or Command Spells. Nothing was tapped, and nobody may catch it and go on. */
+class ForbiddenTapException(message: String) : IllegalStateException(message)
+
+/** @param brightness of what is there, compared to the picture that was looked for */
+class Seen(val region: Region, private val brightness: Double) {
+    /** By a dialog. What lies under one has 0.4. */
+    val isCovered get() = brightness < 0.7
+}
+
+/** What the screen shows right now. Each look takes one screenshot, however much is looked for in it. */
+@ScriptScope
+class FenceEyes @Inject constructor(
+    private val screenshots: ScreenshotManager,
+    private val transform: Transformer,
+    private val images: IImageLoader,
+    private val platform: PlatformImpl,
+) {
+    fun look(): (Images, Region) -> Seen? {
+        // It belongs to the ScreenshotManager, which closes it
+        val screen = screenshots.getScreenshot()
+
+        return { image, place ->
+            val picture = images[image]
+
+            // What the player has set may be lower, but a high value there must not turn the fence off
+            val least = minOf(platform.prefs.minSimilarity, if (image == Images.Stamina) 0.7 else 0.8)
+
+            screen.crop(transform.toImage(place)).use { part ->
+                part.findBestMatch(picture, least)?.let { match ->
+                    Seen(
+                        transform.fromImage(match.region) + place.location,
+                        part.crop(match.region).use { it.brightness() } / picture.brightness(),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun Pattern.brightness() = GrayImage.of(pixels()).mean()
+}
+
+/**
+ * The last line of defence, right before every tap: on the screen of a defeat only what withdraws may be tapped, and in the
+ * window for AP not the row of Saint Quartz. All other screens are not restricted, and whoever taps still has to know what is
+ * there.
+ *
+ * It is `GuardedDevice` of `harness/policy.py` in FGAgent, but doesn't care which apples are eaten.
+ */
+@ScriptScope
+class TapFence @Inject constructor(
+    // They need the Clicker themselves
+    private val places: Provider<Locations>,
+    private val eyes: FenceEyes,
+    private val exitManager: ExitManager,
+) {
+    private val locations get() = places.get()
+
+    /** Withdraw was tapped, so the dialog over it asks for that. The others there have OK in the same place. */
+    private var isWithdrawing = false
+
+    /** @throws ForbiddenTapException if one of these must not be tapped now */
+    fun check(vararg taps: Location) {
+        // The dialog may still be opening
+        repeat(LOOKS) { looks ->
+            if (looks > 0) exitManager.wait(LOOK_WAIT)
+            if (allows(eyes.look(), taps)) return
+        }
+
+        throw ForbiddenTapException(
+            "Refused to tap ${taps.joinToString()}: it could cost Saint Quartz or Command Spells",
+        )
+    }
+
+    private fun allows(find: (Images, Region) -> Seen?, taps: Array<out Location>): Boolean {
+        val answers = listOf(
+            around(locations.withdrawAcceptClick, 300, 100),
+            around(locations.withdrawCloseClick, 300, 120),
+        )
+        val withdraw = find(Images.Withdraw, locations.withdrawRegion)
+            ?: return find(Images.Stamina, locations.staminaScreenRegion).let { quartz ->
+                // The button can be hidden for a moment between the dialogs
+                if (taps.any { tap -> answers.none { tap in it } }) isWithdrawing = false
+                quartz == null || taps.none { it in rowOf(quartz) }
+            }
+        val button = around(withdraw.region.center, 400, 120)
+
+        if (!withdraw.isCovered) {
+            return taps.all { it in button }.also { if (it) isWithdrawing = true }
+        }
+
+        if (isWithdrawing && taps.all { tap -> (answers + button).any { tap in it } }) return true
+        val retry = around(locations.retryRegion.center, 300, 120)
+
+        return taps.all { it in retry } && find(Images.Retry, locations.retryRegion) != null
+    }
+
+    private fun rowOf(quartz: Seen) = with(locations) {
+        Region(-700, quartz.region.center.y - 140, 1390, 280).xFromCenter()
+    }
+
+    private fun around(at: Location, width: Int, height: Int) =
+        Region(at.x - width / 2, at.y - height / 2, width, height)
+
+    private operator fun Region.contains(at: Location) = at.x in x until right && at.y in y until bottom
+
+    private companion object {
+        const val LOOKS = 5
+        val LOOK_WAIT = 500.milliseconds
+    }
+}
+
+class FencedClicker @Inject constructor(
+    private val real: RealClicker,
+    private val fence: TapFence,
+    private val exitManager: ExitManager,
+) : Clicker {
+    override fun invoke(location: Location, times: Int) {
+        // The player may have done something during a pause
+        exitManager.checkExitRequested()
+        fence.check(location)
+        real(location, times)
+    }
+}
+
+class FencedSwiper @Inject constructor(
+    private val real: RealSwiper,
+    private val fence: TapFence,
+    private val exitManager: ExitManager,
+) : Swiper {
+    override fun invoke(start: Location, end: Location) {
+        exitManager.checkExitRequested()
+        val stop = real.endOf(start, end)
+        // The game takes it for a tap
+        if (abs(stop.x - start.x) + abs(stop.y - start.y) < SHORT) {
+            fence.check(start, stop)
+        }
+        real(start, end)
+    }
+
+    private companion object {
+        const val SHORT = 100
+    }
+}

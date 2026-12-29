@@ -2,7 +2,7 @@
 
 `quest_row` says which battle comes. The party model (`models/deck_net.onnx`) then rates the good parties that
 `deck_builder` makes of the account, each with every friend who was seen in the support list. No battle is simulated, so this
-takes a moment. The FGAgent app does the same in `decks/StoryPlanner.kt`, and both have to choose the same.
+takes a moment. The FGAgent app does the same in `ai/sheba/StoryPlanner.kt`, and both have to choose the same.
 """
 from __future__ import annotations
 

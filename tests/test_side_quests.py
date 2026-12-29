@@ -91,3 +91,24 @@ def test_only_interludes_have_rules_for_the_party():
     app = json.loads((ASSETS / "decks" / "quests.json").read_text(encoding="utf-8"))
     limited = {q["kind"] for q in app["quests"] for b in q["battles"] if b.get("restricted")}
     assert limited == {"Interlude"}
+
+
+def test_japan_is_asked_for_what_na_does_not_have(monkeypatch, tmp_path):
+    fights, asked = {"stages": [{"enemies": [{}]}]}, []
+    there = {"NA/quest/1/1": fights, "JP/quest/1/1": {}, "NA/quest/2/1": {"stages": []}, "JP/quest/2/1": fights | {"id": 2}}
+
+    def download(url):
+        asked.append(url.split("/nice/")[1])
+        return json.dumps(there[asked[-1]]).encode() if asked[-1] in there else None
+
+    monkeypatch.setattr(sq, "FOLDER", tmp_path)
+    monkeypatch.setattr(sq.missions, "download", download)
+    assert sq.battle(1, 1) == fights and sq.battle(2, 1)["id"] == 2 and sq.battle(3, 1) is None
+    assert asked == ["NA/quest/1/1", "NA/quest/2/1", "JP/quest/2/1", "NA/quest/3/1", "JP/quest/3/1"]
+    # What came from Japan does not stand in the way of NA
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["1_1.json.gz", "2_1_JP.json.gz"]
+
+
+def test_the_quests_of_the_third_ordeal_call_are_known():
+    names = {row["name"] for row in json.loads((sq.quest_row.FOLDER / sq.quest_row.SIDE_QUESTS).read_text(encoding="utf-8"))}
+    assert {"판타즘 퍼레이드", "탑 오브 더 문"} <= names

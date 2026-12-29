@@ -30,6 +30,7 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
+import io.github.fate_grand_automata.scripts.fgagent.AiRaise
 import io.github.fate_grand_automata.scripts.fgagent.AiScript
 import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
@@ -41,6 +42,7 @@ import io.github.fate_grand_automata.scripts.fgagent.party.AiParty
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyProblem
 import io.github.fate_grand_automata.scripts.models.SkillUpgradeState
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
+import io.github.fate_grand_automata.scripts.safety.ForbiddenTapException
 import io.github.fate_grand_automata.shizuku.ShizukuConnection
 import io.github.fate_grand_automata.ui.exit.BattleExit
 import io.github.fate_grand_automata.ui.laplace.MockBattle
@@ -174,11 +176,17 @@ class ScriptManager @Inject constructor(
             }
         }
 
-    private fun onScriptExit(e: Exception) = scope.launch {
+    private fun onScriptExit(e: Exception) {
+        // Also if the service has ended meanwhile, when nothing is launched any more
+        accountFiles.isRunning = false
+        accountFiles.isReading = false
+        scope.launch { showScriptExit(e) }
+    }
+
+    private suspend fun CoroutineScope.showScriptExit(e: Exception) {
         uiStateHolder.uiState = ScriptRunnerUIState.Idle
         uiStateHolder.isPlayButtonEnabled = false
         imageLoader.clearSupportCache()
-        accountFiles.isReading = false
         mock.isPutting = false
 
         // Stop recording
@@ -376,6 +384,12 @@ class ScriptManager @Inject constructor(
                 messageBox.show(scriptExitedString, msg, e)
             }
 
+            is ForbiddenTapException -> {
+                val msg = context.getString(R.string.error_forbidden_tap)
+                messages.notify(msg)
+                messageBox.show(scriptExitedString, msg, e)
+            }
+
             is KnownException -> {
                 messages.notify(scriptExitedString)
 
@@ -444,6 +458,13 @@ class ScriptManager @Inject constructor(
         return (listOf(reason) + skills).joinToString("\n")
     }
 
+    /** Says what to do about it, if that is known. */
+    private fun unexpected(cause: Throwable?) = when (cause) {
+        is KnownException -> cause.reason.msg(context)
+        is ForbiddenTapException -> context.getString(R.string.error_forbidden_tap)
+        else -> context.getString(R.string.unexpected_error)
+    }
+
     private fun aiMessage(e: AiScript.ExitException): String {
         val result = when (val reason = e.reason) {
             AiScript.ExitReason.Won -> context.getString(R.string.ai_battle_won, e.turns)
@@ -455,6 +476,10 @@ class ScriptManager @Inject constructor(
             AiScript.ExitReason.Abort -> context.getString(R.string.script_exited)
 
             AiScript.ExitReason.NoSupport -> context.getString(R.string.ai_battle_no_support)
+
+            is AiScript.ExitReason.PartyTooSmall -> reason.number?.let {
+                context.getString(R.string.ai_battle_party_too_small, it)
+            } ?: context.getString(R.string.ai_battle_shown_party_too_small)
 
             AiScript.ExitReason.OutOfAp -> context.getString(
                 if (e.apples > 0) R.string.free_quests_out_of_apples else R.string.ai_story_out_of_ap,
@@ -491,7 +516,7 @@ class ScriptManager @Inject constructor(
 
             is AiScript.ExitReason.Unreadable -> context.getString(R.string.account_unreadable, reason.cause?.message)
 
-            is AiScript.ExitReason.Unexpected -> context.getString(R.string.unexpected_error)
+            is AiScript.ExitReason.Unexpected -> unexpected(reason.cause)
         }
         // Only the message for one battle has its turns in it already
         val total = context.getString(R.string.ai_battle_total, e.wins, e.turns)
@@ -509,10 +534,10 @@ class ScriptManager @Inject constructor(
 
         val comebacks = with(e.comebacks) {
             listOfNotNull(
-                context.getString(R.string.ai_story_comebacks, defeats, raises, dailyQuests).takeIf { defeats > 0 },
-                // Without a defeat it was for the servants themselves
+                context.getString(R.string.ai_story_comebacks, defeats, raises, dailyQuests)
+                    .takeIf { defeats > 0 || (raises > 0 && entryPoint !is AiRaise) },
                 context.getString(R.string.raise_total, raises, dailyQuests)
-                    .takeIf { defeats == 0 && raises + dailyQuests > 0 },
+                    .takeIf { entryPoint is AiRaise && defeats == 0 && raises + dailyQuests > 0 },
                 context.getString(R.string.ai_story_summons, summons, quartzSummons)
                     .takeIf { summons + quartzSummons > 0 },
             ).joinToString("\n").ifEmpty { null }
@@ -560,14 +585,17 @@ class ScriptManager @Inject constructor(
 
             AiAccount.ExitReason.OtherServer -> context.getString(R.string.account_other_server)
 
-            AiAccount.ExitReason.OtherAccount -> context.getString(R.string.account_other_account)
+            AiAccount.ExitReason.OtherAccount -> context.getString(
+                R.string.account_other_account,
+                accountFiles.chosen.name,
+            )
 
             is AiAccount.ExitReason.ScreenLost ->
                 context.getString(R.string.ai_battle_screen_lost, reason.cause?.message)
 
             is AiAccount.ExitReason.Unreadable -> context.getString(R.string.account_unreadable, reason.cause?.message)
 
-            is AiAccount.ExitReason.Unexpected -> context.getString(R.string.unexpected_error)
+            is AiAccount.ExitReason.Unexpected -> unexpected(reason.cause)
         }
         val saved = e.saved.map {
             when (it) {
@@ -577,6 +605,9 @@ class ScriptManager @Inject constructor(
                     context.getString(R.string.account_ces, e.account.craftEssences.size)
 
                 AccountPart.Items -> context.getString(R.string.account_items, e.account.items.size)
+
+                AccountPart.MysticCodes ->
+                    context.getString(R.string.account_mystic_codes, e.account.mysticCodes.size)
             }
         }
         val unclear = e.account.unclear.size.takeIf { it > 0 && e.saved.isNotEmpty() }
@@ -614,7 +645,7 @@ class ScriptManager @Inject constructor(
 
             is AiParty.ExitReason.ScreenLost -> context.getString(R.string.ai_battle_screen_lost, reason.cause?.message)
 
-            is AiParty.ExitReason.Unexpected -> context.getString(R.string.unexpected_error)
+            is AiParty.ExitReason.Unexpected -> unexpected(reason.cause)
         }
 
         return listOf(problem, context.getString(R.string.party_unchanged)).joinToString("\n")
@@ -872,6 +903,7 @@ class ScriptManager @Inject constructor(
         }
 
         scriptState = ScriptState.Started(entryPoint, recording)
+        accountFiles.isRunning = true
         accountFiles.isReading = entryPoint is AiAccount
         mock.isPutting = entryPoint is AiParty
         uiStateHolder.uiState = ScriptRunnerUIState.Running

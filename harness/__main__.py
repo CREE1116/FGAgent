@@ -467,7 +467,8 @@ def _scan_account(cfg: Config, args, path: Path) -> bool:
                            ("servants", "서번트: 영기일람(레벨·보구), 스킬 강화, 어펜드 스킬 강화 (약 9분)"),
                            ("ces", "개념예장: 영기일람 (약 4분)"),
                            (EMBERS, "강화 재료만: 영기일람의 종화와 포우 (약 1분)"),
-                           ("resources", "자원: 스킬 강화 화면의 QP, 마이룸의 소지 아이템 목록 (약 2분)")):
+                           ("resources", "자원: 스킬 강화 화면의 QP, 마이룸의 소지 아이템 목록 (약 2분)"),
+                           ("mystic_codes", "마스터 예장: 편성 화면의 마스터 장비 (약 1분)")):
             if part in parts:
                 print(f"  - {text}")
         print("터미널, 편성, 강화, 마이룸 중 하나를 띄우고 --execute를 붙이면 실행합니다.")
@@ -485,6 +486,9 @@ def _scan_account(cfg: Config, args, path: Path) -> bool:
                 continue
             if part == EMBERS:
                 print(f"[저장] {path}: 종화 {sum(roster['_materials']['embers'].values())}장", flush=True)
+                continue
+            if part == "mystic_codes":
+                print(f"[저장] {path}: 마스터 예장 {', '.join(roster['mystic_codes']) or '없음'}", flush=True)
                 continue
             if part == "ces":
                 own = roster["_ces"]

@@ -18,6 +18,7 @@ import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * The battle on the screen.
@@ -112,9 +113,23 @@ class LiveBattleGame @Inject constructor(
             locations.battle.screenCheckRegion.waitVanish(images[Images.BattleScreen], 5.seconds)
         }
         if (!isOpen) throw ScreenLostException("The Attack button did not open the card screen")
-        prefs.waitBeforeCards.wait()
 
-        return useSameSnapIn { readCards().also { speedUp() } }
+        return waitForCards().also { useSameSnapIn { speedUp() } }
+    }
+
+    /** The cards once they lie still, but no later than the player has set. */
+    private fun waitForCards(): SeenHand {
+        val start = TimeSource.Monotonic.markNow()
+        var before: Pair<SeenHand, Set<CommandCard.NP>>? = null
+        minOf(CARDS_FLY_IN, prefs.waitBeforeCards).wait()
+        while (start.elapsedNow() < prefs.waitBeforeCards) {
+            val now = useSameSnapIn { readCards() to readyNps() }
+            if (now == before && now.first.isComplete) return now.first
+            before = now
+            CARDS_POLL.wait()
+        }
+
+        return useSameSnapIn { readCards() }
     }
 
     /** At the normal speed everything in a battle takes longer, and nobody is there to press the button. */
@@ -218,7 +233,19 @@ class LiveBattleGame @Inject constructor(
             locations.attack.clickLocation(card).click()
             BETWEEN_CARDS.wait()
         }
+
+        // A card that was tapped while it still moved may not be taken. Another tap on one that was takes it back, but by the
+        // fifth card three of them are played in any case.
+        for (card in CommandCard.Face.list) {
+            if (hasAttackStarted()) return
+            messages.log(ScriptLog.FgAgent("The card screen is still open, so one more card is played"))
+            locations.attack.clickLocation(card).click()
+        }
     }
+
+    /** Only the card screen has the button for the speed. */
+    private fun hasAttackStarted() =
+        locations.attack.speedRegion.waitVanish(images[Images.BattleSpeedDouble], ATTACK_STARTS_WITHIN)
 
     override fun useSkill(slot: Int, skill: Int, target: Int?, choice: SkillChoice?): Boolean {
         val field = FieldSlot.list[slot]
@@ -266,5 +293,8 @@ class LiveBattleGame @Inject constructor(
         const val SMALL_HAND_LOOKS = 3
         const val CARD_FACE_SIMILARITY = 0.5
         val BETWEEN_CARDS = 350.milliseconds
+        val CARDS_FLY_IN = 600.milliseconds
+        val CARDS_POLL = 100.milliseconds
+        val ATTACK_STARTS_WITHIN = 2.seconds
     }
 }

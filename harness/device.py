@@ -182,7 +182,7 @@ def _boot_id(adb: str, serial: str) -> str:
     return out if len(out) == 36 else serial
 
 
-def _is_emulator(serial: str) -> bool:
+def is_emulator(serial: str) -> bool:
     return serial.startswith(("127.0.0.1:", "localhost:", "emulator-"))
 
 
@@ -231,7 +231,7 @@ def pick_serial(adb: str, serial: str = "", auto_connect: bool = False) -> str:
         for s in set(added) - set(unique.values()):
             _adb(adb, "disconnect", s, timeout=CONNECT_TIMEOUT)  # do not leave duplicates behind
         ready = list(unique.values())
-        emulators = [s for s in ready if _is_emulator(s)]
+        emulators = [s for s in ready if is_emulator(s)]
         if auto_connect and len(emulators) == 1:
             ready = emulators
     if len(ready) > 1:

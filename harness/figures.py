@@ -36,11 +36,14 @@ class Window:
     min_score: float
     min_lead: float  # over the best other servant
     columns: tuple[int, int] = (0, WIDTH)  # of the compared picture that count
+    wider: Window | None = None  # where to look after that if it is not certain who it is. It takes longer, and has the same columns
 
 
 # On 19 cards of 12 servants the portrait was at (-17 to 11, 20 to 45) with a scale of 1.40 to 1.65. The right servant scored
-# 0.83 or more, others at most 0.78, and at least 0.10 less than the right one.
-CARD = Window((-26, 22), (12, 54), (1.35, 1.45, 1.55, 1.65), 0.80, 0.06)
+# 0.83 or more, others at most 0.78, and at least 0.10 less than the right one. Asterios is much larger, 2.00 at (-24, 44). In the
+# wider window the right one scored 0.96 there. On 116 cards, others had at most 0.79 and led by 0.09 at most without the right one.
+CARD = Window((-26, 22), (12, 54), (1.35, 1.45, 1.55, 1.65), 0.80, 0.06,
+              wider=Window((-50, 22), (4, 60), tuple(s / 100 for s in range(115, 220, 10)), 0.80, 0.06))
 # From `Locations.skill_place` of the first skill. The battlefield is behind the figure, so the sides do not count. On 170
 # battles, a wrong servant never led by more than 0.06. Some figures have another pose than all portraits, and nobody is
 # sure then.
@@ -102,6 +105,11 @@ class _View:
 
 def find(matcher: sl.FaceMatcher, picture: np.ndarray, x: float, y: float, window: Window) -> Match:
     """Who is on the card at (x, y). There is always somebody who looks the most like it, so ask the match if it is `sure`."""
+    match = _find(matcher, picture, x, y, window)
+    return match if window.wider is None or match.sure(window) else _find(matcher, picture, x, y, window.wider)
+
+
+def _find(matcher: sl.FaceMatcher, picture: np.ndarray, x: float, y: float, window: Window) -> Match:
     portraits = matcher.pixels()
     some, cells = _cells(window.columns, SPARSE), _cells(window.columns)
     views: dict[float, _View] = {}

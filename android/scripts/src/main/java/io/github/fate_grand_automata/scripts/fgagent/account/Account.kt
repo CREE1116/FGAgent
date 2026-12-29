@@ -2,8 +2,17 @@ package io.github.fate_grand_automata.scripts.fgagent.account
 
 import io.github.fate_grand_automata.scripts.fgagent.ServantLevels
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyMember
+import io.github.fate_grand_automata.scripts.fgagent.party.SeenParty
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonTransformingSerializer
 
 /**
  * A servant of the account. Somebody with several cards counts once, with the best of them.
@@ -72,18 +81,29 @@ data class OwnedMaterials(
 )
 
 /** What can be read on its own */
-enum class AccountPart { Servants, CraftEssences, Items }
+enum class AccountPart { Servants, CraftEssences, Items, MysticCodes }
+
+/** Also takes an object with the level of each */
+internal object MysticCodeKeys : JsonTransformingSerializer<List<String>>(ListSerializer(String.serializer())) {
+    override fun transformDeserialize(element: JsonElement) =
+        if (element is JsonObject) JsonArray(element.keys.map(::JsonPrimitive)) else element
+}
 
 /**
  * What the player has, as it was read from the game.
  *
+ * @param mysticCodes keys of those that the model knows. The roster of FGAgent has the same field, and it may have their levels too
  * @param partyLimit how much a party may cost. It grows with the level of the Master
  * @param storyParty the own servants who were put into the party of the game last, two for the front line first
- * @param isPartyOutdated whether a servant is new or stronger since then, so that the party has to be chosen again
+ * @param ownParties the parties of the game as they were seen last, by their number
+ * @param isPartyOutdated whether a servant is new or stronger since then, so that the party only stays if hardly another one is better
+ * @param raised whom the app has raised, and who has not been in the front line of [storyParty] since
  * @param newest collection numbers of the newest cards, to know the next time which ones came after them
  * @param opened servants whose details were read by a reading that has not come to its end. The next one goes on after them
  * @param readAt when each part was read, in seconds since 1970
  * @param unclear what could not be read for certain, for the user to look at
+ * @param doneChapters where no free quest with a reward is left: the name of the chapter -> what the number on it looks like, see
+ * [NumberLook]
  * @param answers what the user said about such cards: which number they look like -> which one they are
  */
 @Serializable
@@ -93,14 +113,20 @@ data class Account(
     val items: List<OwnedItem> = emptyList(),
     val qp: Int? = null,
     val materials: OwnedMaterials = OwnedMaterials(),
+    @SerialName("mystic_codes")
+    @Serializable(with = MysticCodeKeys::class)
+    val mysticCodes: List<String> = emptyList(),
     val partyLimit: Int? = null,
     val storyParty: List<PartyMember> = emptyList(),
+    val ownParties: Map<Int, SeenParty> = emptyMap(),
     val isPartyOutdated: Boolean = false,
+    val raised: Set<Int> = emptySet(),
     val newest: List<Int> = emptyList(),
     val opened: List<Int> = emptyList(),
     val readAt: Map<AccountPart, Long> = emptyMap(),
     val unclear: List<UnclearCard> = emptyList(),
     val answers: Map<AccountPart, Map<Int, Int>> = emptyMap(),
+    val doneChapters: Map<String, String> = emptyMap(),
 ) {
     /** Only then is it enough to read what changed. */
     val isComplete get() = AccountPart.Servants in readAt
@@ -121,10 +147,21 @@ data class Account(
         }
     }
 
+    /** After [members] were found in a party of the game, or put there. If they are who was there before, nobody new had a chance yet. */
+    fun withStoryParty(number: Int, members: List<PartyMember>) = copy(
+        storyParty = members,
+        isPartyOutdated = isPartyOutdated && members == storyParty,
+        raised = raised - members.take(OWN_FRONT).map { it.servant }.toSet(),
+        ownParties = ownParties + (number to SeenParty.put(members)),
+    )
+
     fun toJson() = json.encodeToString(serializer(), this)
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
+
+        /** The third one in the front line is the friend. */
+        private const val OWN_FRONT = 2
 
         /** @throws IllegalArgumentException if this isn't an account */
         fun parse(text: String) = json.decodeFromString(serializer(), text)

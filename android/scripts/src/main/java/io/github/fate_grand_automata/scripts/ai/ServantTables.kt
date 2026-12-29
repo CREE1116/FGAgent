@@ -1,5 +1,7 @@
 package io.github.fate_grand_automata.scripts.ai
 
+import io.github.fate_grand_automata.scripts.ai.laplace.ActionMask56
+import io.github.fate_grand_automata.scripts.ai.laplace.ObsBuilder338
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

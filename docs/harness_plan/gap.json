@@ -1,0 +1,1744 @@
+{
+ "checked": {
+  "corrections": [
+   "LIMITS OF THIS REVIEW: only files were read and searched. No tests, Gradle or Python code from the repository were run. Other agents are changing D:/dev/Laplace/android, so Kotlin line numbers may move. Short paths: K/ = D:/dev/Laplace/android/scripts/src/main/java/io/github/fate_grand_automata/scripts/, A/ = D:/dev/Laplace/android/app/src/main/java/io/github/fate_grand_automata/, H/ = D:/dev/Laplace/harness/.",
+   "BIGGEST CORRECTION: almost every 'delete Python now' for something that reads the screen or walks through menus is wrong today. AGENTS.md allows deletion only when the same Kotlin feature exists AND its tests pass. The picture folders battle-hud, menus and account are missing in D:/dev/Laplace/android/scripts/src/test/resources (it only has ai, decks, growth, party, story), so the tests that need them are skipped. A skip is not a pass. This covers party recognition, account scan, support choice, battle display, daily quests, raising and summons. The feature list counted 153 of 1,329 tests skipped; I did not confirm that number (the results now on disk cover only 44 tests).",
+   "port_menus, port_account and port_samples are not 'delete now' either. H/game_data.py steps() still calls port_menus and port_account to make the app's data, and they are needed to make comparison answers again while the pictures are missing.",
+   "CONFIRMED DANGER: H/port_account.py:130-132 deletes the app's whole Kr/account folder and fills it again from H/assets/account. D:/dev/Laplace/android/app/src/main/assets/Kr/account/change_order.png exists only in the app (commit 4443a26), so the next 'game_data update' deletes it. It is the only such file in that folder, and the other six folders that the script rewrites are the same on both sides.",
+   "'There is no single number to slow everything down' is wrong. The app has a delay multiplier (A/ui/laplace/PhoneSettings.kt:244-246, D:/dev/Laplace/android/libautomata/src/main/java/io/github/lib_automata/Waiter.kt:13). Only the separate Python delays (master_menu, navigation, poll, screen_timeout_s) have no counterpart.",
+   "'Farm is missing' needs precision. The app can farm today with FGA's AutoBattle and its skill commands (LaplaceRun.Farm in A/ui/launcher/LaplaceSheet.kt:122), with run limit and stop conditions. Missing is farming any chosen quest with the model playing: AiDaily and QuestHunt are the only run types found that repeat quests, and each picks its own.",
+   "Append levels are more than 'not read for the support'. Python sends append2/append5 of the player's own servants to the model (H/state.py:675-679), and the server uses them for the starting NP and for shorter first cooldowns. The Kotlin battle setup has no append field at all, although the account data has the levels. NP is read from the screen, so the expected effect is that the model believes a skill returns one turn later than it does.",
+   "The defeat comeback is not behind Python in its safety limits. It has the same win threshold, step limit, stuck rule and summon limit. Kotlin adds growing after wins and a front-line filter. Only Python has: apples during the comeback's daily quest, the agent's 'choose' hook, and saved frames.",
+   "Python's 16:9-only limits (story party, comeback, scan) do not exist in Kotlin. Kotlin is better there; do not port them.",
+   "The per-servant report of a scan ('servant X: level 80 -> 90') is not in Kotlin. The accounts.changes that the app shows its pages is only a counter (A/util/AndroidAccountFiles.kt:106,202), and accountMessage (A/runner/ScriptManager.kt:567) reports how many servants, CEs and items there are. The check for 'another account' does exist in Kotlin."
+  ],
+  "missingFeatures": [
+   "AI FARM OF A CHOSEN QUEST. Python: H/navigator.py farm mode, _on_menu at 409-412, tools run_farm H/tools.py:830. Kotlin: none with the model; ready parts are K/fgagent/AiQuests.kt:51-57, AiDaily.kt, PartyPick, StoryParties, QuestHelp.eat. Differs: run count (0 = until AP is out), party 1-15, and stopping with 'quest_list' instead of starting a different top quest. Loop testable without the game, screens not.",
+   "STOP AFTER A REWARD IN AI RUNS (new CE, first reward, bond 10). Python: H/navigator.py:256-268, H/config.py:23; it finishes the reward screens first. Kotlin: AI runs only close these screens (K/fgagent/AiScript.kt:425,490); AutoBattle has new CE and first reward, but bond 10 exists nowhere. Decision logic testable without the game.",
+   "SUPPORT BY CLASS / CE / MLB / TEMPLATE AND auto_backtrack in AI runs. Python: H/config.py:154, H/navigator.py:180. Kotlin: AutoBattle has its own support choice; the AI runs pick by model. Partly missing; needs the game for the final check.",
+   "APPLES: 'keep at least N' (H/config.py:212, H/navigator.py:491) is missing; Kotlin only counts how many may be eaten. Story mode never eats apples in Kotlin (K/fgagent/AiStory.kt:49), so a comeback's daily quest also ends when AP is out. Python also ends with clear reasons 'apples_kept' and 'refill_failed' (H/navigator.py:489-500). Rules testable without the game.",
+   "ONE FENCE FOR EVERY TAP. Python: GuardedDevice H/policy.py:111-190 judges each tap on the defeat screen and AP list. Kotlin: no common fence; K/safety/SafetyRules.kt and single walks have their own checks. A wrong tap on the defeat screen could reach 'continue with quartz'. Testable without the game.",
+   "SCREENSHOT OF AN UNKNOWN SCREEN. Python: H/navigator.py:307-393 saves one, also in battle. Kotlin: K/fgagent/AiScript.kt:570 stops without a picture. Testable without the game.",
+   "LOG THAT SURVIVES. A/util/RunLog.kt keeps 120 lines in memory only. Python writes logs and, on request, battle frames and model requests for later checks. Testable without the game.",
+   "LOADING SCREEN KNOWN BY NAME (nobody listed it). Python: H/vision.py:440, H/navigator.py:335,390. Kotlin: found none by name, only a two-minute patience (longer for story). A slow phone could be reported as a lost screen. Testable with a saved picture, if one exists.",
+   "APPEND LEVELS IN THE BATTLE REQUEST. Python: H/state.py:675-679. Kotlin: none in the battle setup. Testable without the game; also touches the model contract.",
+   "CRITICAL CHANCE WHEN THE MODEL IS NOT ASKED. K/fgagent/SeenHand.kt:41-44 spreads stars evenly over the cards and byPriority has no crit chance; Python sends the chance read from each card when it can (H/state.py _crit_chances) and spreads evenly only otherwise. Kotlin should be checked with real hands. Partly.",
+   "SCAN CHANGE REPORT per servant. Python: H/account_scan.py:184. Kotlin: none. Testable without the game.",
+   "ROSTER OUT OF THE APP (nobody listed it as blocking). The PC simulator's quest check and training parties read roster.json from the Python scan. The app has no export, so deleting the Python scan cuts them off. Also PC only: 'roster --add' and '--init'. Testable without the game.",
+   "PUT AN ARBITRARY PARTY (nobody listed it for the app). Python: 'harness party --members' and set_party H/tools.py:697. Kotlin: only the last recommended party. Walk exists; input testable without the game.",
+   "AGENT TOOLS / MCP. Python: H/tools.py (about 30 tools, 368-957) and H/mcp_server.py, incl. answers in story scenes, raw tap/swipe/back, next_growth_step. Kotlin: none; the app also has no entrance for a PC to start a run. Rebuild on the Kotlin function layer per docs/HARNESS_MODEL_SPLIT.md. SummonWalk itself does not check the quartz setting (the caller, StoryComeback.summonEleven, does), so a tool must check it.",
+   "RESTART THE GAME. Python: restart_game_app H/tools.py:897. Kotlin: found none that starts it again; the app only goes on with an interrupted battle. Needs the game.",
+   "DRY RUN. Python: '--dry-run' shows taps without making them. Kotlin: none for the AI runs. Testable without the game.",
+   "WATCH STORY SCENES ('--no-skip'). AI runs always skip; the storySkip setting only works in AutoBattle.",
+   "PC WINDOW AND BUTTONS. H/app.py (also --lan with key) and H/overlay.py. The app has its own launcher and pages, so this is replaced on the phone, not on the PC. D:/dev/Laplace/server/dashboard.py:45 starts 'python -m harness' and H/app.py uses its HarnessRunner, so both must change together.",
+   "SMALL PYTHON-ONLY DATA: enemy 'source' and config 'quest' key in the battle request (H/state.py), switch story.recognize_battles (always on in Kotlin), H/assets/Kr/support_mlb.png and H/ui/app.webmanifest (only on the Python side). Probably not needed; confirm at deletion."
+  ],
+  "steps": [
+   {
+    "step": "1. Make the app's Kr/account folder safe: copy change_order.png to the Python side, or stop port_account from deleting files it does not own. Do this before any 'game_data update'.",
+    "files": "D:/dev/Laplace/harness/port_account.py, D:/dev/Laplace/harness/assets/account/",
+    "proof": "A test runs write_assets on a copy of the assets and every picture named in MenuMark is still there.",
+    "needsGame": false
+   },
+   {
+    "step": "2. Find the sample folders battle-hud, menus and account on the PC where they were made. Back them up privately and put them in place. If they are lost, new screenshots are needed while the Python readers still exist, and that part waits for the game.",
+    "files": "D:/dev/Laplace/android/scripts/src/test/resources/{battle-hud,menus,account} (git-ignored)",
+    "proof": ":scripts:test prints the skip count, and the picture tests are run and passed, not skipped.",
+    "needsGame": false
+   },
+   {
+    "step": "3. Freeze the comparison answers that the port_* scripts make as fixed files, with real account data masked or kept out of git.",
+    "files": "D:/dev/Laplace/harness/port_*.py, D:/dev/Laplace/android/scripts/src/test/resources/",
+    "proof": "The Kotlin tests pass using only the fixed files, with no Python call.",
+    "needsGame": false
+   },
+   {
+    "step": "4. Put one fence in front of every tap: on the defeat screen only 'withdraw' and its dialog, in the AP window only allowed apples and close.",
+    "files": "K/safety/, tap service and MenuScreen; model: D:/dev/Laplace/harness/policy.py",
+    "proof": "Unit tests with a fake tap service: forbidden points are refused on both screens, allowed ones pass. Add a saved picture of each screen.",
+    "needsGame": false
+   },
+   {
+    "step": "5. On an unknown screen, save the screenshot (newest few, on the phone only). Write the run log to a size-limited file. Give the loading screen a name so that it does not count as unknown.",
+    "files": "K/fgagent/AiScript.kt, A/util/RunLog.kt",
+    "proof": "Unit tests: a lost screen leaves one picture, old ones are removed, the log is there after a restart, and a loading picture does not end the run.",
+    "needsGame": false
+   },
+   {
+    "step": "6. AI farm, smallest form: repeat the chosen quest N times (0 = until AP is out), choose the party, stop if the repeat button is missing and the list appears.",
+    "files": "new small subclass of K/fgagent/AiQuests.kt, launcher and settings in A/",
+    "proof": "Loop tests with fake screens and a fake model for the count, AP out, and 'fell back to the list'. The real screens are checked in step 14.",
+    "needsGame": false
+   },
+   {
+    "step": "7. Stop conditions for AI runs: new CE, first reward, then bond 10 if wanted. The reward screens are finished before stopping.",
+    "files": "K/fgagent/AiScript.kt, AiQuests.kt",
+    "proof": "Fake-screen tests: the run goes through all reward screens and then stops with the right reason. Bond 10 also needs a saved picture.",
+    "needsGame": false
+   },
+   {
+    "step": "8. Farm extras, each separately and only if wanted: keep N apples, support by class / CE / MLB, coming back for the class that suits.",
+    "files": "K/fgagent/ (QuestHelp, support), A/ settings",
+    "proof": "A unit test for each rule. Support choice is also checked on the frozen pictures.",
+    "needsGame": false
+   },
+   {
+    "step": "9. Add append2/append5 of the player's own servants to the battle setup, agreed with the model side in the contract. Check the crit chance in the hand at the same time.",
+    "files": "K/ai/ battle setup, K/fgagent/SeenHand.kt, D:/dev/Laplace/docs/HARNESS_MODEL_CONTRACT.md",
+    "proof": "Comparison test: the same battle gives the same model input as Python with append levels 0 and 10.",
+    "needsGame": false
+   },
+   {
+    "step": "10. Export the roster from the app in the form the PC simulator reads, and show per servant what a scan changed.",
+    "files": "A/util/AndroidAccountFiles.kt, A/ui/laplace/",
+    "proof": "An exported sample account loads in the Python simulator and equals what the Python scan writes. A test covers the change lines.",
+    "needsGame": false
+   },
+   {
+    "step": "11. Separate the Python that stays (data makers, checks, training) from the game-driving modules: move shared constants and functions out, growth/material/party logic to its model folder.",
+    "files": "D:/dev/Laplace/harness/ (game_data, port_*, side_quests, missions, story_battles, face_cache, growth, materials, story_party), D:/dev/Laplace/checks/",
+    "proof": "An import test: no kept module loads a game-driving module. pytest passes, and 'game_data status' works.",
+    "needsGame": false
+   },
+   {
+    "step": "12. Make the pages in the app the original. Retarget the drawing scripts and drop port_ui.",
+    "files": "D:/dev/Laplace/android/app/src/main/assets/laplace/, D:/dev/Laplace/harness/ui/, port_ui",
+    "proof": "Page tests run against the app's folder, and nothing reads harness/ui any more.",
+    "needsGame": false
+   },
+   {
+    "step": "13. If wanted: agent tools on the Kotlin functions. A few menu tools first, dry run by default, behind the fence of step 4 and the spending switches.",
+    "files": "new JVM program next to K/, replacing D:/dev/Laplace/harness/tools.py and mcp_server.py",
+    "proof": "Protocol test with a fake phone: list tools, dry run taps nothing, quartz summon is refused while its switch is off. Real use is part of step 14.",
+    "needsGame": false
+   },
+   {
+    "step": "14. WAITS FOR THE GAME (user's step 6, after maintenance): story, defeat and comeback, AI farm, daily quest, full scan and changes scan, putting a party, raising a level/skill/ascension, friend point summon, support choice, agent tools. Quartz summon only if the user switches it on.",
+    "files": "the app on a phone or emulator",
+    "proof": "For each feature one complete run with its saved log, no unknown screen, and the account read again matches what was spent.",
+    "needsGame": true
+   },
+   {
+    "step": "15. Delete Python group by group, only what steps 2 and 14 proved: menu/formation screens; raising, summons, equipment, daily; account scan (after step 10); party; support; navigator/loop/state; tools and mcp_server; app and overlay together with the harness part of the dashboard; policy last. Keep device.py if checks/play.py still needs it, plus face_cache, game_data, missions, side_quests, checks/.",
+    "files": "D:/dev/Laplace/harness/, D:/dev/Laplace/server/dashboard.py, D:/dev/Laplace/.claude/launch.json, README.md, docs/GAME_UPDATE.md and other docs naming the harness",
+    "proof": "After each group: Kotlin tests pass with no skipped picture test, pytest passes, and a search finds no use of the deleted module.",
+    "needsGame": true
+   }
+  ],
+  "userDecisions": [
+   "Where are the three sample folders (battle-hud, menus, account)? This decides whether step 2 can be done during the maintenance. May a masked part of them be put in git?",
+   "Does the PC side go away completely (window, buttons over the emulator, use over the local network), or does something on the PC stay?",
+   "Are agent tools (MCP) still wanted? If so, may an agent play battles, and may it ever spend quartz?",
+   "May story mode eat apples, as Python can? Today the Kotlin story never does.",
+   "Which farm options are really used: keep N apples, stop at bond 10, support by class / CE / MLB, coming back for the class? Unused ones can be dropped instead of ported.",
+   "Should append levels go into the model input, which touches the contract with the model side? Should the friend's levels be read too?",
+   "Should battles still be recorded (pictures and model requests) for training and checks, now on the phone?",
+   "Is a dry run (show taps without making them) and an option to watch story scenes still wanted?",
+   "Should the app be able to restart a crashed game itself, or is going on after a manual restart enough?",
+   "Should the app be able to put any party the user names, or is the recommended one enough?",
+   "Saying yes to committing, pushing, 'game_data publish' and each deletion group stays with the user."
+  ]
+ },
+ "found": [
+  {
+   "part": "play",
+   "feature": "Play the main story from battle to battle (tap the next quest, read its name, start it, go on after the win). NOTE on paths for all rows: 'fgagent/', 'modules/', 'entrypoints/', 'ai/', 'prefs/' are below D:/dev/Laplace/android/scripts/src/main/java/io/github/fate_grand_automata/scripts/ and 'harness/' is D:/dev/Laplace/harness/",
+   "python": "harness/navigator.py:207 (run), 419 (_open_story), 447 (_note_quest)",
+   "kotlin": "fgagent/AiStory.kt:24, 47; fgagent/StoryMenu.kt:37; fgagent/AiScript.kt:244",
+   "status": "same",
+   "difference": "Same constants for finding the next quest. Kotlin does more: goes on after the game went to its title or was closed in a battle, starts from any menu, closes windows. Kotlin has no max_steps (own row). Korean server only, like the samples of both sides.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Farm: repeat one quest N times with the battle model (farm.runs, mode 'farm')",
+   "python": "harness/navigator.py:409 (_on_menu), 1111 (_on_repeat); harness/__main__.py:238; harness/config.py:189",
+   "kotlin": "entrypoints/AutoBattle.kt:42, 217, 357 with prefs shouldLimitRuns/limitRuns (prefs/IPerServerConfigPrefs.kt): only with skill commands, not with the model. AI modes: fgagent/AiBattle.kt:13 plays one battle and ends, fgagent/AiDaily.kt:58 repeats daily quests only",
+   "status": "partly",
+   "difference": "No AI mode repeats an arbitrary quest (e.g. an event quest) N times. The parts exist: the repeat button in AiDaily, apples in QuestHelp.eat, party and support choice in StoryParties. So it is one small AiQuests subclass. This is the largest gap for a user.",
+   "needsGame": true,
+   "recommendation": "port"
+  },
+  {
+   "part": "play",
+   "feature": "Go on after a lost connection, and stop when an unknown screen stays",
+   "python": "harness/navigator.py:236 (_look), 329 (patience), 334 (_wait_unknown)",
+   "kotlin": "modules/ConnectionRetry.kt; fgagent/AiScript.kt:542, 545-570; fgagent/WindowCloser.kt:43",
+   "status": "same",
+   "difference": "Kotlin first closes unexpected windows after 10 s, then ends with ScreenLostException after its patience (2 min, x3 in story). Times differ a little.",
+   "needsGame": false,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Save a screenshot of a screen that was not recognised (save_unknown_dir), to extend the recognition later",
+   "python": "harness/navigator.py:307 (_save_unknown); harness/config.py (save_unknown_dir)",
+   "kotlin": "none (grep for saved pictures found only modules/ScreenshotDrops.kt:18, 52 for drops and bond; app option recordScreen records a video)",
+   "status": "missing",
+   "difference": "After a lost screen the user has only the message and the log. The picture is what one needs to repair it. A few lines where ScreenLostException is thrown or reported.",
+   "needsGame": false,
+   "recommendation": "port"
+  },
+  {
+   "part": "play",
+   "feature": "Ask a handler (agent/vision model) what an unknown screen is",
+   "python": "harness/navigator.py:294 (_ask)",
+   "kotlin": "none",
+   "status": "missing",
+   "difference": "A hook for the agent and its vision model, not used by a plain run. Belongs to the agent tools that are to be remade on the Kotlin function layer.",
+   "needsGame": true,
+   "recommendation": "user decides"
+  },
+  {
+   "part": "play",
+   "feature": "Guard on EVERY tap: on the defeat screen only 'withdraw' and in the AP window only allowed apples can be tapped",
+   "python": "harness/policy.py:34 (NEVER), 75, 99, 111 (GuardedDevice)",
+   "kotlin": "safety/SafetyRules.kt:12 (no quartz refill, no Command Spell, skill up to 9); fgagent/account/AppleWalk.kt:39-61; fgagent/account/WithdrawWalk.kt:22; fgagent/account/RaiseWalk.kt:120 (no Lore)",
+   "status": "partly",
+   "difference": "Kotlin keeps the rules inside each function: apple row only by its read name, quartz name has no sample, withdraw by picture. There is no last check at the tap itself, so a stray tap from any other code on these screens is not stopped. It can be tested without the game with saved pictures and a fake tap service.",
+   "needsGame": false,
+   "recommendation": "port"
+  },
+  {
+   "part": "play",
+   "feature": "Rule which resources may be spent: policy.spend [ap, friend_points, embers, qp, materials, saint_quartz_summons]",
+   "python": "harness/policy.py:194 (check_spending); harness/config.py:207; harness/story_run.py:150 (_not_allowed)",
+   "kotlin": "prefs/IPreferences.kt storyRaises, storyMaterials, storySummons, storyQuartzSummons; fgagent/StoryComeback.kt:89-97",
+   "status": "partly",
+   "difference": "Kotlin has one switch for embers + QP, one for materials, one for Friend Points, one for quartz. 'embers' without 'qp' and 'ap' are no choices of their own (raising needs QP anyway, and playing needs AP). Nothing useful is lost.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Eat apples when AP runs out: policy.apples (which kinds), farm.refill_apple, farm.max_refills",
+   "python": "harness/navigator.py:480 (_on_stamina); harness/policy.py:60; harness/config.py:189, 207",
+   "kotlin": "fgagent/account/AppleWalk.kt:22, 39; fgagent/QuestHelp.kt:49; prefs/IAppleAllowance.kt (number per kind); without AI modules/Refill.kt:20-51",
+   "status": "partly",
+   "difference": "In free, daily and interlude runs Kotlin is better: a count per kind that is counted down. In STORY mode Kotlin never eats: fgagent/AiStory.kt:49 ends the run with OutOfAp, also in the daily quests of a comeback. Python can eat in story mode with max_refills > 0. Whether that is wanted is a choice: the docstring AiStory.kt:21 says apples stay on purpose.",
+   "needsGame": true,
+   "recommendation": "user decides"
+  },
+  {
+   "part": "play",
+   "feature": "Keep at least N apples of a kind (policy.keep_apples)",
+   "python": "harness/policy.py:66 (may_eat)",
+   "kotlin": "none (prefs/IAppleAllowance.kt limits how many may be eaten)",
+   "status": "missing",
+   "difference": "The other way round: Kotlin says how many may still be eaten, Python how many must remain. For the user nearly the same protection.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Wait for AP to come back instead of stopping",
+   "python": "none in the navigator",
+   "kotlin": "modules/Refill.kt:36 (waitForAPRegen, only without AI)",
+   "status": "not a harness feature",
+   "difference": "Only in the app. Listed so that nobody ports it from Python.",
+   "needsGame": true,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Stop when something special drops: policy.stop_on [bond10, new_ce, first_reward]",
+   "python": "harness/navigator.py:262 (_note_reason), 1079-1103; harness/config.py:207",
+   "kotlin": "entrypoints/AutoBattle.kt:296-302 (stopOnCEGet), 393-399 (stopOnFirstClearRewards); in AI modes none: fgagent/AiScript.kt:488-490 only closes these screens",
+   "status": "partly",
+   "difference": "The settings exist in the app but only the run without AI looks at them. AI modes ignore them. bond10 has no stop anywhere in Kotlin (only a screenshot). First reward makes no sense in story mode; mostly useful together with the farm mode, so port it there.",
+   "needsGame": false,
+   "recommendation": "port"
+  },
+  {
+   "part": "play",
+   "feature": "Friend request after a battle: decline or stop (farm.decline_friend_request)",
+   "python": "harness/navigator.py:1105; harness/config.py:189",
+   "kotlin": "fgagent/AiScript.kt:492; entrypoints/AutoBattle.kt:378",
+   "status": "partly",
+   "difference": "Kotlin always declines. Python can also stop there when the option is false. The default is the same.",
+   "needsGame": true,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Stop when the inventory is full",
+   "python": "harness/navigator.py:477",
+   "kotlin": "fgagent/AiQuests.kt:32; entrypoints/AutoBattle.kt:500; AiScript ExitReason.InventoryFull",
+   "status": "same",
+   "difference": "None found.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Go through results, bond, drops, rank up, rewards, notices",
+   "python": "harness/navigator.py:1069-1103",
+   "kotlin": "fgagent/AiScript.kt:478 (pass); fgagent/account/MenuWalk.kt:205 (closeNotices)",
+   "status": "same",
+   "difference": "Kotlin additionally handles notes of Auto Party, party rules and the title screen.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Skip story scenes (story.skip_cutscenes = true)",
+   "python": "harness/navigator.py:1127 (_on_story)",
+   "kotlin": "fgagent/AiScript.kt:530 (skipStory)",
+   "status": "same",
+   "difference": "The same for the default true.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Read the scenes instead: tap through the text and try the choices (story.skip_cutscenes = false)",
+   "python": "harness/navigator.py:1140 (_advance_dialogue)",
+   "kotlin": "none in AI modes; prefs storySkip is only used by entrypoints/AutoBattle.kt:424",
+   "status": "missing",
+   "difference": "The AI modes always skip. Nobody can watch the text comfortably while a bot taps through it, so the use is small.",
+   "needsGame": true,
+   "recommendation": "user decides"
+  },
+  {
+   "part": "play",
+   "feature": "Limit how many steps a story run takes (story.max_steps, default 200)",
+   "python": "harness/navigator.py:271 (_count_step); harness/config.py:229",
+   "kotlin": "none as an option; fgagent/AiScript.kt:666 MAX_STEPS = 120 screen changes without a battle",
+   "status": "partly",
+   "difference": "The Kotlin limit only stops a loop that never reaches a battle. There is no 'only so many battles' for story mode. Protection against endless loops is there.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Give up a story battle after N defeats (story.max_defeats)",
+   "python": "harness/story_run.py:98 (_after_defeat); harness/config.py:229",
+   "kotlin": "prefs/IPreferences.kt storyMaxDefeats; fgagent/growth/Comeback.kt:152; fgagent/StoryComeback.kt:89",
+   "status": "same",
+   "difference": "Same meaning. Free quests have a fixed limit of 3 in a row (fgagent/AiFreeQuests.kt:21).",
+   "needsGame": false,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Come back after a defeat: withdraw, ask the growth model, raise / summon / farm / change the party, try again",
+   "python": "harness/story_run.py:63-347 (constants RETRY_WIN 0.5, MAX_STEPS 12)",
+   "kotlin": "fgagent/growth/Comeback.kt:152, 216, 276; fgagent/StoryComeback.kt:100-164; fgagent/account/WithdrawWalk.kt:30",
+   "status": "partly",
+   "difference": "Same limits and order. Differences: Kotlin also raises after won battles; it only raises servants who would fight in the front line; daily quests in it never use apples (Python: farm.max_refills). Tests exist (ComebackTest, ComebackWalkTest). Python has nothing that Kotlin lacks except the apples (own row).",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Growth advice: whom to raise with what (growth model Trismegistus)",
+   "python": "harness/growth.py:96, 169, 229, 322; harness/materials.py",
+   "kotlin": "fgagent/growth/GrowthPlanner.kt:76, 86, 164, 183; fgagent/growth/Materials.kt",
+   "status": "same",
+   "difference": "Port with GrowthParityTest that compares with the Python answers. I did not compare the bodies line by line. MIN_GAIN is written differently on the two sides (Python 'MIN_GAIN' growth.py:42, Kotlin 0.01 at GrowthPlanner.kt:355). Python is the model side and the reference: freeze the parity data to files before anything is deleted.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "play",
+   "feature": "Choose a party of the account for a battle (story.auto_party, party model Sheba)",
+   "python": "harness/story_party.py:130, 206, 214; harness/navigator.py:523 (_put_party)",
+   "kotlin": "fgagent/decks/StoryPlanner.kt; fgagent/party/StoryParties.kt:57, 257, 457; choice per run kind prefs/PartyPick.kt",
+   "status": "same",
+   "difference": "Kotlin also chooses parties for free, daily and interlude quests. An outdated last party may stay in Kotlin within 0.01 (StoryParties.kt:652), in Python never. auto_party = false is 'the party that is shown' in Kotlin. The planner itself is reference for parity tests: freeze its results first.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "play",
+   "feature": "Put a party into the game: servants, Craft Essences, cost limit, support to the front, take back when anything looks wrong",
+   "python": "harness/party_setup.py:246, 353, 419, 458, 475, 501",
+   "kotlin": "fgagent/party/PartyWalk.kt:55, 86, 122, 154, 203, 309",
+   "status": "same",
+   "difference": "A port. Kotlin also drags the support to the front line, and works on the party screen before a battle. Python refuses a party that is not empty without 'overwrite', Kotlin replaces it (the user picks the party number). PartyWalkTest runs with a fake phone.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Command: let the simulator choose a party for a given quest and friend, and put it in (harness party --quest --friend)",
+   "python": "harness/__main__.py:289; harness/party_setup.py:136-189",
+   "kotlin": "fgagent/party/AiParty.kt:23, 50 (puts in the party that the Laplace page recommended); choice by fgagent/decks/",
+   "status": "partly",
+   "difference": "The app uses the party model, Python the simulator search (orchestrator). The simulator is Python and stays there. What was not checked: whether the app page can take any quest number.",
+   "needsGame": true,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Which party of the game recommended parties go into (recommended_party)",
+   "python": "harness/navigator.py:523; harness/config.example.json:34",
+   "kotlin": "prefs/IPreferences.kt:43; fgagent/party/StoryParties.kt:542",
+   "status": "same",
+   "difference": "None.",
+   "needsGame": false,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Always use one saved party (farm.party)",
+   "python": "harness/navigator.py:599 (_select_party)",
+   "kotlin": "prefs/PartyPick.kt (Own, 1..15); fgagent/party/StoryParties.kt:163; fgagent/party/PartyWalk.kt:295",
+   "status": "same",
+   "difference": "Kotlin has the choice for every kind of run.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Put on the best Mystic Code (story.auto_mystic_code) and read which ones the account has",
+   "python": "harness/equipment_walk.py:63, 76, 82, 183; harness/navigator.py:571",
+   "kotlin": "fgagent/account/EquipmentWalk.kt:24, 42, 54; fgagent/party/MysticCodeChoice.kt:11; prefs storyMysticCodes",
+   "status": "same",
+   "difference": "Port, tests EquipmentWalkTest and MysticCodeChoiceTest. I compared signatures, not the priority list.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Recognise the party on the party screen: servants, Craft Essences, Mystic Code, support place",
+   "python": "harness/navigator.py:758; harness/party_reader.py:220, 232",
+   "kotlin": "fgagent/PartyFinder.kt:49; fgagent/PartyCardReader.kt:47; fgagent/PartyScreenReader.kt:100, 210",
+   "status": "same",
+   "difference": "None found. Parity tests with pictures: ScreenParityTest, PartyParityTest.",
+   "needsGame": false,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Read skill and NP levels before the battle (read_party_on_confirm, party_read.interval_s, party_read.max_frames)",
+   "python": "harness/navigator.py:613; harness/party_reader.py:44, 82, 190; harness/config.py:176",
+   "kotlin": "fgagent/QuestStart.kt:164 (up to 5 looks, 1.1 s); fgagent/PartyScreenReader.kt:23, 39, 195",
+   "status": "same",
+   "difference": "Always on in Kotlin, with fixed interval and count, so the three options are not needed. Levels of own servants also come from the account (QuestStart.kt:208).",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Read append skill levels from the party screen",
+   "python": "harness/party_reader.py:103 (parse_append_bar_text)",
+   "kotlin": "none on the party screen (fgagent/PartyScreenReader.kt:23 knows skills and NP only); from the account scan fgagent/account/AccountWalk.kt:387-390",
+   "status": "partly",
+   "difference": "Own servants: the account scan gives the append levels. For a support they are not read. Not checked: whether the battle setup in the app takes append levels at all (no match in BattleSetup.kt by that name).",
+   "needsGame": false,
+   "recommendation": "user decides"
+  },
+  {
+   "part": "play",
+   "feature": "Go back once to the support list to choose a friend for the party that is really there (support.auto_backtrack)",
+   "python": "harness/navigator.py:675 (_inspect_party), 816",
+   "kotlin": "fgagent/QuestStart.kt:119, 150 (goBack)",
+   "status": "partly",
+   "difference": "Always on in Kotlin when the party was not known yet. Python has a switch. Kotlin chooses by the party model instead of only by class.",
+   "needsGame": true,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Let the simulator/bridge recommend the support (support.use_bridge_recommend)",
+   "python": "harness/navigator.py:695 (_recommended_tab), 720 (_compare_support)",
+   "kotlin": "none by simulator; fgagent/party/StoryParties.kt:315 and fgagent/SupporterChooser.kt:24 (by party model)",
+   "status": "partly",
+   "difference": "The app needs no PC: the party model takes this over. The simulator recommendation is only possible in Python.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Choose the class of the support from the NP card type of the leader",
+   "python": "harness/party_reader.py:272 (choose_best_support_class)",
+   "kotlin": "fgagent/SupporterChooser.kt; fgagent/party/StoryParties.kt:315",
+   "status": "partly",
+   "difference": "Kotlin picks a supporter by the card type, not the class tab only. Better, not worse. Test: SupporterChooserTest.",
+   "needsGame": false,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Choose the strongest friend for a story battle (reads servants and levels, good classes first, guests)",
+   "python": "harness/navigator.py:899 (_pick_story_support), 949; harness/support_pick.py:57, 81, 134",
+   "kotlin": "fgagent/SupportPicker.kt:46, 53; fgagent/SupportListReader.kt:20, 143; fgagent/LiveSupportList.kt:18",
+   "status": "same",
+   "difference": "A port that also asks the party model (FriendChooser). Test: SupportPickerTest.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Turn that choice off (story.auto_pick_support = false)",
+   "python": "harness/navigator.py:827, 1015; harness/config.py:229",
+   "kotlin": "none (AI modes always pick)",
+   "status": "missing",
+   "difference": "With false, Python uses the general support settings (first / template / Craft Essence). See the next rows.",
+   "needsGame": true,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Choose the support by a picture or simply the first one (support.mode, support.template_path)",
+   "python": "harness/navigator.py:1015 (_select_support), 1053",
+   "kotlin": "modules/Support.kt, modules/SupportSelectionLoop.kt:10 with prefs/ISupportPreferences.kt, only without AI; AI modes fall back to the first support fgagent/QuestStart.kt:71",
+   "status": "partly",
+   "difference": "The app has a richer version (preferred servants, friend names, Craft Essences), but only for runs with skill commands. The new AI farm mode should offer it.",
+   "needsGame": true,
+   "recommendation": "port"
+  },
+  {
+   "part": "play",
+   "feature": "Choose the support by its Craft Essence, also only with all limit breaks (support.ces, support.ces_mlb)",
+   "python": "harness/navigator.py:1036; harness/config.py:144",
+   "kotlin": "modules/Support.kt with prefs/ISupportPreferences.kt, only without AI",
+   "status": "partly",
+   "difference": "Matters for event farming (bonus Craft Essences). Same gap as above: not usable together with the battle model. I did not read modules/Support.kt in detail.",
+   "needsGame": true,
+   "recommendation": "port"
+  },
+  {
+   "part": "play",
+   "feature": "Choose the class tab of the support (support.class_tab)",
+   "python": "harness/navigator.py:827; harness/config.py:144",
+   "kotlin": "modules/SupportClassPicker.kt (without AI); AI: fgagent/SupportPicker.kt:57 chooses tabs by itself",
+   "status": "partly",
+   "difference": "In AI modes the user cannot fix a class. Same port as the row above.",
+   "needsGame": true,
+   "recommendation": "port"
+  },
+  {
+   "part": "play",
+   "feature": "Scroll and refresh the support list (support.max_scrolls, support.max_refreshes)",
+   "python": "harness/navigator.py:880, 1015",
+   "kotlin": "fgagent/QuestStart.kt:71 (3 refreshes), fgagent/SupportPicker.kt:161 (5 looks per tab), fgagent/LiveSupportList.kt:78; without AI prefs/ISupportPreferencesCommon.kt",
+   "status": "same",
+   "difference": "Fixed numbers in AI modes, equal to the Python defaults.",
+   "needsGame": true,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Put the name of the chosen support into the battle settings (support.update_runtime_support_name)",
+   "python": "harness/navigator.py:746 (_rename_support)",
+   "kotlin": "not needed: fgagent/QuestStart.kt:164 reads who was picked, fgagent/PartyFinder.kt:76 recognises who stands in battle",
+   "status": "same",
+   "difference": "The effect is always there in Kotlin.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Temporary support to look at a party that is not known yet",
+   "python": "harness/navigator.py:889",
+   "kotlin": "fgagent/SupportPicker.kt:89 (pickAnybody)",
+   "status": "same",
+   "difference": "None found.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Play one battle that is on the screen (harness run / run --execute)",
+   "python": "harness/loop.py:26, 214; harness/__main__.py:178",
+   "kotlin": "fgagent/AiBattle.kt:13; fgagent/TurnPlayer.kt:42",
+   "status": "same",
+   "difference": "Kotlin can also start from the support list. It has no dry run (own row).",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Only show the plan, tap nothing (harness plan, run without --execute)",
+   "python": "harness/__main__.py:138, 178",
+   "kotlin": "none",
+   "status": "missing",
+   "difference": "A tool for development. The mock battle of the app and the checks show much of the same. Could become an agent tool on the Kotlin functions.",
+   "needsGame": true,
+   "recommendation": "user decides"
+  },
+  {
+   "part": "play",
+   "feature": "Skill phase: ask the model, use skills, ask again",
+   "python": "harness/loop.py:162 (_skill_phase, MAX_REPLANS 3)",
+   "kotlin": "fgagent/TurnPlayer.kt:52 (useSkills, MAX_REFUSALS 3)",
+   "status": "partly",
+   "difference": "Python carries out a whole skill plan and replans only after Order Change or a failed master skill. Kotlin looks and asks after each action, which is safer but slower. TurnPlayerTest covers it with fakes.",
+   "needsGame": false,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Card phase: ask with the real cards and choose cards and NPs",
+   "python": "harness/loop.py:192; harness/executor.py:90, 105",
+   "kotlin": "fgagent/TurnPlayer.kt:193, 213; fgagent/LiveBattleGame.kt:109, 147, 219",
+   "status": "same",
+   "difference": "Kotlin also taps cards again that the game did not take.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "See the cards before the skills are chosen (read_cards_first, mini_card_peek)",
+   "python": "harness/loop.py:114 (_peek), 130 (_mini_peek); harness/state.py:549",
+   "kotlin": "fgagent/TurnPlayer.kt:134 (peek); fgagent/LiveBattleGame.kt:81 (smallHand)",
+   "status": "same",
+   "difference": "Always on in Kotlin: small cards first, then the card screen. No switches needed.",
+   "needsGame": true,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Choose cards by a rule when the model does not answer",
+   "python": "harness/fallback.py:17 (choose_cards)",
+   "kotlin": "fgagent/SeenHand.kt:52 (byPriority)",
+   "status": "partly",
+   "difference": "Same order: stunned last, weak before resisting, Buster/Arts/Quick, NPs first. The critical chance is not in the Kotlin order. Very small effect. SeenHandTest.",
+   "needsGame": false,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Critical chance of each card",
+   "python": "harness/state.py:756 (_crit_chances)",
+   "kotlin": "fgagent/SeenHand.kt:41 (forModel: stars spread evenly over the cards); ai/ObsBuilder1611.kt:320",
+   "status": "partly",
+   "difference": "Both spread the stars over the cards. I did not compare the two formulas; ObsParityTest compares the numbers that the model gets.",
+   "needsGame": false,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Use a skill, choose its target, wait until the animation is over, confirm windows",
+   "python": "harness/executor.py:78, 135, 151, 162, 180",
+   "kotlin": "fgagent/SkillCaster.kt:51, 111, 140, 187, 211, 252",
+   "status": "same",
+   "difference": "None found.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Master skills and Order Change",
+   "python": "harness/executor.py:227, 236; harness/state.py:579",
+   "kotlin": "fgagent/SkillCaster.kt:55, 69, 106; fgagent/TurnPlayer.kt:165, 185; fgagent/BattleMemory.kt:137",
+   "status": "same",
+   "difference": "None found.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Choose the enemy that is attacked",
+   "python": "harness/executor.py:292 (SetTarget)",
+   "kotlin": "fgagent/TurnPlayer.kt:177; fgagent/LiveBattleGame.kt:272",
+   "status": "same",
+   "difference": "None found.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Skills that ask what they should do (choice_skills)",
+   "python": "harness/choices.py:7, 24; harness/config.py:91",
+   "kotlin": "fgagent/SkillChoice.kt:12, 54; fgagent/BattleSetup.kt:215, 268",
+   "status": "same",
+   "difference": "Both have a built-in table and an override in the settings of the battle. In the app the override is only in the file battle.json, not in the UI.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Double speed of the battle",
+   "python": "none",
+   "kotlin": "fgagent/LiveBattleGame.kt:136",
+   "status": "not a harness feature",
+   "difference": "Only in Kotlin.",
+   "needsGame": true,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Remember the battle: who stands where, cooldowns, NP gauge, enemies of the wave, reserve",
+   "python": "harness/state.py:188, 244, 286, 432, 456, 471, 602, 691",
+   "kotlin": "fgagent/BattleMemory.kt:32, 67, 93, 103, 125, 156, 181, 407-444",
+   "status": "same",
+   "difference": "Port, BattleMemoryTest.",
+   "needsGame": false,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Keep track of buffs that skills and NPs give",
+   "python": "harness/state.py:76 (BuffTracker, uses the real simulator engine)",
+   "kotlin": "ai/SimpleBuffTracker.kt",
+   "status": "partly",
+   "difference": "Python lets the simulator work out the effects, Kotlin has a simplified table, so rare effects are less exact for the model. SkillBuffParityTest compares them. The PC version needs the simulator, so it cannot be ported as it is; extend the table where the test shows gaps.",
+   "needsGame": false,
+   "recommendation": "port"
+  },
+  {
+   "part": "play",
+   "feature": "Recognise which story battle it is, to know the HP and bars of the enemies",
+   "python": "harness/state.py:397 (_recognize)",
+   "kotlin": "fgagent/BattleMemory.kt:115; fgagent/StoryEnemies (test StoryEnemiesParityTest)",
+   "status": "same",
+   "difference": "The data file is made by Python and stays there.",
+   "needsGame": false,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Read NP and HP gauges from the picture (visual_gauges)",
+   "python": "harness/state.py:365 (_read_gauges)",
+   "kotlin": "modules/BattleHudReader.kt:36-39 (always)",
+   "status": "same",
+   "difference": "No switch in Kotlin, the default of Python is on.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Read numbers in own regions (ocr), and teach digits (harness teach, digits_dir)",
+   "python": "harness/state.py:356 (_ocr); harness/__main__.py:443",
+   "kotlin": "none; modules/BattleHudReader.kt has fixed regions and samples",
+   "status": "missing",
+   "difference": "Was needed for other screen sizes. The app works out the regions from the screen itself (fgagent/account/MenuStage.kt, WidePhoneTest).",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Think ahead with the simulator before the decision (bridge.lookahead)",
+   "python": "harness/loop.py:40; harness/config.py:46",
+   "kotlin": "none",
+   "status": "missing",
+   "difference": "Belongs to the model side and needs the simulator. If it returns, then behind the contract as another BattleModel.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "play",
+   "feature": "Ask the model over HTTP (bridge.enabled, url, timeout_s, api_key, model)",
+   "python": "harness/config.py:46-53; harness/loop.py:40",
+   "kotlin": "the model runs in the app: ai/OnnxBattlePolicy.kt, ai/CurrentModels.kt, contract/CheckedModels.kt; own model file: app/.../util/AndroidAiFiles.kt:58 (userModel)",
+   "status": "not a harness feature",
+   "difference": "No PC is needed. 'model' has a counterpart: the user can put another ONNX file on the phone. Timeout and key have no use then. Files in contract/ were being changed by others while I read.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Describe the battle by hand: party, np_levels, append2, append5, ces, mystic_code, skill_levels",
+   "python": "harness/config.example.json:4-9; harness/config.py:254-291",
+   "kotlin": "fgagent/BattleSetup.kt:28 (file battle.json, app/.../util/AndroidAiFiles.kt:53); normally read from the screen by fgagent/PartyFinder.kt:49 and fgagent/QuestStart.kt:164",
+   "status": "partly",
+   "difference": "Kotlin recognises all of it, the file is only for exceptions. append2/append5: I found no field of that name in BattleSetup.kt, see the row about append levels. The example file is still used by Python checks and must stay as long as they do.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Describe the enemies by hand: waves with name, class_name, max_hp, charge_max, break_bars, np_aoe",
+   "python": "harness/config.py:70-81",
+   "kotlin": "fgagent/BattleSetup.kt:55-80",
+   "status": "same",
+   "difference": "Kotlin has all of these and more (e.g. crit_rate). Only by file, no UI. For story battles the data is recognised.",
+   "needsGame": false,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Limit the turns of a battle (max_turns, 50)",
+   "python": "harness/loop.py:270",
+   "kotlin": "fgagent/BattleSetup.kt:52; fgagent/AiScript.kt:441",
+   "status": "same",
+   "difference": "Same default 50.",
+   "needsGame": false,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Treat the support like an own servant (treat_support_like_own)",
+   "python": "harness/config.py:254-291 (not in the example file)",
+   "kotlin": "prefs/IPreferences.kt:33; fgagent/FrontLine.kt:75; modules/ServantTracker.kt:498",
+   "status": "same",
+   "difference": "None found.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Waiting times: delays.before_turn, skill_target, before_cards, after_order_change, servant_details",
+   "python": "harness/config.py:103-114",
+   "kotlin": "prefs/IPreferences.kt:23, 74-77 used in fgagent/AiScript.kt:443, SkillCaster.kt:86, 151, LiveBattleGame.kt:124, FrontLine.kt:101",
+   "status": "same",
+   "difference": "Each has a setting of its own in the app (skill_target = skillDelay).",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Waiting times without a counterpart: delays.multiplier, master_menu, navigation, poll; screen_timeout_s",
+   "python": "harness/config.py:103-114",
+   "kotlin": "fixed: fgagent/SkillCaster.kt:106 (1.5 s), fgagent/account/MenuWalk.kt (waits), fgagent/AiScript.kt:542 (2 min)",
+   "status": "partly",
+   "difference": "No single number to slow everything down on a slow phone. Kotlin mostly waits until it sees the next screen, so it is needed less.",
+   "needsGame": true,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Game server (server)",
+   "python": "harness/config.example.json:3",
+   "kotlin": "prefs/IPreferences.kt:10 (gameServer)",
+   "status": "same",
+   "difference": "Many AI parts of the app work on the Korean server only (e.g. fgagent/account/AiAccount.kt:58).",
+   "needsGame": false,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Connection to the phone (adb_path, adb_serial)",
+   "python": "harness/config.example.json:29-30",
+   "kotlin": "none needed: the app runs on the phone (accessibility, MediaProjection, Shizuku)",
+   "status": "not a harness feature",
+   "difference": "PC only. Python checks that watch the phone still need it.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "How much is written to the console (log_level)",
+   "python": "harness/config.example.json:28",
+   "kotlin": "none; messages.log(ScriptLog.FgAgent) e.g. fgagent/AiScript.kt:649",
+   "status": "missing",
+   "difference": "The app always logs. No loss for a user.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Record every request, answer and picture of a battle, to look for mistakes and to train",
+   "python": "harness/loop.py:26 (FrameRecorder)",
+   "kotlin": "log lines only (fgagent/AiScript.kt:649) and a video with prefs recordScreen",
+   "status": "partly",
+   "difference": "The Kotlin run does not save what the model was asked together with the picture. Python checks read the logs. If training or checks need more, define a log format in the contract. Not checked: what the checks need exactly.",
+   "needsGame": false,
+   "recommendation": "user decides"
+  },
+  {
+   "part": "play",
+   "feature": "Read the whole account: servants with level, NP, skills, appends",
+   "python": "harness/account_walk.py:433, 572, 645, 726",
+   "kotlin": "fgagent/account/AccountWalk.kt:91, 400; fgagent/account/AiAccount.kt:25, 108; fgagent/account/AccountScanner.kt:16",
+   "status": "same",
+   "difference": "Port, AccountParityTest and AccountTest. Saved after each part on both sides. Kotlin shows the progress, and cards that are unclear are asked instead of ending the scan (own row).",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Read only what has changed (about 2 minutes)",
+   "python": "harness/account_walk.py:597, 615; harness/account_scan.py:98, 250",
+   "kotlin": "fgagent/account/AccountWalk.kt:377 (changes), 359 (newest); fgagent/account/AccountScanner.kt:65; fgagent/account/AccountMerge.kt:140, 343",
+   "status": "same",
+   "difference": "None found.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Read the Craft Essences",
+   "python": "harness/account_walk.py:682; harness/account_scan.py:155",
+   "kotlin": "fgagent/account/AccountWalk.kt:458; fgagent/account/AccountMerge.kt:440",
+   "status": "same",
+   "difference": "None found.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Read items and QP",
+   "python": "harness/account_walk.py:690, 705",
+   "kotlin": "fgagent/account/AccountWalk.kt:469, 485, 531",
+   "status": "same",
+   "difference": "Kotlin also uses the scroll bar when the game ignores swipes.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Read only the embers",
+   "python": "harness/account_walk.py:672; harness/account_scan.py:128",
+   "kotlin": "fgagent/account/AccountWalk.kt:434; fgagent/account/AccountMerge.kt:412",
+   "status": "same",
+   "difference": "None found.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Stop when the game shows another account than the saved one",
+   "python": "harness/account_scan.py:202; harness/account_walk.py:437",
+   "kotlin": "fgagent/account/AccountMerge.kt:283; fgagent/account/AccountWalk.kt:453",
+   "status": "same",
+   "difference": "The app can hold several accounts (AccountBook), Python has one roster file.",
+   "needsGame": false,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "A card that cannot be read for certain is not saved",
+   "python": "harness/account_walk.py:376, 426 (looks again up to 3 times, then stops)",
+   "kotlin": "fgagent/account/PageReader.kt:19, 64, 92; fgagent/account/UnclearCards.kt:24; fgagent/account/AccountWalk.kt:318",
+   "status": "partly",
+   "difference": "Kotlin goes on, keeps the card as unclear and asks the user, instead of ending. The uncertain value itself is not saved as certain. The safety rule is kept.",
+   "needsGame": false,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Report what is new since the last scan",
+   "python": "harness/account_scan.py:184 (changes)",
+   "kotlin": "fgagent/account/ScanReport.kt (progress and log); the difference itself: not found",
+   "status": "partly",
+   "difference": "I found the progress report, but no list 'new servant / raised servant'. ScanReport.kt and the account page of the app were not read in detail.",
+   "needsGame": false,
+   "recommendation": "user decides"
+  },
+  {
+   "part": "play",
+   "feature": "Keep the pictures of a scan (save_frames)",
+   "python": "harness/account_walk.py:553",
+   "kotlin": "none",
+   "status": "missing",
+   "difference": "Only for making test pictures. Python can do that over ADB for the tools that stay.",
+   "needsGame": true,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "play",
+   "feature": "File with the account and commands to change it (roster_path; roster init / add / show)",
+   "python": "harness/__main__.py:509; harness/config.example.json:37",
+   "kotlin": "fgagent/account/Account.kt:90; app AccountBook",
+   "status": "not a harness feature",
+   "difference": "The app has its own account file and page. Python training and party tools still read a roster, so keep reading and drop only the scan.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "play",
+   "feature": "Check which party the account could use for a quest (roster check-quest)",
+   "python": "harness/__main__.py:509",
+   "kotlin": "fgagent/decks/ (party model, Laplace page of the app)",
+   "status": "partly",
+   "difference": "Python uses the simulator, the app the party model. Simulator side.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "play",
+   "feature": "Raise the level of a servant with the recommended embers",
+   "python": "harness/menus.py:86, 111; harness/screens.py:65",
+   "kotlin": "fgagent/account/RaiseWalk.kt:54, 75; fgagent/account/MenuWalk.kt:255 (leaveResult)",
+   "status": "same",
+   "difference": "Kotlin does one round per call and reads the new level; Python has 'rounds' and dry_run. Repeating is done by the caller in Kotlin (Comeback). ComebackWalkTest.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Raise a skill, ascend a servant; checks the QP price before OK, never uses Crystallized Lore",
+   "python": "harness/raising.py:44, 62, 66, 131, 140",
+   "kotlin": "fgagent/account/RaiseWalk.kt:100, 113, 120, 134",
+   "status": "same",
+   "difference": "The same checks: price equal to the table, right skill lit, QP afterwards. Python also updates the roster by itself (raising.py:155), in Kotlin the caller fgagent/StoryComeback.kt:206-243 does.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Summon with Friend Points",
+   "python": "harness/summons.py:206, 343, 355, 365, 380",
+   "kotlin": "fgagent/account/Summons.kt:240, 249, 277, 284, 348; fgagent/growth/Summoning.kt:61",
+   "status": "same",
+   "difference": "Port. Limits are the same: 5 times ten at once, 3 times per battle. SummonWalkTest.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Summon with Saint Quartz, only where the pick-up helps and only if switched on; the price is checked three times",
+   "python": "harness/summons.py:401, 406, 412; harness/story_run.py:324",
+   "kotlin": "fgagent/account/Summons.kt:293, 296, 314, 348-376; fgagent/growth/Summoning.kt:71; fgagent/StoryComeback.kt:300 (checks the setting)",
+   "status": "same",
+   "difference": "Kotlin also takes mission rewards and exchanges fragments first (fgagent/QuestHelp.kt:70), so it can get more quartz together than Python. Permission is a setting of its own on both sides.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Find and open a daily quest by kind, level and class",
+   "python": "harness/daily_quests.py:18, 59, 80, 108",
+   "kotlin": "fgagent/account/DailyQuests.kt:19, 43, 154, 170, 203; plan fgagent/DailyPlan.kt:11, fgagent/AiDaily.kt:18",
+   "status": "same",
+   "difference": "Same kinds, levels and thresholds. Kotlin adds a whole run (times per kind, next easier level after a defeat, weekly missions).",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "play",
+   "feature": "Go to a menu screen by its name (terminal, formation, enhance, my_room, items, spirit_origins, servant_level, ascension, skill, append) and choose a servant there",
+   "python": "harness/screens.py:34, 65",
+   "kotlin": "parts only: fgagent/account/MenuWalk.kt:181, 216; fgagent/account/AccountWalk.kt:101, 150; fgagent/account/RaiseWalk.kt:152; fgagent/account/TerminalWalk.kt:4",
+   "status": "partly",
+   "difference": "All ways exist, but no public function 'open(name)'. Only the agent tools need it. Goes into the function layer when they are remade.",
+   "needsGame": true,
+   "recommendation": "port"
+  },
+  {
+   "part": "play",
+   "feature": "Menus with fixed taps (harness menu ...)",
+   "python": "harness/menus.py:27, 67",
+   "kotlin": "replaced by fgagent/account/MenuWalk.kt:181 (looks before it taps)",
+   "status": "partly",
+   "difference": "The Python version taps blindly; an old way that screens.py replaced. Its command and agent tools still call it, so delete it with them.",
+   "needsGame": true,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Formation with fixed taps (harness formation ...: switch party, open slot, choose Mystic Code)",
+   "python": "harness/formation.py:39, 57, 65, 74, 91; harness/__main__.py:280",
+   "kotlin": "replaced by fgagent/party/PartyWalk.kt:69 and fgagent/account/EquipmentWalk.kt:54",
+   "status": "partly",
+   "difference": "Old way with a dry run; only the command and the agent tools use it.",
+   "needsGame": true,
+   "recommendation": "drop"
+  },
+  {
+   "part": "play",
+   "feature": "Find a servant by its Korean name",
+   "python": "harness/party_setup.py:106 (servant_number)",
+   "kotlin": "no function found in fgagent; the app has the names in its catalog (fgagent/account/Catalog.kt)",
+   "status": "partly",
+   "difference": "Only needed by commands and agent tools, where a person or an agent types a name.",
+   "needsGame": false,
+   "recommendation": "port"
+  },
+  {
+   "part": "play",
+   "feature": "Commands to look at and touch the phone from the PC (check, tap, swipe, back, screen, capture, inspect)",
+   "python": "harness/__main__.py:105, 347-440",
+   "kotlin": "none (app: ui/launcher/ScreenTool.kt starts single functions on the open screen)",
+   "status": "missing",
+   "difference": "Tools for development and for pictures of new game screens. The tools that stay in Python (samples, checks) need capture and inspect.",
+   "needsGame": true,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "play",
+   "feature": "Clear free quests, interludes, Rank Up quests, weekly missions, mission rewards",
+   "python": "none",
+   "kotlin": "fgagent/AiFreeQuests.kt:13; fgagent/AiInterludes.kt:16; fgagent/account/WeeklyMissions.kt; fgagent/account/Missions.kt",
+   "status": "not a harness feature",
+   "difference": "Only in Kotlin. Nothing to move.",
+   "needsGame": true,
+   "recommendation": "drop"
+  },
+  {
+   "part": "entry",
+   "feature": "Note on this list, and command `check`: is everything ready (config, bridge, device, which battle screen is seen)",
+   "python": "harness/__main__.py:105 (device part :60)",
+   "kotlin": "android/app/.../ui/laplace/LaplaceApi.kt:113,239; ui/launcher/LaplaceLauncher.kt:67",
+   "status": "partly",
+   "difference": "PATHS in all entries: '...' stands for src/main/java/io/github/fate_grand_automata; 'scripts/...' means android/scripts/src/main/java/io/github/fate_grand_automata/scripts; 'test/...' means android/scripts/src/test/java/io/github/fate_grand_automata/scripts. EVIDENCE: everything here comes from reading the code. No test, Gradle task or game was run, so 'same' means same by reading. THIS FEATURE: the app checks permissions, service and model files and needs no bridge. Missing are the report of what is read from a battle on screen and the hints about a too small or upright screen.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "entry",
+   "feature": "Command `plan`: show what the battle model would do on the present screen, without a tap",
+   "python": "harness/__main__.py:138",
+   "kotlin": "none. TurnPlayer.kt:18 decides only while it plays",
+   "status": "missing",
+   "difference": "The app has no preview. It is useful to debug reader and model together. Reading a saved picture is already possible on the JVM (BattleHudReader.read, scripts/.../modules/BattleHudReader.kt:42, takes only pixels), so this would be a small test or PC command on saved pictures.",
+   "needsGame": false,
+   "recommendation": "user decides"
+  },
+  {
+   "part": "entry",
+   "feature": "Command `run`: finish the battle that is open",
+   "python": "harness/__main__.py:178",
+   "kotlin": "scripts/.../fgagent/AiBattle.kt:13 (ends at the result of one battle), AiScript.kt:47, TurnPlayer.kt:18",
+   "status": "same",
+   "difference": "The app can also begin at the support list. Missing: --save-frames and --wave (say which wave it is), both only aids. Delete the Python only after the check with the real game (step 6).",
+   "needsGame": true,
+   "recommendation": "port"
+  },
+  {
+   "part": "entry",
+   "feature": "Command `farm` and tool `run_farm`: repeat one quest the user chose N times with the AI, eating apples, with conditions to stop",
+   "python": "harness/__main__.py:238; harness/tools.py:830",
+   "kotlin": "scripts/.../entrypoints/AutoBattle.kt:40 (FGA's fixed skill script, no AI); AI only for daily quests (fgagent/AiDaily.kt:18) and mission quests",
+   "status": "partly",
+   "difference": "The largest gap of this part. No AI run repeats a chosen quest. The parts exist: the repeat button (AiDaily.kt:49-58), apples (QuestHelp.kt:49), support and start (QuestStart.kt:71,109). Missing in AI runs: number of runs, stopping at bond 10 / Craft Essence reward / first clear (exists only in AutoBattle.kt:274-297,394), number of the party, wanted class or Craft Essence of the support. 'keep_apples' (how many stay) is in the app 'how many may be eaten'. The loop can be tested with fakes; the screens need the game.",
+   "needsGame": true,
+   "recommendation": "port"
+  },
+  {
+   "part": "entry",
+   "feature": "Command `story` and tool `advance_story`: play the main story on",
+   "python": "harness/__main__.py:247; harness/tools.py:851",
+   "kotlin": "scripts/.../fgagent/AiStory.kt:24, StoryComeback.kt:44",
+   "status": "partly",
+   "difference": "The app does more: goes on after a disconnect or restart, knows more screens, raises servants after a defeat. Not in the app: eating apples in the story (it ends when AP runs out, on purpose, AiStory.kt:49), a limit of steps, conditions to stop, watching the scenes instead of skipping, accepting friend requests. Decision needed: may the story eat apples, and is a limit wanted?",
+   "needsGame": true,
+   "recommendation": "user decides"
+  },
+  {
+   "part": "entry",
+   "feature": "Command `menu`, tools `go_to_menu` and `open_screen`: go to a menu of the game",
+   "python": "harness/__main__.py:275; harness/tools.py:650,637",
+   "kotlin": "scripts/.../fgagent/account/MenuWalk.kt:27 (toMenu :181), TerminalWalk.kt:4",
+   "status": "partly",
+   "difference": "The app goes there only as part of a job; toMenu is protected and only the Terminal has a public open(). A user has no need for it. For a PC tool, TerminalWalk shows the pattern: one small public function per menu. MenuWalk checks the title before and after each tap.",
+   "needsGame": true,
+   "recommendation": "drop"
+  },
+  {
+   "part": "entry",
+   "feature": "Command `formation`, tools `switch_party_preset`, `open_party_slot`, `select_mystic_code`: change the party number, open a place in it, choose a Mystic Code",
+   "python": "harness/__main__.py:280; harness/tools.py:712,720,728",
+   "kotlin": "scripts/.../fgagent/party/PartyWalk.kt:55 (show :295); fgagent/account/EquipmentWalk.kt:54",
+   "status": "partly",
+   "difference": "The app does these steps while it puts a party together, and looks at the result. Only the step 'open one place and leave it open' has no public counterpart, and nobody but an agent used it.",
+   "needsGame": true,
+   "recommendation": "drop"
+  },
+  {
+   "part": "entry",
+   "feature": "Command `party`, tool `set_party`: put named servants, Craft Essences and a Mystic Code into a party of the game",
+   "python": "harness/__main__.py:289 (:314); harness/tools.py:697",
+   "kotlin": "scripts/.../fgagent/AiParty.kt:23, party/PartyWalk.kt:69; test/fgagent/account/LiveGameTest.kt:219",
+   "status": "partly",
+   "difference": "The walk is there. In the app the user can only put in the party that was last recommended; members cannot be typed in freely, nor another party number chosen as one parameter. From a PC, LiveGameTest already puts in any party.",
+   "needsGame": true,
+   "recommendation": "port"
+  },
+  {
+   "part": "entry",
+   "feature": "Tool `get_party_limit`: party cost and its limit",
+   "python": "harness/tools.py:678",
+   "kotlin": "scripts/.../fgagent/party/PartyWalk.kt:360 (cost)",
+   "status": "partly",
+   "difference": "The app reads it while it puts a party in and keeps the limit with the account. No question of its own.",
+   "needsGame": true,
+   "recommendation": "drop"
+  },
+  {
+   "part": "entry",
+   "feature": "Commands `tap`, `swipe`, `back`; tools `tap`, `swipe`, `press_back`: single actions on the device",
+   "python": "harness/__main__.py:347,355,363; harness/tools.py:868,879,887",
+   "kotlin": "test/fgagent/account/LivePhone.kt (tap, swipe, drag)",
+   "status": "partly",
+   "difference": "LivePhone has no back key and no fence: it taps whatever it is told to. Only for a PC tool; the app itself has no use for them. `adb shell input` is the substitute until then.",
+   "needsGame": true,
+   "recommendation": "port"
+  },
+  {
+   "part": "entry",
+   "feature": "Commands `screen`, `capture`, `inspect`: name of the present screen, save a picture, draw the measured regions on it",
+   "python": "harness/__main__.py:369,388,393",
+   "kotlin": "test/fgagent/account/LivePhone.kt (LIVE_KEEP saves every picture); LiveGameTest.kt:280 (what the app sees)",
+   "status": "partly",
+   "difference": "Saving a picture and naming menus is possible from the JVM test. Missing: grid and drawn regions, used when a new screen is measured, and names of battle or quest screens (they need the image matching of Android). `adb exec-out screencap` replaces capture. Keep `inspect` until the Python reader is deleted.",
+   "needsGame": false,
+   "recommendation": "user decides"
+  },
+  {
+   "part": "entry",
+   "feature": "Command `teach`: teach the digit reader from a screen",
+   "python": "harness/__main__.py:443",
+   "kotlin": "none. The digits come with the app (scripts/.../modules/BattleHudReader.kt:19)",
+   "status": "missing",
+   "difference": "Not needed with built-in digits. A new game font would need new samples made with Python and put into the app's data.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "entry",
+   "feature": "Command `roster --scan`, tool `scan_account`: read servants, Craft Essences, items and Mystic Codes from the game",
+   "python": "harness/__main__.py:509 (scan :456); harness/tools.py:490",
+   "kotlin": "scripts/.../fgagent/AiAccount.kt:25, account/AccountScanner.kt:16, account/AccountWalk.kt:91",
+   "status": "partly",
+   "difference": "The same lists are read. The app adds: saving after each part, asking about unclear cards, several accounts. Missing: 'only embers' as a choice of the user (the function exists, AccountWalk.kt:434), and saving the pages as pictures (LIVE_KEEP does that from the PC). Reading is covered by the parity tests on samples; walking needs the game.",
+   "needsGame": true,
+   "recommendation": "port"
+  },
+  {
+   "part": "entry",
+   "feature": "Command `roster --init/--add/--show`, tools `get_roster` and `get_resources`: show and edit the saved account",
+   "python": "harness/__main__.py:509; harness/tools.py:469,475",
+   "kotlin": "android/app/.../ui/laplace/AccountPage.kt:18, LaplaceApi.kt:59 (route account)",
+   "status": "partly",
+   "difference": "Showing is the same. The app cannot add or change a servant by hand; only unclear cards can be answered. The scan makes --init and --add unnecessary.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "entry",
+   "feature": "Command `roster --check-quest`, tool `check_quest_readiness`, mock battle of the PC app: how would my account do in this quest",
+   "python": "harness/__main__.py:509; harness/tools.py:938; harness/mock_battle.py:94",
+   "kotlin": "android/app/.../ui/laplace/MockBattle.kt:47",
+   "status": "partly",
+   "difference": "Python plays the battles in the simulator; the app shows an estimate of the party model and says so. Missing in the app: played battles, choice of effort, stop. This is the simulator, so it stays Python. quests() and story_battles() of mock_battle.py are used by harness/port_decks.py:38 and must survive any deletion. Risk: Python reads roster.json and the app has no export of it, so without a Python scan the PC simulation has no account.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "entry",
+   "feature": "Tool `recommend_support`: which friend is best for the coming battle",
+   "python": "harness/tools.py:918",
+   "kotlin": "scripts/.../fgagent/SupportPicker.kt:46, party/StoryParties.kt:46, decks/StoryPlanner.kt:127",
+   "status": "partly",
+   "difference": "The app decides with the party model over the contract, Python asked the bridge to simulate. The app has it only inside a run; that is where it is needed.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "entry",
+   "feature": "Tool `next_growth_step`: which servant to raise next, and do it",
+   "python": "harness/tools.py:957",
+   "kotlin": "scripts/.../fgagent/growth/GrowthPlanner.kt:76 (advise :86), RaiseWalk.kt:44",
+   "status": "partly",
+   "difference": "The decision is ported and compared with Python by GrowthParityTest. A single step on request does not exist; the app does it after a defeat in the story and shows the advice on the mock battle page. Freeze the samples of the parity test before Python goes.",
+   "needsGame": false,
+   "recommendation": "port"
+  },
+  {
+   "part": "entry",
+   "feature": "Tool `get_screen_state`: which screen is shown and what can be done there",
+   "python": "harness/tools.py:368 (classify_screen :246)",
+   "kotlin": "scripts/.../fgagent/AiScript.kt:143 (Screen), :575 (isShown); entrypoints/AutoDetect.kt:13; test/fgagent/account/LiveGameTest.kt:280",
+   "status": "partly",
+   "difference": "The app knows the screens, but quest and battle screens are matched with Android's OpenCV, so on a PC only the menus can be told (MenuFinder is pure JVM). Places of the answers in a story scene are not read, as the app skips scenes.",
+   "needsGame": false,
+   "recommendation": "port"
+  },
+  {
+   "part": "entry",
+   "feature": "Tools `read_battle_state` and `read_party_screen`: battle or party screen as data",
+   "python": "harness/tools.py:415,447",
+   "kotlin": "scripts/.../modules/BattleHudReader.kt:42, fgagent/LiveBattleGame.kt:29; fgagent/PartyScreenReader.kt:188, PartyCardReader.kt:47; test/fgagent/account/LiveGameTest.kt:248",
+   "status": "partly",
+   "difference": "The readers exist and work on plain pixels, so HP, NP, waves and the party can be read on a PC. Who stands on the field and the cards in the hand come from LiveBattleGame and need Android's matching. Nothing outside a run can ask for them today, except the party through LiveGameTest.",
+   "needsGame": false,
+   "recommendation": "port"
+  },
+  {
+   "part": "entry",
+   "feature": "Battle tools `use_servant_skill`, `use_master_skill`, `order_change`, `set_enemy_target`, `play_cards`: an agent plays a battle by hand",
+   "python": "harness/tools.py:536,562,577,588,604",
+   "kotlin": "scripts/.../fgagent/BattleGame.kt:40-54, LiveBattleGame.kt:29, SkillCaster.kt:31",
+   "status": "partly",
+   "difference": "All five actions exist, but only for the model inside the app. LiveBattleGame needs IFgoAutomataApi, whose image matching has only an Android implementation (DroidCvPattern). From a PC it takes either a JVM implementation of Pattern, or a debug entrance in the app. Worth it only if an agent should play battles itself; the battle model does this already.",
+   "needsGame": true,
+   "recommendation": "user decides"
+  },
+  {
+   "part": "entry",
+   "feature": "Tool `open_daily_quest`: open a daily quest by kind and difficulty",
+   "python": "harness/tools.py:663",
+   "kotlin": "scripts/.../fgagent/account/DailyQuests.kt:154 (open :170), AiDaily.kt:18; test/fgagent/account/LiveGameTest.kt:144",
+   "status": "same",
+   "difference": "In the app it is part of the daily run, which then also plays. From a PC, LiveGameTest opens it.",
+   "needsGame": true,
+   "recommendation": "port"
+  },
+  {
+   "part": "entry",
+   "feature": "Tools `enhance_servant_embers`, `raise_skill`, `ascend_servant`: raise a servant",
+   "python": "harness/tools.py:737,748,754",
+   "kotlin": "scripts/.../fgagent/account/RaiseWalk.kt:44 (raise :54, raiseSkill :100, ascend :113); test/fgagent/account/LiveGameTest.kt:71-91",
+   "status": "same",
+   "difference": "The user has levels and skills in the app's sheet; ascension belongs to them. From a PC all three run through LiveGameTest, but without the spending permission that tools.py:340 asks for.",
+   "needsGame": true,
+   "recommendation": "port"
+  },
+  {
+   "part": "entry",
+   "feature": "Tools `open_summon`, `roll_fp_summon`, `read_pickups`, `roll_quartz_summon`: summons",
+   "python": "harness/tools.py:770,778,787,803",
+   "kotlin": "scripts/.../fgagent/account/Summons.kt:240 (open :249, pickups :296, summonEleven :314), growth/Summoning.kt, entrypoints/AutoFriendGacha.kt; test/fgagent/account/LiveGameTest.kt:106,128,136",
+   "status": "same",
+   "difference": "Functions are the same. DANGER: the Saint Quartz test (LiveGameTest.kt:136) does not look at the user's switch for quartz, Python's tool does. Before a PC tool offers it, that check has to be added. Whether an agent on the PC may spend quartz at all is the user's decision; without it, leave this one tool out.",
+   "needsGame": true,
+   "recommendation": "port"
+  },
+  {
+   "part": "entry",
+   "feature": "Tool `restart_game_app`: close and start the game when it hangs",
+   "python": "harness/tools.py:897",
+   "kotlin": "none in the app. harness/checks/play.py:72-92 does it from the PC",
+   "status": "missing",
+   "difference": "The app goes on after a restart by itself, but cannot restart the game. On an emulator with a PC two adb commands do it, and checks/play.py has them and stays Python. In the app it would only be possible with Shizuku; not examined further.",
+   "needsGame": true,
+   "recommendation": "user decides"
+  },
+  {
+   "part": "entry",
+   "feature": "Safety of the tools: dry run, permission to spend, refusal on a wrong start screen, fence around the defeat screen and the AP list",
+   "python": "harness/tools.py:219,320,340; harness/policy.py:34,111,194",
+   "kotlin": "scripts/.../safety/SafetyRules.kt:12; checks inside the walks",
+   "status": "partly",
+   "difference": "In the app each walk checks its own titles and there is no Saint Quartz refill. What is missing is the last fence at the device (GuardedDevice refuses taps on the dangerous buttons whatever the caller wants), and a dry run. LivePhone has neither. This must exist before any agent gets a Kotlin tool: a class around MenuScreen that refuses, testable with saved pictures.",
+   "needsGame": false,
+   "recommendation": "port"
+  },
+  {
+   "part": "entry",
+   "feature": "MCP server: an agent (Claude or others) drives the game from the PC",
+   "python": "harness/mcp_server.py:44,136; harness/tools.py:120,146 (schemas for four kinds of API)",
+   "kotlin": "none. Building blocks: test/fgagent/account/LivePhone.kt, LiveGameTest.kt:31",
+   "status": "missing",
+   "difference": "HOW TO REACH IT: (1) Today, no new code: the agent runs LiveGameTest over Gradle with LIVE_ADB, LIVE_SERIAL, LIVE_WHO. Slow start, answers only as printed text, menus only. (2) SMALLEST REAL VERSION: move LivePhone and its asset loading out of test into a small JVM program, plus JSON-RPC on stdio like mcp_server.py (about 100 lines). Not 35 tools but about ten: look (picture and menu name), tap, swipe, back, scan, set party, daily quest, raise, Friend Point summon, pickups. With the fence and a dry run by default. No battle tools, as those need Android's image matching. (3) Whole runs (story, farm) should be done by the installed app: the manifest has no entrance for a PC, so today harness/checks/play.py:36-88 starts it with fixed taps on an emulator and reads logcat. A debug-only receiver to start and stop a run would replace the fixed taps. The schemas for other APIs can be dropped if only MCP is used. The protocol is testable without the game, the tools are not.",
+   "needsGame": true,
+   "recommendation": "port"
+  },
+  {
+   "part": "entry",
+   "feature": "PC app (harness.app): page to start and stop runs, see the account, change settings, in a browser and with --lan from a phone",
+   "python": "harness/app.py:275 (settings :133-179, server :561, --lan :673)",
+   "kotlin": "android/app/.../ui/laplace/LaplaceApi.kt:59, PhoneSettings.kt:163-236",
+   "status": "partly",
+   "difference": "The phone shows the same pages and answers the same API, and adds accounts, data updates and model files. Settings only on the PC: all of farm (runs, stop conditions, apples to keep, class and Craft Essences of the support, including the `ces` list), skip scenes, friend requests, lookahead, read cards first, limits of the support search, some waiting times. The farm ones belong to the farm port; the others can go. In the app runs are started from the button over the game, not from the page. --lan is missing. The split document leaves open whether the PC app stays; if the app runs on the emulator, it replaces it.",
+   "needsGame": false,
+   "recommendation": "user decides"
+  },
+  {
+   "part": "entry",
+   "feature": "Overlay on the PC: badge and buttons over the emulator window",
+   "python": "harness/overlay.py:260 (window :99, launcher :582)",
+   "kotlin": "android/app/.../runner/ScriptRunnerOverlay.kt, OverlayButton.kt; ui/launcher/LaplaceLauncher.kt:67; scripts/.../fgagent/RunButton.kt:7",
+   "status": "same",
+   "difference": "The app's own button works inside the emulator and offers more kinds of runs. It shows no 'run 2 of 5', because there is no AI farm yet. Goes together with harness/app.py.",
+   "needsGame": true,
+   "recommendation": "drop"
+  },
+  {
+   "part": "entry",
+   "feature": "Starting the bridge automatically (model server for the PC harness)",
+   "python": "harness/app.py:70 (ModelServer)",
+   "kotlin": "not needed: models run in the app through ONNX",
+   "status": "not a harness feature",
+   "difference": "Nothing is lost. The bridge itself is not part of this entry.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "entry",
+   "feature": "Dashboard, training part: training curve, models, traces, commits, bridge state, reload a model",
+   "python": "server/dashboard.py:137,145,174,235,286,316,907",
+   "kotlin": "none",
+   "status": "not a harness feature",
+   "difference": "Belongs to training. ORDER: harness/app.py:44 imports HarnessRunner from this file, and its tests are in tests/test_dashboard.py.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "entry",
+   "feature": "Dashboard, harness part: start and stop harness commands, last picture, unknown screens",
+   "python": "server/dashboard.py:45,65,270,337",
+   "kotlin": "starting and stopping: android/app/.../runner/ScriptManager.kt (startScript :744, stopScript :849). Pictures: none",
+   "status": "partly",
+   "difference": "Remove it from the dashboard together with harness/app.py, not before, as app.py uses HarnessRunner.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "entry",
+   "feature": "Keeping pictures: unknown screens are saved, --save-frames keeps every look, live viewer shows them",
+   "python": "harness/navigator.py:307; harness/recorder.py:87; server/live_viewer.py",
+   "kotlin": "none in the app. PC only: LIVE_KEEP in test/fgagent/account/LivePhone.kt; harness/checks/play.py:61,137,151",
+   "status": "missing",
+   "difference": "When the app stops with 'No known screen' (scripts/.../fgagent/AiScript.kt:570) no picture is left, and that is what is needed to teach it the screen. Smallest version: save the last screenshot at that place, keep the newest few. checks/play.py covers it only when a PC watches an emulator. Not needed: the live viewer. The pictures show a real account, so they stay on the phone.",
+   "needsGame": false,
+   "recommendation": "port"
+  },
+  {
+   "part": "entry",
+   "feature": "Log and progress (--json-log, --log-level, log on the page)",
+   "python": "harness/__main__.py:541; harness/app.py:246",
+   "kotlin": "android/app/.../util/RunLog.kt:9; logcat in debug builds",
+   "status": "partly",
+   "difference": "The app keeps only the last 120 lines in memory; they are gone when it closes, and a release build writes no full log to logcat. A long run at night cannot be looked at afterwards without a PC. Smallest version: append the lines to a file with a limit of size. harness/checks/run_log.py already reads lines of the app's log.",
+   "needsGame": false,
+   "recommendation": "port"
+  },
+  {
+   "part": "entry",
+   "feature": "Script launch_fgagent.bat: start bridge, viewer and dashboard on Windows",
+   "python": "launch_fgagent.bat",
+   "kotlin": "none",
+   "status": "not a harness feature",
+   "difference": "Broken today: it goes to the fixed folder <home>/FGAgent, which does not exist on this PC. Nothing works that could be lost.",
+   "needsGame": false,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "entry",
+   "feature": "Script launch_fgagent.command: the same on macOS",
+   "python": "launch_fgagent.command",
+   "kotlin": "none",
+   "status": "not a harness feature",
+   "difference": "Uses a relative path, so it may still work; not tried. It starts the bridge with another model than the .bat, the viewer and the dashboard. When the harness goes, only the dashboard is left to start, which is one command. README.md:164-174 describes these and has to change too.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "entry",
+   "feature": ".claude/launch.json: start the PC app in Claude's browser pane",
+   "python": ".claude/launch.json (only entry 'controller', python -m harness.app, port 8770)",
+   "kotlin": "none",
+   "status": "not a harness feature",
+   "difference": "Points at harness.app only. Remove it together with harness/app.py, or point it at the dashboard (port 8768).",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "entry",
+   "feature": "Finding the emulator by itself (--auto-connect)",
+   "python": "harness/device.py:20,242",
+   "kotlin": "none. LivePhone takes LIVE_SERIAL",
+   "status": "missing",
+   "difference": "The app runs on the device and needs none. For a PC tool the serial can be given. ORDER: harness/checks/play.py:19 imports AdbDevice, is_emulator and open_device, and checks/ stays Python, so harness/device.py cannot be deleted.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "entry",
+   "feature": "Source of the pages (HTML, CSS, JS) and the copy step into the app",
+   "python": "harness/ui, harness/port_ui.py (imports UI from harness/app.py)",
+   "kotlin": "android/app/src/main/assets/laplace",
+   "status": "same",
+   "difference": "The files are identical now, except app.webmanifest, which is left out on purpose. Before harness/ui is deleted, make the app's folder the original and remove port_ui.py and tests/test_port_ui.py. If the PC app stays, it can read the app's folder.",
+   "needsGame": false,
+   "recommendation": "port"
+  },
+  {
+   "part": "data",
+   "feature": "HAZARD FOUND: `port_account assets` deletes a picture that only the app has (Kr/account/change_order.png)",
+   "python": "harness/port_account.py:130-132 (rmtree of Kr/<folder> for FOLDERS, then copies only harness/assets/<folder>); called as step 14 by harness/game_data.py:84-110",
+   "kotlin": "scripts/fgagent/account/MenuFinder.kt:189 (ChangeOrder(\"change_order\")) and :244 (pictures.getValue for every mark)",
+   "status": "partly",
+   "difference": "android/app/src/main/assets/Kr/account/change_order.png exists (commit 4443a26) but harness/assets/account does not have it. The next `game_data update` would remove it, and MenuFinder uses getValue for every mark, so building it would throw NoSuchElementException. Nothing in Python warns. Fix before anybody runs update: make the app's Kr/ folders the only source and drop the rmtree+copy loop (the other 7 folders in FOLDERS are identical today except harness/assets/items/names.json), or copy the file to harness/assets/account. Found by reading and diffing, not by running it.",
+   "needsGame": false,
+   "recommendation": "port"
+  },
+  {
+   "part": "data",
+   "feature": "port_ui.py: copies the web pages (harness/ui) into the app",
+   "python": "harness/port_ui.py:14 (from .app import UI), :19 copy_pages; UI = harness/app.py:46; test tests/test_port_ui.py",
+   "kotlin": "consumer: app/ui/laplace/LaplaceWeb.kt:83, LaplaceApi.kt:55",
+   "status": "not a harness feature",
+   "difference": "Imports harness.app only for one path constant, and that pulls in at import: account_scan account_walk app battle_ocr choices client config device executor face_cache figures geometry item_list list_scroll locations mock_battle mystic_codes party_cards party_reader party_setup roster_scanner spirit_list state story_battles vision (lazily also growth, overlay, summons, equipment_walk...). harness/ui and assets/laplace are identical today except app.webmanifest, which is left out on purpose. If harness/app.py goes, make android/app/src/main/assets/laplace the only source; then port_ui.py and its two copy tests are not needed. Keep test_every_class_has_its_icon_and_name, reading the app folder. draw_ui.py and draw_circles.py must write there too.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "data",
+   "feature": "draw_ui.py and draw_circles.py: draw the SVG/WebP ornaments of the pages and the globe over the game",
+   "python": "harness/draw_ui.py:17-18 (UI, RES), :431 pages, :447 drawables; harness/draw_circles.py:196",
+   "kotlin": "none (output: assets/laplace/*.svg, *.webp and app/src/main/res/drawable*/laplace_*.xml)",
+   "status": "not a harness feature",
+   "difference": "Import no other harness module, top level or lazy (draw_circles needs only cv2/numpy/PIL). Only change needed: the UI constant, from harness/ui to android/app/src/main/assets/laplace.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "face_cache.py: downloads names and portraits of servants, craft essences and materials from Atlas Academy",
+   "python": "harness/face_cache.py:40 Face, :53 _get, :96 load_faces, :108 update",
+   "kotlin": "consumer of the packed result: scripts/fgagent/FaceBook.kt:15",
+   "status": "not a harness feature",
+   "difference": "Imports no harness module; it is the base of the data makers. mystic_codes.py uses WORKERS and _get from it. Its folder harness_cache/ does not exist on this PC, so port_decks samples, port_growth, port_menus faces/pictures and port_account assets cannot run here until `python -m harness.face_cache` has downloaded about 4,000 pictures.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "game_data.py: status, update, pack, publish of the app's data",
+   "python": "harness/game_data.py:65 status, :84 steps, :117 fetch_wars, :129 update, :161 files_of, :200 pack, :227 publish",
+   "kotlin": "consumer: app/data/GameDataStore.kt:54, SCHEMA :164, PATHS :169",
+   "status": "not a harness feature",
+   "difference": "Module level uses only the standard library, and must stay so: .github/workflows/game-data.yml runs `status` on a bare Python 3.13. Only lazy import is missions.MAIN_WARS (line 119). But its 19 steps start other modules as subprocesses: face_cache, missions, story_battles, side_quests, quest_row, port_menus (letters, faces, pictures), port_account assets, port_decks assets+samples, plus scripts/ and simulator/. docs/GAME_UPDATE.md says 18 steps; the code has 19. It does not remake growth/growth.json or story/story_enemies.json. It does not run `harness.mystic_codes`, though Kr/mystic_codes is in the package. If files move, change steps(), line 145 (harness/assets/story) and the docs together.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "missions.py: enemies of free and daily quests, words of the weekly missions, chapter banners",
+   "python": "harness/missions.py:36 (from . import quest_row), :78 pack_letters, :104 quest_row_magic, :127 free_quests, :145 daily_quests, :229 update",
+   "kotlin": "consumers: account/WeeklyMissions.kt:49 MissionBook, QuestAtlas.kt:66, QuestRowReader.kt:36 QuestLetters",
+   "status": "not a harness feature",
+   "difference": "Gameplay modules at import: quest_row -> story_battles, geometry, vision -> locations, config. Lazy, only for the 4 bytes LETTER_MAGIC (line 105 -> port_menus): 22 modules including device, client, state, party_reader, support_pick. Needed from quest_row: FOLDER, FREE_QUESTS, FONT and the CELL/size constants. Move LETTER_MAGIC and those constants into one small letters module; then missions needs no gameplay module.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "quest_row.py (drawing half): letters of the quest names. Not in your list, but step 10 of the update",
+   "python": "harness/quest_row.py:78 letters, :91 _picture_width, :213 _by_name, :237 draw; reading half: :102 _Line, :146 steady, :184 read_names, :191 read_done, :220 read_quest",
+   "kotlin": "reading half: scripts/fgagent/QuestRowReader.kt:36 QuestLetters, :124 QuestRowReader; drawing: none",
+   "status": "partly",
+   "difference": "The file mixes a screen reader (Kotlin has it) with the generator of assets/story/letters.png/json (only Python). Generator needs load_battles names, Letter, letters, draw and the constants LETTERS, FREE_QUESTS, SIDE_QUESTS, FONT, WEIGHT, EM, TOP, SOFT, CELL_W, CELL_H, COLUMNS, SIZE, HALF, NARROW, EDGE. Keep those; delete NAME, PROGRESS, _Line, steady, scores, read_names, read_done, read_quest with the harness. Then vision, geometry, locations and config drop out here.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "side_quests.py: battles outside the story for the party model",
+   "python": "harness/side_quests.py:25, :48 listed, :65 battle, :82 fetch, :109 main",
+   "kotlin": "consumer: scripts/fgagent/decks/SideQuests.kt:36",
+   "status": "not a harness feature",
+   "difference": "Imports missions and quest_row (only FOLDER and SIDE_QUESTS). Transitively the same as missions: story_battles, config, geometry, locations, vision, and lazily the port_menus chain. Clean as soon as missions and quest_row are split.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "story_battles.py: makes the files with the enemies of the story, and recognises which battle is on the screen",
+   "python": "harness/story_battles.py generator: :139 LIMITING_FLAGS.._is_limited, _enemy, _waves, _chapter, export; recogniser: Wave.fits, StoryFinder, Found; shared: StoryBattle, load_battles, _read",
+   "kotlin": "recogniser: scripts/fgagent/StoryBattles.kt:12 StoryBattle, :126 StoryFinder; generator: none",
+   "status": "partly",
+   "difference": "Generator uses only the simulator, sheba.servant_lookup and scripts.export_android_tables, plus ASSETS for the folder. The recogniser pulls in config.EnemyConfig and vision.EnemyGauge (-> geometry, locations). Kept code still needs: export and helpers, _is_limited (port_decks), and the battle names (quest_row.draw reads them through load_battles; reading json[\"battles\"][i][\"name\"] is enough). StoryFinder, Found, Wave.fits, other_gauges can go once port_story is frozen. The files here and in the app are the same today apart from letters/free_quests/side_quests.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "port_menus.py faces, letters, pictures (data for the app)",
+   "python": "harness/port_menus.py:46 pack_faces, :57 pack_letters, :198 write_pictures",
+   "kotlin": "consumers: FaceBook.kt:15 (FIRST_FORM :208), QuestRowReader.kt:36, PartyCardReader.kt:47, MysticCodeBook.kt:12",
+   "status": "not a harness feature",
+   "difference": "At import it needs 21 harness modules: account_scan battle_ocr choices client config face_cache figures geometry locations mystic_codes party_cards party_reader port_samples quest_row roster_scanner spirit_list state story_battles story_menu support_ces support_pick vision. The three commands really need: face_cache; from spirit_list FaceMatcher.__init__ (faces and cut-down portraits), default_matcher, FACE_PART, COMPARE; quest_row.letters; party_cards.ce_portraits (party_cards.py:59) with account_scan.SIMULATED_CES; the templates in harness/assets/Kr. Move those out, delete the rest with the harness. The template copy is only needed while there are two copies: every file under harness/assets/Kr except support_mlb.png is identical in the app.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "port_menus.py samples: test pictures of support list, party, menu, battle",
+   "python": "harness/port_menus.py:68-196 (_support_text, _party_text, _menu_text, _battle_text, SCREENS, write_samples)",
+   "kotlin": "scripts/fgagent/MenuParityTest.kt:21 (support, party, battle, menu); also RunLineTest.kt",
+   "status": "not a harness feature",
+   "difference": "The whole chain of the screen readers is the truth here: support_pick, support_ces, party_reader, party_cards, figures, story_menu, quest_row, vision. Its output folder src/test/resources/menus is git-ignored (android/.gitignore) and missing on this PC. Last test run (2026-12-29): 5 of 7 MenuParityTest cases skipped. Delete with the harness, but only after that folder has been found and backed up. No screenshots, no way to make it again without the game.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "data",
+   "feature": "port_account.py assets: catalogue, costs, portraits for the app",
+   "python": "harness/port_account.py:76 pack, :84 _first_faces, :92 catalog, :105 costs, :116 write_assets",
+   "kotlin": "consumers: account/Catalog.kt:35, growth/Materials.kt:19 GrowthCosts, FaceBook.kt:15",
+   "status": "not a harness feature",
+   "difference": "Module import loads 32 harness modules, all because of the sample half. The assets half really needs: face_cache; spirit_list.FACE_PART and COMPARE; item_list.item_names (item_list.py:63, reads assets/items/names.json); materials._costs with ITEM_KEYS and Cost (materials.py:21-61), which needs only daily_quests.CLASSES (a list of class names); port_menus.MAGIC. Keep harness/assets/items/names.json: it is not in the app's assets. Fix the rmtree hazard (first row).",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "port_account.py samples, party, comeback, summons: test pictures of lists, items, menus, party, daily quests, levels, summons, raises",
+   "python": "harness/port_account.py:143-337 (KINDS :319; _Seen subclasses raising.RaiseWalk :282)",
+   "kotlin": "account/AccountParityTest.kt:13 (lists, items, menus), party/PartyParityTest.kt:19 (parties, party_lists), account/ComebackWalkTest.kt:24,40,547 (daily, levels, raises), account/SummonWalkTest.kt:18 (summons)",
+   "status": "not a harness feature",
+   "difference": "Truth = spirit_list, item_list, account_walk, party_setup, daily_quests, raising, summons, vision. Output folder src/test/resources/account is git-ignored and missing on this PC: AccountParityTest 4/4, PartyParityTest 10/10, ComebackWalkTest 15/26, SummonWalkTest 2/19 skipped in the last run. In the same folder are sets that no Python module writes (free_quests, chapters, weekly, missions, interludes, closes, party-windows, equipment-*, wide-*, apples-*, records-*, fga-*), so losing the folder loses more than Python can remake.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "data",
+   "feature": "port_samples.py: test pictures of the battle screen",
+   "python": "harness/port_samples.py:34 small, :55 masked, :72 _kotlin, :85 reading, :99 icons_and_cards, :107 turn, :122 write_sample",
+   "kotlin": "hud/BattleHudTest.kt:13 readsTheSameAsPython; fgagent/ScreenParityTest.kt:32-85 (skill icons, card colours, card owners, battleMemory); loader hud/BattleSamples.kt:37,60",
+   "status": "not a harness feature",
+   "difference": "At import: battle_ocr choices client config geometry locations state story_battles vision. Truth for the battle readers and for BattleState. Folder src/test/resources/battle-hud (expected.tsv, battle.json, faces.png, ally_hp_armor.png, pictures) is git-ignored and missing here: ScreenParityTest 5/5 and BattleHudTest 2/2 skipped. port_menus and port_account import only `small` from it, for samples only.",
+   "needsGame": true,
+   "recommendation": "delete Python now"
+  },
+  {
+   "part": "data",
+   "feature": "port_story.py: what the battle model is told about the enemies of story battles",
+   "python": "harness/port_story.py:44 looks, :51 see (patches battle_ocr and harness.state), :64 observation, :71 enemy_part, :82 cases",
+   "kotlin": "fgagent/StoryEnemiesParityTest.kt:65; code under test BattleMemory.kt:32, ObsBuilder1611.kt:13, StoryBattles.kt:126",
+   "status": "not a harness feature",
+   "difference": "At import: battle_ocr choices client config geometry locations state story_battles vision; lazily server.advisor, server.bridge_server, env.rich_obs. Truth = state.BattleState + BattleState.request + the bridge server's reading of it. File story/story_enemies.json is in git (61 battles; last changed 2026-12-26, and `game_data update` never remakes it). Freeze: leave the file as it is, commit it as fixed, then delete port_story.py and test_port_story.py with state.py. It only breaks if the inputs of the model change or Atlas corrects one of these 61 battles; then drop that row or work out the numbers from simulator Enemy objects directly.",
+   "needsGame": false,
+   "recommendation": "drop"
+  },
+  {
+   "part": "data",
+   "feature": "port_decks.py assets: numbers of servants, craft essences and battles for the party model in the app",
+   "python": "harness/port_decks.py:97 servant, :120 servants, :125 craft_essences, :164 bosses, :175 stories, :194 others, :222 tables, :233 write_assets",
+   "kotlin": "consumers: decks/DeckBook.kt:174, :314 DeckStories, decks/SideQuests.kt:36",
+   "status": "not a harness feature",
+   "difference": "Module import loads 27 harness modules at top level. The assets half needs only: account_scan.SIMULATED_CES (account_scan.py:145, a table), mock_battle.quests, story_battles and KOREAN (mock_battle.py:28,60,75; simulator only), quest_row.FOLDER/SIDE_QUESTS, side_quests.battle, story_battles._is_limited, and private functions of sheba.deck_builder, sheba.deck_net and trismegistus.orchestrator. Move SIMULATED_CES, KOREAN, quests() and story_battles() out of account_scan.py and mock_battle.py; both files are otherwise gameplay/PC code.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "port_decks.py samples: accounts, parties and scores to compare the app with",
+   "python": "harness/port_decks.py:249-353 (_stories :273 calls harness.story_party.plan/wishes and Friend; write_samples :311)",
+   "kotlin": "decks/DeckParityTest.kt:135 parties, :149 scores, :161 seeds, :198 stories",
+   "status": "not a harness feature",
+   "difference": "Files decks/parties.json (71), scores.json (71), seeds.json (16), stories.json (24) are in git; 183 cases ran, 0 skipped. Truth for the first three = sheba/ and trismegistus/, no gameplay module. Truth for stories.json = harness/story_party.py (plan :214, wishes :206, StoryParty.reasons, _same, rate) with party_setup.Member, cost_limit, total_cost, staying and spirit_list.default_matcher (only for rarities, i.e. costs). These files change with every new party model and every data update, so a frozen copy goes stale: they must stay remakeable.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "story_party.py: which friend and which own servants for a story battle (model code inside harness/)",
+   "python": "harness/story_party.py:47 Friend, :59 Wishes, :130 StoryParty, :160 _net, :168 rate, :192 _same, :206 wishes, :214 plan; roster parts :91-107; screen part :124 friend_of",
+   "kotlin": "scripts/fgagent/decks/StoryPlanner.kt:127 (wishes :140, plan :172)",
+   "status": "partly",
+   "difference": "By the contract this is the model's side. Move the pure part (Friend, Wishes, StoryParty.reasons, _net, rate, _is_known, _same, wishes, plan) next to sheba/ as a new file, with Member, total_cost, member, ce_number, cost_limit, staying from party_setup.py:70-168 and SERVANT_COST/CE_COST. staying needs only slot, face and ce of PartyMember. Leave last_party, remember_party, is_outdated, changed_party, friend_of to die with the harness. For costs, read rarities from face_cache/basic_servant.json instead of FaceMatcher.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "port_growth.py: accounts with what Trismegistus sees and says",
+   "python": "harness/port_growth.py:28-105, samples :69",
+   "kotlin": "growth/GrowthParityTest.kt:99; code under test GrowthPlanner.kt:76 (outlook :183, ratePickups :164), GrowthState.kt:65, Materials.kt:19",
+   "status": "not a harness feature",
+   "difference": "growth/growth.json is in git (52 accounts; 57 cases ran, 0 skipped). Truth = harness/growth.py (as_step, decide, farm_level, outlook, rate_pickups), harness/materials.py, party_setup.default_matcher, port_decks. `game_data update` does not remake it although it depends on the costs and servants; docs/GAME_UPDATE.md only names it after retraining. Changes with every new growth or party model, so do not freeze it: keep the generator.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "growth.py and materials.py: raise, farm or summon next (model code inside harness/)",
+   "python": "harness/growth.py:51 GrowthStep, :72 Outlook, :102 _session, :110 decide, :154-169 Standing/standing, :200 rate_pickups, :229 outlook, :322 next_step, :334 farm_level, :340 as_step; :80-96 Summon/summons; harness/materials.py (all)",
+   "kotlin": "scripts/fgagent/growth/GrowthPlanner.kt:76, GrowthState.kt:65, Materials.kt:19",
+   "status": "partly",
+   "difference": "No screen code. Harness imports: daily_quests.LEVELS, materials (-> daily_quests.CLASSES), party_setup.cost_limit, roster_scanner._collection_no and load_roster, summons.QUARTZ_CARDS. Move to trismegistus/ (new files) with those five names. daily_quests and summons are otherwise walkers and can then be deleted. materials.py is also needed by port_account costs.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "ai/ parity files: inputs, legal actions, skill effects and moves of the battle model",
+   "python": "scripts/export_android_tables.py:51-52, :735 (obs_parity_cases.json, skill_buff_cases.json); android/scripts/src/test/resources/ai/export_policy_parity.py, export_rich_parity.py",
+   "kotlin": "ai/ObsParityTest.kt:31,50,60; ai/Obs1611ParityTest.kt:30,55; ai/OnnxBattlePolicyTest.kt:28; ai/SkillBuffParityTest.kt:24",
+   "status": "not a harness feature",
+   "difference": "All four files and both scripts are in git (30, 30, 29 and 1,290 cases); ran without a skip. Truth = env/, simulator/ and onnxruntime, with no import of harness/. Deleting the harness does not touch them. policy_ and rich_obs_ hold the SHA-256 of the model and fail on purpose when the model changes. No freezing needed.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "How to freeze the picture-based parity results (battle-hud, menus, account)",
+   "python": "harness/port_samples.py, harness/port_menus.py:165, harness/port_account.py:324",
+   "kotlin": "hud/BattleSamples.kt:37,60 (assumeTrue skips when the folder is missing); fgagent/account/AccountParityTest.kt:86",
+   "status": "missing",
+   "difference": "The three folders are not on this PC (searched D:/dev) and were never in this repo's history, so today nothing proves that the Kotlin screen readers match Python: 153 of 1,329 tests were skipped in the last run (some of those only need a live game). Steps: (1) find the folders on the PC where they were made, docs/TOUCH_AREAS_PROMPT.md says they are only there; (2) store them as one private archive with a SHA-256 list; the .tsv files already hold the Python answers, so Python is not needed to run the tests; (3) run :scripts:test there once and record that these tests ran, not skipped; (4) only then delete the Python readers. If the folders are lost, take new screenshots and run the port_* sample commands while the Python readers still exist. Optional: commit a small masked subset. The masks leave names out, but android/.gitignore says the pictures show an account, so that is the user's choice.",
+   "needsGame": true,
+   "recommendation": "user decides"
+  },
+  {
+   "part": "data",
+   "feature": "Freezing the data-based parity results (decks, growth, story, ai)",
+   "python": "harness/port_decks.py:311, harness/port_growth.py:69, harness/port_story.py:82",
+   "kotlin": "DeckParityTest.kt:123 and :274-281, GrowthParityTest.kt:92-94, StoryEnemiesParityTest.kt:60 read the live app assets",
+   "status": "partly",
+   "difference": "The expected files are in git, so the answers are safe now. But the tests compute from the live assets (decks.json, story.json, catalog.json, costs.json, fgo_android_tables.json, *.onnx), so a new model or data update makes frozen answers wrong. Two ways: keep the generators (recommended, they are model code), or copy the inputs into src/test/resources too (about 5 MB decks plus the models). Do not freeze only the answers. build-apk.yml runs exactly DeckParityTest and GrowthParityTest, so a stale file stops the APK build.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "checks log and missed: look for odd behaviour in a run's log and in the battle model",
+   "python": "harness/checks/run_log.py, harness/checks/missed.py:26 (MODEL in the app's assets), harness/checks/__main__.py:9",
+   "kotlin": "none (reads the log lines the app writes; missed imitates AiBattleDecider.orderChange)",
+   "status": "not a harness feature",
+   "difference": "run_log and missed import no gameplay module. missed uses laplace.bench_double_support, laplace.exp_distill_probe, laplace.lookahead, simulator and env, all lazily. But checks/__main__.py imports play at the top, so also `log` and `missed` load harness/device.py. run_log matches English and Korean log texts of the app; changing those texts in Kotlin breaks it silently.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "checks play: lets the app play the story in an emulator and watches it",
+   "python": "harness/checks/play.py:19 (AdbDevice, DeviceError, is_emulator, open_device), :72 Player",
+   "kotlin": "none",
+   "status": "not a harness feature",
+   "difference": "The only thing in the keep list that touches a device, and the only reason to keep harness/device.py (328 lines, imports no harness module). It uses _run, _base, screenshot, tap, keyevent and serial, and the lookup for the emulator. It uses AdbDevice directly, without policy.GuardedDevice; its own guard is the emulator check and the stop at a defeat. Keep device.py or cut it to these calls. Taps at fixed places start the app, so this needs the real game in an emulator; the logic itself is tested in tests/test_checks.py.",
+   "needsGame": true,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": ".github/workflows",
+   "python": ".github/workflows/game-data.yml (python -m harness.game_data status), .github/workflows/build-apk.yml",
+   "kotlin": "build-apk.yml runs :scripts:test --tests *DeckParityTest --tests *GrowthParityTest and :app:assembleDebug",
+   "status": "not a harness feature",
+   "difference": "game-data.yml needs harness/__init__.py and game_data.py, with the standard library only. If the module is renamed, change this line in the same commit or the daily look fails. build-apk.yml uses no Python. No workflow runs pytest or the full Kotlin test suite, so skipped or failing tests elsewhere are not noticed on GitHub.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "tests that stay: simulator, models, and data makers",
+   "python": "no harness import: test_android_parity, test_bc_pretrain, test_craft_essences, test_grouped_vec_env, test_lookahead, test_orchestrator, test_phase4, test_rankup_mats, test_rich_obs, test_scout_redeck, test_sheba_token, test_simulator_fidelity, test_story_db_and_classes, test_story_quests, test_trismegistus. Data makers: test_game_data, test_missions, test_side_quests, test_port_account, test_port_decks, test_port_growth, test_checks, parts of test_port_menus, test_story_battles, test_quest_row, test_spirit_list, test_growth, test_story_party",
+   "kotlin": "none",
+   "status": "not a harness feature",
+   "difference": "Hidden ties to break first: test_port_decks, test_port_growth, test_growth and test_story_party import needs_faces from test_harness.py:63, which loads the whole gameplay harness. Move needs_faces into tests/samples.py, and drop samples.py's import of party_reader.COST_Y (only draw_costs needs it). test_port_samples imports test_battle_ocr. Four model tests use harness config/client: test_deck_builder.py:13, test_web_advisor.py:16 (parse_config), test_rollout_search.py:84-85 (wave_specs, parse_config), test_bridge_support.py:16-17 (BridgeClient, BridgeConfig).",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "tests that go together with the gameplay modules",
+   "python": "test_harness, test_harness_tools, test_app, test_overlay, test_account_scan, test_battle_ocr, test_daily_quests, test_equipment_walk, test_item_list, test_out_of_battle, test_party_cards, test_party_setup, test_policy, test_raising, test_roster_scanner, test_screens, test_story_menu, test_story_run, test_summons, test_support_ces, test_support_pick, test_port_samples, test_port_story, test_port_ui",
+   "kotlin": "counterparts are in android/scripts/src/test, one per feature; check each when its feature is moved",
+   "status": "partly",
+   "difference": "Many import helpers from each other (FakeWorld, navigate and make_config in test_harness; MenuPhone in test_account_scan), so delete them from the leaves inward: test_harness last. Tests with real crops skip here, as harness/assets/samples has only its README. The 27 crops can be restored from git (parent of commit 62a62a0). Delete a test only when its feature is proven in Kotlin; test_policy covers the safety rules and should go last.",
+   "needsGame": false,
+   "recommendation": "user decides"
+  },
+  {
+   "part": "data",
+   "feature": "mystic_codes.py: draws the icons of the Mystic Codes for the app",
+   "python": "harness/mystic_codes.py:28 FOLDER, :45 drawn, generator in main; :63-71 _score/which read the screen",
+   "kotlin": "reader: scripts/fgagent/MysticCodeBook.kt:12; generator: none",
+   "status": "partly",
+   "difference": "Not in your list, but its output Kr/mystic_codes (56 pictures) is part of the downloaded game data (CONTENTS in game_data.py, PATHS in GameDataStore.kt:178). It is not a step of `game_data update`, so new Mystic Codes come only when somebody runs it by hand. Imports face_cache (WORKERS, _get) and vision.ASSETS. Keep the generator; the reading half goes with the harness.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  },
+  {
+   "part": "data",
+   "feature": "PC programs outside harness/ that start the gameplay harness",
+   "python": "server/dashboard.py:45 (_HARNESS = -m harness), start/stop of the process; launch_fgagent.bat/.command; sheba/deck_builder.py:782 to_harness_config; roster.json format in roster_scanner.load_roster",
+   "kotlin": "the app itself; account file scripts/fgagent/account/Account.kt",
+   "status": "partly",
+   "difference": "dashboard.py starts harness as a subprocess, so no import check finds it: its start buttons break when harness/__main__.py is gone. harness/config.py (parse_config, EnemyConfig) is also what web_advisor and deck_builder tests check their output with. load_roster (roster_scanner.py) is needed by growth and story_party after the move, so the reader of roster.json has to move too.",
+   "needsGame": false,
+   "recommendation": "user decides"
+  },
+  {
+   "part": "data",
+   "feature": "Suggested smallest cut: what must be left when the gameplay modules are deleted",
+   "python": "Keep whole: game_data, missions, side_quests, face_cache, draw_ui, draw_circles, checks/, device, materials. Keep part: story_battles (generator), quest_row (drawing), mystic_codes (generator), port_menus (faces, letters, pictures), port_account (assets), port_decks, port_growth. Move out: SIMULATED_CES, KOREAN/quests/story_battles of mock_battle, item_names, ce_portraits, FaceMatcher's cropping with FACE_PART and COMPARE, CLASSES and LEVELS of daily_quests, QUARTZ_CARDS, _collection_no, load_roster, Member/cost functions, story_party and growth",
+   "kotlin": "none",
+   "status": "not a harness feature",
+   "difference": "After that these have no importer in the keep list and can go once their feature is proven in Kotlin: account_scan account_walk app battle_ocr choices client config daily_quests equipment_walk executor fallback figures formation geometry item_list list_scroll locations logging_fmt loop mcp_server menus mock_battle navigator overlay party_cards party_reader party_setup policy port_samples port_story port_ui raising recorder roster_scanner screens spirit_list state story_menu story_run summons support_ces support_pick tools vision. tools and mcp_server are to be rebuilt first, see HARNESS_MODEL_SPLIT.md. Keep harness/assets/story, items/names.json and the licence file. Checked with a static import scan only: this PC has no Python environment with cv2, so I ran no Python module or pytest. The Kotlin numbers come from the test reports of 2026-12-29 in android/scripts/build, while other agents were changing android/.",
+   "needsGame": false,
+   "recommendation": "keep in Python"
+  }
+ ]
+}

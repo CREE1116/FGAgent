@@ -1,5 +1,9 @@
 package io.github.fate_grand_automata.scripts.fgagent.growth
 
+import io.github.fate_grand_automata.scripts.contract.NextAnswer
+import io.github.fate_grand_automata.scripts.contract.NextQuestion
+import io.github.fate_grand_automata.scripts.contract.NextStep
+import io.github.fate_grand_automata.scripts.contract.NoAnswerException
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
 import io.github.fate_grand_automata.scripts.fgagent.account.SummonKind
 
@@ -25,6 +29,21 @@ interface ComebackGame :
     /** Leaves the lost battle. Its AP is gone, and nothing else is taken. */
     fun withdraw()
 
+    /**
+     * Asks a model what to do next, see [NextQuestion]. What it says has passed the checks of the contract.
+     *
+     * @throws NoAnswerException if there is no valid answer
+     */
+    fun ask(
+        battle: String,
+        wonIn: Int?,
+        losses: Int,
+        mayRaise: Boolean,
+        mayUseMaterials: Boolean,
+        summon: SummonKind?,
+        banners: List<List<Int>>?,
+    ): NextAnswer
+
     /** To where the story goes on */
     fun toStory()
 
@@ -32,7 +51,7 @@ interface ComebackGame :
 }
 
 /**
- * Goes on with the story after a lost battle: withdraws, asks Trismegistus what to do, and raises or farms until it says to
+ * Goes on with the story after a lost battle: withdraws, asks a model what to do, and raises or farms until it says to
  * fight. The party model then chooses the friend and the party anew, so a servant who was raised can take part.
  *
  * It never revives the party. This is `harness/story_run.py` in FGAgent.
@@ -59,6 +78,9 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
 
     private val raiser = Raiser(game)
     private val summoning = Summoning(rules.summons, game)
+
+    /** Whether raising has not worked before a defeat. The rest of the run goes on without it, as it is won anyway. */
+    private var isStopped = false
 
     /** Lost tries of each battle */
     private val tries = mutableMapOf<String, Int>()
@@ -116,7 +138,11 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
         losses[lost] = (losses[lost] ?: 0) + 1
         game.log("Lost $lost, try ${tried + 1} of ${rules.maxDefeats}")
         // Not before it is clear that this leads on: afterwards the player can't revive the party any more
-        (plan(lost) as? Plan.Stop)?.let { return it.end }
+        val answer = plan(lost)
+        (answer.step as? NextStep.GiveUp)?.let {
+            logStep(answer)
+            return stop(it)
+        }
         game.withdraw()
         battle = lost
         steps = 0
@@ -132,18 +158,14 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
         farm?.let(::onFarmed)
         while (steps < MAX_STEPS) {
             steps++
-            when (val plan = plan(battle)) {
-                is Plan.Stop -> return plan.end
-
-                is Plan.Fight -> return fight(plan.advice)
-
-                is Plan.Summon -> summon(plan.kind, battle)
-
-                is Plan.Prepare -> {
-                    game.log("Before the next try: ${plan.advice.name}")
-                    if (plan.advice.servant == null) return open(plan.advice)
-                    raise(battle, plan.advice)?.let { return it }
-                }
+            val answer = plan(battle)
+            logStep(answer)
+            when (val step = answer.step) {
+                NextStep.Fight -> return fight()
+                is NextStep.GiveUp -> return stop(step)
+                is NextStep.Summon -> summon(battle)
+                is NextStep.Farm -> return open(step)
+                else -> raise(battle, step)?.let { return it }
             }
         }
         game.log("$MAX_STEPS steps have not been enough for this battle")
@@ -151,45 +173,70 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
         return End.TooHard
     }
 
-    private sealed class Plan {
-        class Fight(val advice: GrowthAdvice) : Plan()
-        class Prepare(val advice: GrowthAdvice) : Plan()
-        class Summon(val kind: SummonKind) : Plan()
-        class Stop(val end: End) : Plan()
+    /**
+     * After a battle that was won, from a screen of the menus: raises those who need it for battles like that one. A strong friend can
+     * win for weak servants, so without this nobody would be raised before the first defeat, and battles would take longer and longer.
+     *
+     * Only what is there already is used: nothing is farmed or summoned.
+     *
+     * @param turns how many it took
+     */
+    fun grow(won: String, turns: Int) {
+        if (isUnderway || isStopped || !rules.mayRaise) return
+        for (raises in 0..MAX_RAISES) {
+            if (raises == MAX_RAISES) {
+                showLastRaise(won, turns)
+                break
+            }
+            val answer = ask(won, rules.mayRaise, rules.mayUseMaterials, wonIn = turns)
+            logStep(answer)
+            if (answer.step == NextStep.Fight) break
+            if (raise(won, answer.step) != null) {
+                stopGrowing()
+                break
+            }
+        }
+        game.toStory()
     }
 
-    private fun plan(battle: String): Plan {
-        val advice = ask(battle, rules.mayUseMaterials)
-
-        return when {
-            advice.action == GrowthAction.Fight -> Plan.Fight(advice)
-            advice.helps && advice.isAllowed -> Plan.Prepare(advice)
-            advice.state.win >= RETRY_WIN -> Plan.Fight(advice)
-            else -> summoning.next(battle)?.let(Plan::Summon) ?: Plan.Stop(end(advice, battle))
+    /**
+     * Nothing is allowed any more. It is only asked so the model sees what became of the last one, and the story goes on
+     * without an answer too.
+     */
+    private fun showLastRaise(won: String, turns: Int) {
+        try {
+            logStep(ask(won, mayRaise = false, mayUseMaterials = false, wonIn = turns))
+        } catch (e: NoAnswerException) {
+            game.log("Nobody else is raised now: ${e.message}")
         }
     }
 
-    private fun ask(battle: String, mayUseMaterials: Boolean) =
-        game.advise(battle, losses[battle] ?: 0, mayUseMaterials)
-
-    /** Why it is no use to go on from here */
-    private fun end(advice: GrowthAdvice, battle: String): End {
-        // It was not asked about them
-        val other = if (advice.helps || rules.mayUseMaterials) advice else ask(battle, true)
-        if (other.helps && other.action != GrowthAction.Fight && !other.isAllowed) {
-            game.log("${other.name} would help, but the settings do not allow it")
-            return End.NotAllowed
-        }
-        game.log("Nothing that can be done now helps much: expected chance to win ${other.state.percent}%")
-
-        return End.TooHard
+    /** Nobody is raised any more before a defeat. */
+    fun stopGrowing() {
+        isStopped = true
+        game.log("Raising did not work, so this run goes on without it until a battle is lost")
     }
 
-    private val GrowthAdvice.isAllowed get() = if (takesMaterials) rules.mayUseMaterials else rules.mayRaise
-    private val GrowthState.percent get() = (win * 100).toInt()
+    private fun plan(battle: String) =
+        ask(battle, rules.mayRaise, rules.mayUseMaterials, summon = summoning.next(battle))
 
-    private fun fight(advice: GrowthAdvice): End? {
-        game.log("Trying again: expected chance to win ${advice.state.percent}%")
+    private fun ask(
+        battle: String,
+        mayRaise: Boolean,
+        mayUseMaterials: Boolean,
+        wonIn: Int? = null,
+        summon: SummonKind? = null,
+        banners: List<List<Int>>? = null,
+    ) = game.ask(battle, wonIn, losses[battle] ?: 0, mayRaise, mayUseMaterials, summon, banners)
+        .also { it.notes.forEach(game::log) }
+
+    private fun logStep(answer: NextAnswer) {
+        if (answer.note.isNotEmpty()) game.log(answer.note)
+    }
+
+    private fun stop(step: NextStep.GiveUp) = if (step.isForbidden) End.NotAllowed else End.TooHard
+
+    private fun fight(): End? {
         battle = null
         game.toStory()
 
@@ -197,15 +244,22 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
     }
 
     /** Who comes can be raised, or be in the party of the next try. */
-    private fun summon(kind: SummonKind, battle: String) {
-        if (!summoning.summon(kind, battle)) return
+    private fun summon(battle: String) {
+        val kind = checkNotNull(summoning.next(battle)) { "Nothing may be summoned" }
+        val isDone = summoning.summon(kind, battle) { banners ->
+            // Any other step means that none of them is worth it
+            val answer = ask(battle, rules.mayRaise, rules.mayUseMaterials, summon = kind, banners = banners)
+
+            (answer.step as? NextStep.Summon)?.also { logStep(answer) }?.banner
+        }
+        if (!isDone) return
         game.readChanges()
         game.readEmbers()
         losses[battle] = 0
     }
 
-    private fun raise(battle: String, advice: GrowthAdvice): End? {
-        when (raiser.raise(advice)) {
+    private fun raise(battle: String, step: NextStep): End? {
+        when (raiser.raise(step)) {
             Raiser.Result.Raised -> losses[battle] = 0
             Raiser.Result.Outdated -> Unit
             Raiser.Result.Failed -> return End.RaiseFailed
@@ -214,15 +268,10 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
         return null
     }
 
-    private fun open(advice: GrowthAdvice): End? {
-        val kind = when (advice.action) {
-            GrowthAction.FarmQp -> DailyQuest.Kind.Qp
-            GrowthAction.FarmMaterials -> DailyQuest.Kind.Training
-            else -> DailyQuest.Kind.Embers
-        }
-        val level = DailyQuest.LEVELS.lastOrNull { it <= advice.farmLevel && it < tooHard } ?: return End.TooHard
-        farm = game.openDaily(kind, level, advice.classes) ?: return End.NoDailyQuest
-        game.log("Daily quest: ${kind.name} Lv.${farm?.level}")
+    private fun open(step: NextStep.Farm): End? {
+        val level = DailyQuest.LEVELS.lastOrNull { it <= step.maxLevel && it < tooHard } ?: return End.TooHard
+        farm = game.openDaily(step.kind, level, step.classes) ?: return End.NoDailyQuest
+        game.log("Daily quest: ${step.kind.name} Lv.${farm?.level}")
 
         return null
     }
@@ -235,8 +284,9 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
     }
 
     private companion object {
-        /** Sheba is too hopeful there, but the only other way is to give up. `harness/story_run.py` has the numbers. */
-        const val RETRY_WIN = 0.5
         const val MAX_STEPS = 12
+
+        /** Between two battles that are won. Each takes about a minute, and there is another chance after the next one. */
+        const val MAX_RAISES = 3
     }
 }

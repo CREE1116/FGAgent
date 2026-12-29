@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.scripts.fgagent.PartyNews
 import io.github.fate_grand_automata.scripts.fgagent.RunActivity
 import io.github.fate_grand_automata.scripts.fgagent.RunLine
 import io.github.fate_grand_automata.scripts.fgagent.RunStatus
@@ -62,6 +63,7 @@ import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.time.Duration.Companion.milliseconds
@@ -348,7 +350,7 @@ private fun ActivityRow(line: RunLineState, height: Float, size: TextUnit) = Row
 ) {
     Stud()
     Text(
-        stringResource(line.status.activity.text),
+        line.status.party?.text() ?: stringResource(line.status.activity.text),
         color = LaplaceLook.onNight,
         fontSize = size,
         fontWeight = FontWeight.SemiBold,
@@ -457,6 +459,29 @@ private fun LineButton(@StringRes text: Int, icon: ImageVector, onClick: () -> U
 @Composable
 private fun Stud() = Canvas(Modifier.size(7.dp)) { stud(center, size.width / 2) }
 
+@Composable
+private fun PartyNews.text(): String {
+    fun percent(win: Float) = "${(100 * win).roundToInt()}%"
+    val name = number?.let { stringResource(R.string.run_party_number, it) } ?: stringResource(R.string.run_party_shown)
+
+    return when (this) {
+        is PartyNews.Looking -> stringResource(R.string.run_party_looking, name)
+
+        is PartyNews.Kept -> stringResource(R.string.run_party_kept, name, percent(win))
+
+        is PartyNews.Changed -> win?.let {
+            stringResource(
+                R.string.run_party_changed_win,
+                name,
+                listOfNotNull(before, it).joinToString("→", transform = ::percent),
+            )
+        } ?: stringResource(R.string.run_party_changed, name)
+
+        is PartyNews.Fixed -> win?.let { stringResource(R.string.run_party_fixed_win, name, percent(it)) }
+            ?: stringResource(R.string.run_party_fixed, name)
+    }
+}
+
 private val RunActivity.text
     @StringRes get() = when (this) {
         RunActivity.Starting -> R.string.run_starting
@@ -468,6 +493,7 @@ private val RunActivity.text
         RunActivity.NextQuest -> R.string.run_next
         RunActivity.Comeback -> R.string.run_comeback
         RunActivity.Raising -> R.string.run_raising
+        RunActivity.Growing -> R.string.run_growing
         RunActivity.Rewards -> R.string.run_rewards
         RunActivity.Account -> R.string.run_account
     }

@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.laplace
 
+import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.data.GameData
 import io.github.fate_grand_automata.data.GameDataOffer
 import io.github.fate_grand_automata.data.GameDataUpdates
@@ -121,6 +122,21 @@ class LaplaceApi @Inject constructor(
 
             "account" -> return accountPage.toJson(accounts.account())
 
+            "accounts" -> return accountList()
+
+            "accounts/choose" -> return switch { accounts.choose(id(body)) }
+
+            "accounts/add" -> return switch { accounts.add(body.text("name")) }
+
+            "accounts/rename" -> {
+                accounts.rename(id(body), body.text("name"))
+                return accountList()
+            }
+
+            "accounts/delete" -> return switch { accounts.delete(id(body)) }
+
+            "accounts/progress" -> return switch { accounts.forgetProgress(id(body)) }
+
             // To choose one for a card that the scan could not read
             "cards" -> return accountPage.everyCard(part(body))
 
@@ -163,6 +179,34 @@ class LaplaceApi @Inject constructor(
         return onMain { state(phone) }
     }
 
+    private fun id(body: JsonObject?) =
+        body.text("id").toIntOrNull()?.takeIf { id -> accounts.entries.any { it.id == id } }
+            ?: throw LaplaceException("이미 지운 계정입니다")
+
+    /** @param change says whether it could be done */
+    private fun switch(change: () -> Boolean): JsonObject {
+        try {
+            if (!change()) throw LaplaceException("라플라스가 게임에서 하는 일이 끝난 뒤에 해 주세요")
+        } catch (e: IOException) {
+            throw LaplaceException("계정을 저장하지 못했습니다. 폰의 저장 공간을 확인하세요", e)
+        }
+        return accountList()
+    }
+
+    private fun accountList() = buildJsonObject {
+        put("chosen", accounts.chosen.id)
+        putJsonArray("accounts") {
+            accounts.entries.forEach {
+                addJsonObject {
+                    put("id", it.id)
+                    put("name", it.name)
+                    put("servants", it.servants)
+                    put("read", it.readAt)
+                }
+            }
+        }
+    }
+
     private fun part(body: JsonObject?) = PARTS[body.text("part")] ?: throw LaplaceException("카드를 다시 골라 주세요")
 
     private fun answerCard(body: JsonObject) {
@@ -189,6 +233,7 @@ class LaplaceApi @Inject constructor(
                 if (accounts.isReading) button.scan?.text().orEmpty() else null,
             )
             put("asked", accounts.isAsked)
+            put("account", accounts.chosen.name)
             put("data", news())
             put("read", accounts.changes)
             putJsonArray("steps") {
@@ -239,8 +284,6 @@ class LaplaceApi @Inject constructor(
 
             BUNDLED_DECK_MODEL -> files.useBundledModel(AiModel.Parties)
 
-            FORGET_ACCOUNT -> accounts.delete()
-
             CHECK_DATA -> {
                 try {
                     updates.check(isAsked = true)
@@ -278,7 +321,17 @@ class LaplaceApi @Inject constructor(
 
     private fun source(model: AiModel) = if (files.hasOwn(model)) "직접 고른 파일을 씁니다" else "앱에 든 모델을 씁니다"
 
+    private fun versions() = files.modelVersions.let {
+        listOf(
+            InfoSetting("version_app", "앱", "", BuildConfig.VERSION_NAME),
+            InfoSetting("version_laplace", "라플라스", "전투", it.laplace),
+            InfoSetting("version_sheba", "시바", "파티 편성", it.sheba),
+            InfoSetting("version_trismegistus", "트리스메기스투스", "키우고 모을 것", it.trismegistus),
+        )
+    }
+
     private fun groups(ofPhone: List<PhoneSetting>) = listOfNotNull(
+        SettingGroup("버전", "app", versions()),
         SettingGroup(
             "AI 모델",
             "app",
@@ -307,19 +360,12 @@ class LaplaceApi @Inject constructor(
             ),
         ),
         SettingGroup("진행", "app", partySettings(prefs)),
+        SettingGroup("이 계정만: ${accounts.chosen.name}", "app", accountSettings(prefs)),
         SettingGroup("화면", "app", lookSettings(prefs)),
         SettingGroup(
             "이 폰",
             "app",
-            listOfNotNull(
-                ActionSetting(
-                    FORGET_ACCOUNT,
-                    "읽어 온 계정 지우기",
-                    "다른 계정으로 바꿨을 때 씁니다. 게임에는 아무 일도 없습니다",
-                    "지우기",
-                    confirm = "읽어 온 서번트, 예장, 아이템을 앱에서 지울까요? 다시 보려면 게임에서 새로 읽어야 합니다",
-                ).takeIf { accounts.exists },
-            ) + ofPhone,
+            ofPhone,
         ).takeIf { it.items.isNotEmpty() },
         SettingGroup("딜레이", "advanced", delaySettings(prefs)),
         SettingGroup(
@@ -334,7 +380,13 @@ class LaplaceApi @Inject constructor(
     )
 
     private fun change(changes: JsonObject) {
-        val known = (partySettings(prefs) + lookSettings(prefs) + delaySettings(prefs)).associateBy { it.key }
+        val known = (
+            partySettings(
+                prefs,
+            ) + accountSettings(prefs) + lookSettings(prefs) + delaySettings(prefs)
+            ).associateBy {
+            it.key
+        }
         changes.forEach { (key, value) ->
             (known[key] ?: throw LaplaceException("앱에서 바꿀 수 없는 설정입니다: $key")).change(value)
         }
@@ -344,7 +396,6 @@ class LaplaceApi @Inject constructor(
         const val MODEL = "model"
         const val BUNDLED_MODEL = "model_reset"
         const val BUNDLED_DECK_MODEL = "deck_model_reset"
-        const val FORGET_ACCOUNT = "forget_account"
         const val CHECK_DATA = "check_data"
         const val FGA_SETTINGS = "fga_settings"
         const val FGA_SCRIPTS = "fga_scripts"

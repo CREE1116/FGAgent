@@ -302,6 +302,16 @@ def test_everybody_is_put_in_again_if_somebody_is_not_known(phone):
 
 
 @needs_faces
+def test_somebody_who_is_not_known_stays_if_the_party_costs_the_same_as_before(phone):
+    party, before = {0: [1, 1], 1: [0, None], 3: [4, None], 4: [23, None]}, FIVE[:4]
+    for there, members, emptied in ((party, [*FIVE[:3], FIVE[4]], [4]), (party | {4: [2, None]}, before, [0, 1, 3, 4])):
+        game = phone(copy.deepcopy(there))
+        game.stranger = 4
+        walker(game).set_party(members, EMPTY, overwrite=True, known=before)
+        assert game.emptied == emptied
+
+
+@needs_faces
 def test_limit_breaks_are_those_of_the_last_party(phone):
     """The screen does not tell them for certain."""
     party = {0: [1, 0], 1: [0, None], 3: [4, None]}

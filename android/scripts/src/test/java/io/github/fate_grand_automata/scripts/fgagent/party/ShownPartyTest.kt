@@ -71,6 +71,111 @@ class ShownPartyTest {
         assertNull(mapOf(friend).changedFrom(emptyList(), support = 2, account))
     }
 
+    /** Some have a picture on the card that is too different from their portrait. */
+    @Test
+    fun `somebody who is not recognised is the one from before if the others are still there`() {
+        fun isIn(shown: ShownParty, support: Int = 2, known: List<PartyMember> = party) =
+            party.areIn(shown.filledFrom(known, support), support, known)
+
+        val all = front + reserve
+        assertTrue(isIn(all + (5 to null)))
+        assertTrue(isIn(all + (1 to null)))
+        assertTrue(
+            isIn(
+                mapOf(0 to ShownMember(351), 1 to ShownMember(12, 34), 2 to null, 4 to null, 5 to ShownMember(9)),
+                support = 5,
+            ).not(),
+        )
+        // Another one was put in, somebody is missing, or it's one more
+        assertFalse(isIn(all + mapOf(3 to ShownMember(17), 5 to null)))
+        assertFalse(isIn(front + (3 to null)))
+        assertFalse(isIn(all + (4 to null)))
+        // In the other group, or nobody remembers the party
+        assertFalse(isIn(mapOf(0 to ShownMember(351), 1 to ShownMember(15), friend, 3 to ShownMember(64), 5 to null)))
+        assertFalse(isIn(all + (5 to null), known = emptyList()))
+        // Too few others to tell
+        assertFalse(isIn(all + mapOf(0 to null, 1 to null)))
+        assertEquals(all, all.filledFrom(party, support = 2))
+    }
+
+    @Test
+    fun `the log says what is different`() {
+        val all = front + reserve
+        fun difference(shown: ShownParty, support: Int? = 2) = party.differenceTo(shown, support, party)
+
+        assertEquals("the place of the support is not clear", difference(all, support = null))
+        assertEquals(
+            "place 6 has somebody who is not recognised; missing: No.15",
+            difference(all + (5 to null)),
+        )
+        assertEquals(
+            "place 2 has No.12 + CE 48; missing: No.12 + CE 34",
+            difference(all + (1 to ShownMember(12, 48))),
+        )
+        assertEquals("missing: No.15", difference(front + (3 to ShownMember(64))))
+    }
+
+    /** The looks at the screen, one after the other. The last one stays. */
+    private fun check(vararg looks: Pair<ShownParty, Int?>) = check(*looks) { insteadOf(party, known = party) }
+
+    private fun <T> check(
+        vararg looks: Pair<ShownParty, Int?>,
+        ask: PartyCheck.() -> T,
+    ): Triple<T, Int, List<String>> {
+        var count = 0
+        val log = mutableListOf<String>()
+        val check = PartyCheck(
+            look = {
+                looks[minOf(count++, looks.lastIndex)].let { (party, support) -> PartyCheck.Seen(party, support) }
+            },
+            wait = { },
+            log = { log += it },
+        )
+
+        return Triple(check.ask(), count, log)
+    }
+
+    @Test
+    fun `a party that nobody knows is read once it has loaded`() {
+        val all = front + reserve
+        val loading = all + (5 to null)
+        fun read(vararg looks: Pair<ShownParty, Int?>) =
+            check(*looks) { settled().run { party to support } }.run { first to second }
+
+        assertEquals((all to 2) to 1, read(all to 2))
+        assertEquals((all to 2) to 2, read(loading to 2, all to 2))
+        assertEquals((loading to 2) to 2, read(loading to 2))
+        assertEquals((all to null) to 3, read(all to null))
+    }
+
+    @Test
+    fun `the same party is not put in again`() {
+        val all = front + reserve
+        assertEquals(Triple(null, 1, emptyList()), check(all to 2))
+        // The pictures were still loading
+        assertEquals(Triple(null, 2, emptyList()), check(all + (5 to null) to 2, all to 2))
+        assertEquals(Triple(null, 3, emptyList()), check(emptyMap<Int, ShownMember?>() to null, all to null, all to 2))
+
+        val (seen, looks, log) = check(all + (5 to null) to 2)
+        assertNull(seen)
+        assertEquals(2, looks)
+        assertEquals(listOf("Place 6 is not recognised, but everybody else is where they were put in last"), log)
+    }
+
+    @Test
+    fun `another party comes with the reason`() {
+        val all = front + reserve
+        val (seen, looks, log) = check(all + (5 to ShownMember(17)) to 2)
+        assertEquals(17, seen?.party?.get(5)?.servant)
+        assertEquals(2, looks)
+        assertEquals(listOf("The party in the game is another one: place 6 has No.17; missing: No.15"), log)
+
+        assertEquals(
+            listOf("The party in the game is another one: the place of the support is not clear"),
+            check(all to null).third,
+        )
+    }
+
     @Test
     fun `limit breaks are those of the last party`() {
         val full = party.map { it.copy(isFull = it.craftEssence != null) }

@@ -4,16 +4,16 @@ import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import io.github.fate_grand_automata.scripts.safety.FencedClicker
+import io.github.fate_grand_automata.scripts.safety.FencedSwiper
 import io.github.lib_automata.AutomataApi
 import io.github.lib_automata.Clicker
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.Highlighter
 import io.github.lib_automata.ImageMatcher
-import io.github.lib_automata.RealClicker
 import io.github.lib_automata.RealHighlighter
 import io.github.lib_automata.RealImageMatcher
 import io.github.lib_automata.RealScale
-import io.github.lib_automata.RealSwiper
 import io.github.lib_automata.RealTransformer
 import io.github.lib_automata.RealWaiter
 import io.github.lib_automata.Scale
@@ -34,7 +34,7 @@ abstract class LibAutomataModule {
 
     @ScriptScope
     @Binds
-    abstract fun swiper(swiper: RealSwiper): Swiper
+    abstract fun swiper(swiper: FencedSwiper): Swiper
 
     @ScriptScope
     @Binds
@@ -46,7 +46,7 @@ abstract class LibAutomataModule {
 
     @ScriptScope
     @Binds
-    abstract fun clicker(clicker: RealClicker): Clicker
+    abstract fun clicker(clicker: FencedClicker): Clicker
 
     @ScriptScope
     @Binds

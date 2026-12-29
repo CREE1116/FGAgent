@@ -5,14 +5,17 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.data.GameData
 import io.github.fate_grand_automata.data.GameParts
-import io.github.fate_grand_automata.scripts.ai.OnnxBattlePolicy
+import io.github.fate_grand_automata.prefs.core.AccountBook
+import io.github.fate_grand_automata.scripts.ai.ModelFiles
+import io.github.fate_grand_automata.scripts.ai.laplace.OnnxBattlePolicy
+import io.github.fate_grand_automata.scripts.ai.sheba.DeckNet
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
 import io.github.fate_grand_automata.scripts.fgagent.BattleSetup
 import io.github.fate_grand_automata.scripts.fgagent.BattleSetupException
 import io.github.fate_grand_automata.scripts.fgagent.FaceBook
+import io.github.fate_grand_automata.scripts.fgagent.ModelVersions
 import io.github.fate_grand_automata.scripts.fgagent.StoryBattle
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckFiles
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckNet
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
@@ -41,14 +44,16 @@ enum class AiModel(internal val file: String) {
 class AndroidAiFiles @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val data: GameData,
+    private val accounts: AccountBook,
 ) : AiFiles,
+    ModelFiles,
     DeckFiles {
     private val parts = GameParts(data)
     private val folder get() = File(context.getExternalFilesDir(null), "fgagent").apply { mkdirs() }
     private val setupFile get() = File(folder, "battle.json")
 
-    /** Not for the user */
-    private val lastPartyFile get() = File(context.filesDir, "last_party.json")
+    /** Not for the user, and every account has its own */
+    private val lastPartyFile get() = File(accounts.folder, "last_party.json")
     private val storyFolder get() = File(folder, "story").apply { mkdirs() }
     private val userModel get() = userModel(AiModel.Battle)
     private fun userModel(model: AiModel) = File(folder, model.file).takeIf { it.isFile }
@@ -67,8 +72,35 @@ class AndroidAiFiles @Inject constructor(
         }
     }
 
-    override val modelName
-        get() = userModel?.name ?: OnnxBattlePolicy.BUNDLED_MODEL.substringAfterLast('/')
+    private val modelBook by data.made { parts.modelBook }
+
+    private val bundledVersions by data.made {
+        fun version(path: String) =
+            modelBook.find(data.read(path))?.text ?: context.getString(R.string.laplace_model_unknown)
+
+        ModelVersions(
+            laplace = version(OnnxBattlePolicy.BUNDLED_MODEL),
+            sheba = version(GameParts.DECK_NET),
+            trismegistus = version(GameParts.GROWTH_NET),
+        )
+    }
+
+    /** `null` if the user hasn't chosen a file */
+    private fun ownVersion(model: AiModel) = userModel(model)?.let {
+        context.getString(
+            R.string.laplace_model_own,
+            modelBook.find(it.readBytes())?.text ?: context.getString(R.string.laplace_model_unknown),
+        )
+    }
+
+    /** Reads the whole files, so it isn't for the main thread. */
+    override val modelVersions
+        get() = bundledVersions.let {
+            it.copy(
+                laplace = ownVersion(AiModel.Battle) ?: it.laplace,
+                sheba = ownVersion(AiModel.Parties) ?: it.sheba,
+            )
+        }
 
     override val questLetters by data.made { parts.questLetters }
 

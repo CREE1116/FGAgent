@@ -42,14 +42,17 @@ interface IPreferences {
     /** The party of the game that recommended parties go into, from 1 */
     val recommendedParty: Int
 
-    /** Whether the party model chooses the friend and the party before every battle of the story */
-    val storyParties: Boolean
+    /** Which party goes into battle */
+    val parties: IPartyPreferences
+
+    /** Whether the best Mystic Code of the account is put on with that party */
+    val storyMysticCodes: Boolean
 
     /** How many lost tries of one battle of the story to go on from by itself. 0 = none */
     val storyMaxDefeats: Int
 
     /** Whether embers and QP may be used for that */
-    val storyRaises: Boolean
+    var storyRaises: Boolean
 
     /** The same for the materials of ascensions and skills */
     val storyMaterials: Boolean

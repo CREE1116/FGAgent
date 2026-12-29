@@ -40,6 +40,9 @@ java {
 
 tasks.test {
     useJUnitPlatform()
+    // BoundaryTest reads them
+    inputs.dir("../app/src/main/java").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir("../prefs/src/main/java").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // Unit tests run on the Gradle toolchain JVM (21) and never reach Android, so they may target a

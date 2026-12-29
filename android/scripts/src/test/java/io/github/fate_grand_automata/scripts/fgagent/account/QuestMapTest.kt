@@ -12,6 +12,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 class QuestMapTest {
     private val assets = File("../app/src/main/assets")
@@ -32,6 +33,83 @@ class QuestMapTest {
 
         assertEquals(chapters.keys, seen.keys)
         for ((war, y) in chapters) assertTrue(abs(seen.getValue(war) - y) <= 4, "$war at ${seen[war]}")
+    }
+
+    /** The Terminal with [open] and a main record with [finished], by their numbers, the newest first */
+    private class Terminal(private val open: List<Int>, private val finished: List<Int>) : MapScreen {
+        override val stage = MenuStage(Drawing.WIDTH)
+        private val pictures = AccountSamples.pictures("account")
+        private val bars = AccountSamples.pictures("banners")
+        private var isInRecord = false
+        private var scrolled = 0
+        private var before = 0
+        private val banners get() = if (isInRecord) finished else open + RECORD
+        private fun y(i: Int) = (if (isInRecord) 280 else 560) + 254 * i - scrolled
+
+        override fun look() = Drawing(intArrayOf(90, 70, 50)).apply {
+            if (isInRecord) {
+                paste(pictures.getValue("title_record"), 1452, 4)
+                paste(pictures.getValue("close_list"), 37, 28)
+            } else {
+                paste(pictures.getValue("title_terminal"), 1650, 8)
+                if (300 - scrolled > 130) paste(pictures.getValue("entry_gate"), 1450, 300 - scrolled)
+            }
+            banners.forEachIndexed { i, it ->
+                if (y(i) !in 150..1000) return@forEachIndexed
+                if (it == RECORD) {
+                    paste(pictures.getValue("banner_record"), 1220, y(i) - 30)
+                } else {
+                    val bar = bars.getValue("$it")
+                    paste(bar, 1047, y(i) - bar.height * 3 / 2, 3.0)
+                }
+            }
+        }.toPicture()
+
+        override fun tap(x: Int, y: Int) {
+            when {
+                x > 1870 -> scrolled = maxOf(0, y(banners.lastIndex) + scrolled - 280)
+
+                abs(x - 137) < 30 && abs(y - 63) < 30 -> {
+                    check(isInRecord)
+                    isInRecord = false
+                    scrolled = before
+                }
+
+                else -> {
+                    check(banners[banners.indices.single { abs(y(it) - y) < 40 }] == RECORD)
+                    isInRecord = true
+                    before = scrolled
+                    scrolled = 0
+                }
+            }
+        }
+
+        override fun swipe(x: Int, fromY: Int, toY: Int) {
+            scrolled = maxOf(0, scrolled + fromY - toY)
+        }
+
+        override fun drag(fromX: Int, fromY: Int, toX: Int, toY: Int) = error("No map is open")
+        override fun wait(duration: Duration) = Unit
+
+        private companion object {
+            const val RECORD = 0
+        }
+    }
+
+    /** The globe of the Ordeal Call has places too, but not on a map. */
+    @Test
+    fun `chapters in the main record`() {
+        val terminal = Terminal(listOf(401, 402, 302, 301), listOf(107, 106, 105, 104, 103, 102, 101, 100))
+        val walk = FarmWalk(
+            terminal,
+            AccountSamples.readers.menus,
+            ChapterReader(AccountSamples.pictures("banners")),
+            places,
+            FreeQuestReader(AccountSamples.pictures("free_quests")),
+            atlas,
+        ) { false }
+
+        assertEquals((100..107).toSet() + setOf(301, 302, 402), walk.chapters())
     }
 
     @Test

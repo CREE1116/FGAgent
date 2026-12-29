@@ -5,6 +5,10 @@ import io.github.fate_grand_automata.scripts.models.CommandCard
 /** The expected screen did not come back. Going on would mean tapping blindly. */
 class ScreenLostException(message: String) : Exception(message)
 
+/** The game starts no quest with a party that has less than two own servants in front. @param number `null` = the one that it shows */
+class PartyTooSmallException(val number: Int?) :
+    Exception("Party ${number ?: "of the game"} has less than two servants in front")
+
 /**
  * What [TurnPlayer] can see and do in a battle. [LiveBattleGame] is the real one.
  *

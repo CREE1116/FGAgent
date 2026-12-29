@@ -1,17 +1,10 @@
 package io.github.fate_grand_automata.scripts.fgagent.growth
 
+import io.github.fate_grand_automata.scripts.contract.NextStep
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
 
 /** What it takes to raise servants in the game. Every step ends where the next one can start. */
 interface RaiseGame {
-    /**
-     * What Trismegistus says about this battle.
-     *
-     * @param mayUseMaterials without that it looks for another way than ascensions and skills
-     * @throws IllegalArgumentException if it can't say anything
-     */
-    fun advise(battle: String, losses: Int, mayUseMaterials: Boolean): GrowthAdvice
-
     /** Of the best card of this servant, as far as is known */
     fun level(servant: Int): Int
 
@@ -48,12 +41,12 @@ interface RaiseGame {
     fun log(text: String)
 }
 
-/** Raises whom Trismegistus has named, and notices if that leads nowhere. */
+/** Raises whom the model has named, and notices if that leads nowhere. */
 internal class Raiser(private val game: RaiseGame) {
     enum class Result {
         Raised,
 
-        /** Nothing was used. The account was read again, so another advice may help. */
+        /** Nothing was used. The account was read again, so another answer may help. */
         Outdated,
 
         /** The same as the last time, and reading the account did not help */
@@ -66,12 +59,18 @@ internal class Raiser(private val game: RaiseGame) {
     /** Who should have been raised the last time, but was not */
     private var stuck: Int? = null
 
-    fun raise(advice: GrowthAdvice): Result {
-        val servant = advice.servant!!
-        val level = advice.level!!
-        if (!advice.takesMaterials) return raise(servant, level)
-        val isDone =
-            if (advice.isAscension) game.ascend(servant, level) else game.raiseSkill(servant, level, advice.skill!!)
+    /** @param step one that raises somebody */
+    fun raise(step: NextStep): Result {
+        val (servant, isDone) = when (step) {
+            is NextStep.RaiseLevel -> return raiseLevel(step.servant)
+
+            is NextStep.Ascend -> step.servant to game.ascend(step.servant, game.level(step.servant))
+
+            is NextStep.RaiseSkill ->
+                step.servant to game.raiseSkill(step.servant, game.level(step.servant), step.skill)
+
+            else -> error("$step raises nobody")
+        }
         if (isDone) return done(servant)
         val result = failed(servant, game::readItems)
         // The servant may have changed as well
@@ -80,9 +79,9 @@ internal class Raiser(private val game: RaiseGame) {
         return result
     }
 
-    private fun raise(servant: Int, level: Int): Result {
+    private fun raiseLevel(servant: Int): Result {
         val before = game.level(servant)
-        val isDone = game.raise(servant, level)
+        val isDone = game.raise(servant, before)
         val after = game.level(servant)
         if (!isDone && after != before) {
             game.log("No.$servant was at level $after already, not $before")
@@ -114,15 +113,3 @@ internal class Raiser(private val game: RaiseGame) {
         return Result.Outdated
     }
 }
-
-internal val GrowthAdvice.takesMaterials
-    get() = isAscension || action == GrowthAction.SkillUp || action == GrowthAction.FarmMaterials
-
-/** For the log */
-internal val GrowthAdvice.name
-    get() = listOfNotNull(
-        action.key,
-        servant?.let { "No.$it Lv.$level" },
-        skill?.let { "skill $it" },
-        "ascension".takeIf { isAscension },
-    ).joinToString(" ")

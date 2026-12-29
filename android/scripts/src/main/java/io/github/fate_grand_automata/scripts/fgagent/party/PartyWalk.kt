@@ -4,6 +4,7 @@ import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.account.CE_MAX_LEVELS
 import io.github.fate_grand_automata.scripts.fgagent.account.ListLayout
 import io.github.fate_grand_automata.scripts.fgagent.account.ListScroller
+import io.github.fate_grand_automata.scripts.fgagent.account.MapScreen
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.CancelChanges
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.ConfirmCancel
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.TitleChooseCraftEssence
@@ -11,7 +12,6 @@ import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.TitleChoos
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.TitleFormation
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.TitleParty
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuPicture
-import io.github.fate_grand_automata.scripts.fgagent.account.MenuScreen
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuWalk
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuWord
 import io.github.fate_grand_automata.scripts.fgagent.account.Point
@@ -53,11 +53,11 @@ class PartyException(val problem: PartyProblem, val number: Int? = null) : Excep
  * @param say how far it is
  */
 class PartyWalk(
-    screen: MenuScreen,
+    private val map: MapScreen,
     private val readers: PartyReaders,
     private val costs: PartyCosts,
     private val say: (String) -> Unit,
-) : MenuWalk(screen, readers.menus) {
+) : MenuWalk(map, readers.menus) {
     /** The party screen before a battle has no title that is known. */
     override fun isKnown(picture: MenuPicture) = super.isKnown(picture) || picture.shows(CancelChanges) ||
         picture.shows(ConfirmCancel) || readers.beforeBattle?.isShown(picture) == true
@@ -75,8 +75,8 @@ class PartyWalk(
     }
 
     /**
-     * Replaces the servants of a party on the party screen that is open. The support keeps its place, and the others fill the
-     * places around it. Those who are there already stay where they are.
+     * Replaces the servants of a party on the party screen that is open. The support comes to the front line, see
+     * [bringSupportToFront], and the others fill the places around it. Those who are there already stay where they are.
      *
      * @param party from 1
      * @param known the party that was put in last, see [staying]
@@ -90,6 +90,7 @@ class PartyWalk(
     ): PartyCost {
         requireParty(party)
         show(party)
+        bringSupportToFront(party)
         val before = unchanged()
         val support = support(before) ?: throw PartyException(PartyProblem.NoSupportPlace)
         val free = PLACES - support
@@ -102,15 +103,51 @@ class PartyWalk(
         if (members.size < FRONT - (if (support < FRONT) 1 else 0)) throw PartyException(PartyProblem.TooFewServants)
         if (costs.of(members) > now.limit) throw PartyException(PartyProblem.TooExpensive)
 
-        val stay = if (taken.isEmpty()) emptyMap() else staying(members, support, known, now.used)
+        val there = if (taken.isEmpty()) There() else whoIsThere(members, support, known, now.used)
+        val stay = there.stay
         if (stay.isNotEmpty()) say("그대로 둘 서번트 ${stay.size}명, 바꿀 서번트 ${members.size - stay.size}명")
-        var cost = orTakeBack(party) { replace(members, support, taken, stay) }
-        if (cost.isFailure && stay.isNotEmpty()) {
+        var cost = orTakeBack(party) { replace(members, support, taken, there) }
+        if (cost.isFailure && there.isKnown) {
             say("파티를 처음부터 다시 넣음: ${cost.exceptionOrNull()?.message}")
-            cost = orTakeBack(party) { replace(members, support, taken, emptyMap()) }
+            cost = orTakeBack(party) { replace(members, support, taken, There()) }
         }
 
         return cost.getOrThrow().also { save(party) }
+    }
+
+    /**
+     * The party model counts on the friend from the first turn on. If the support waits in the reserve of the [party] that is shown,
+     * it changes places with the last one of the front line. If that doesn't work, it stays where it is.
+     */
+    fun bringSupportToFront(party: Int) {
+        val support = support(unchanged()) ?: return
+        if (support < FRONT) return
+        say("프렌드를 ${support + 1}번 자리에서 전열로 옮기는 중")
+        orTakeBack(party) {
+            tapFound(
+                seen("The button for the order of the party") { picture ->
+                    menus.find(picture, MenuWord.ChangeOrder, OK_ROWS, 0..picture.stage.width / 2)
+                },
+            )
+            waitFor(CancelChanges)
+            move(support, FRONT - 1)
+            save(party)
+        }.onFailure { say("프렌드가 ${support + 1}번 자리에 남음: ${it.message}") }
+    }
+
+    /** On the screen for the order. Two cards change their places when one is dragged onto the other. */
+    private fun move(from: Int, to: Int) {
+        repeat(DRAGS) {
+            val y = seen("Place ${to + 1}") { menus.findPlace(it, to) }.y
+            fun x(place: Int) = screen.stage.x(Point(PLACE_X[place], 0))
+            map.drag(x(from), y, x(to), y)
+            repeat(DRAG_LOOKS) {
+                screen.wait(LOOK_WAIT)
+                if (support(shot()) == to) return
+            }
+        }
+
+        throw ScreenLostException("The support does not go to place ${to + 1}")
     }
 
     /** If anything looks different from what was expected, all changes are cancelled. */
@@ -127,60 +164,75 @@ class PartyWalk(
         return Result.failure(problem)
     }
 
+    /**
+     * The own servants of the party that is shown, by place. Empty if they are not known.
+     *
+     * @param stay those who are also in the new party
+     * @param others those who are not, or who have to go to another place
+     */
+    private class There(val stay: Map<Int, PartyMember> = emptyMap(), val others: Map<Int, ShownMember> = emptyMap()) {
+        val isKnown get() = stay.isNotEmpty() || others.isNotEmpty()
+    }
+
     /** Nobody if the game shows another cost than that of the servants and Craft Essences that were recognised. */
-    private fun staying(
-        members: List<PartyMember>,
-        support: Int,
-        known: List<PartyMember>,
-        cost: Int,
-    ): Map<Int, PartyMember> {
-        val read = readers.shown ?: return emptyMap()
+    private fun whoIsThere(members: List<PartyMember>, support: Int, known: List<PartyMember>, cost: Int): There {
+        val read = readers.shown ?: return There()
         repeat(SHOWN_LOOKS) { look ->
             // The pictures of the servants may still be loading
             if (look > 0) screen.wait(1.seconds)
-            val shown = read(unchanged())
-            val own = (shown - support).values.filterNotNull()
-            if (own.size == (shown - support).size && own.sumOf { costs.of(it.servant, it.craftEssence) } == cost) {
-                return members.staying(shown, support, known)
+            // The cost tells whether those who aren't recognised are the ones from before
+            val shown = read(unchanged()).filledFrom(known, support)
+            val own = (shown - support).mapNotNull { (place, who) -> who?.let { place to it } }.toMap()
+            if (own.size == (shown - support).size && own.values.sumOf(::costOf) == cost) {
+                val stay = members.staying(shown, support, known)
+                return There(stay, own - stay.keys)
             }
         }
 
-        return emptyMap()
+        return There()
     }
 
+    private fun costOf(who: ShownMember) = costs.of(who.servant, who.craftEssence)
+
     /**
-     * Takes out who doesn't stay, and puts in who is missing.
+     * Takes out who doesn't stay, and puts in who is missing. Somebody new can go right to the place of another one, which saves
+     * half of the way. Not if the old one is needed elsewhere, or has a Craft Essence: that would stay in the place.
      *
      * @param taken the places where somebody is
      */
-    private fun replace(
-        members: List<PartyMember>,
-        support: Int,
-        taken: List<Int>,
-        stay: Map<Int, PartyMember>,
-    ): PartyCost {
+    private fun replace(members: List<PartyMember>, support: Int, taken: List<Int>, there: There): PartyCost {
+        val stay = there.stay
         val front = if (support < FRONT) FRONT - 1 else FRONT
         val (freeFront, freeReserve) = (PLACES - support - stay.keys).partition { it < FRONT }
         val new = freeFront.zip(members.take(front) - stay.values.toSet()) +
             freeReserve.zip(members.drop(front) - stay.values.toSet())
-        val out = taken - stay.keys
+        val servants = members.map { it.servant }
+        val left = there.others.filter { (place, who) ->
+            who.craftEssence == null && who.servant !in servants && new.any { it.first == place }
+        }.toMutableMap()
         val inside = stay.values.toMutableList()
 
-        out.forEachIndexed { i, place ->
-            say("비우기 ${i + 1}/${out.size}")
-            takeOut(place)
-        }
-        new.forEachIndexed { i, (place, member) ->
+        takeOut(taken - stay.keys - left.keys)
+        // Whoever makes the party cheaper goes first. So it never costs more on the way than before or after, which the game would
+        // allow until OK, but show in red.
+        val order = new.sortedBy { (place, member) -> costs.of(listOf(member)) - (left[place]?.let(::costOf) ?: 0) }
+        order.forEachIndexed { i, (place, member) ->
             say("편성 ${i + 1}/${new.size}")
             open(place, ListLayout.PartyServants)
-            checkCost(inside)
+            checkCost(costs.of(inside) + left.values.sumOf(::costOf))
             put(place, member)
+            left -= place
             inside += member
         }
         // The list shows the cost of all of them
         open((stay.keys + new.map { it.first }).max(), ListLayout.PartyServants)
 
-        return checkCost(members).also { tap(CLOSE) }
+        return checkCost(costs.of(members)).also { tap(CLOSE) }
+    }
+
+    private fun takeOut(places: List<Int>) = places.forEachIndexed { i, place ->
+        say("비우기 ${i + 1}/${places.size}")
+        takeOut(place)
     }
 
     // -- the party screen -------------------------------------------------------------------------
@@ -253,7 +305,8 @@ class PartyWalk(
         throw ScreenLostException("Party $party does not open")
     }
 
-    private fun save(party: Int) {
+    /** Nothing happens without changes. @param party the one that is shown */
+    fun save(party: Int) {
         // Without Cancel, it is the party that was there before
         if (!afterChange().second) return
         tapFound(
@@ -324,9 +377,8 @@ class PartyWalk(
     }
 
     /** It also tells whether the Craft Essences are in. */
-    private fun checkCost(members: List<PartyMember>): PartyCost {
+    private fun checkCost(expected: Int): PartyCost {
         val cost = cost()
-        val expected = costs.of(members)
         if (cost.used !=
             expected
         ) {
@@ -346,14 +398,22 @@ class PartyWalk(
 
     /** Taps a card of the open list. Those that are in the party already are not taken again. */
     private fun choose(layout: ListLayout, number: Int, isRight: (Tile) -> Boolean) {
-        var isFound = false
-        ListScroller(screen, readers.lists, layout, ::uncover).forEachPage { _, picture ->
+        fun tapIn(picture: MenuPicture): Boolean {
             val tile = readers.cards(picture, layout)
                 .firstOrNull { it.card?.number == number && !it.isInParty && !it.isMaterial && isRight(it) }
             tile?.tap(layout)
-            isFound = tile != null
 
-            !isFound
+            return tile != null
+        }
+        val list = ListScroller(screen, readers.lists, layout, ::uncover)
+        // It opens where it was the last time. The way to the top takes seconds, and it may not be needed
+        var isFound = tapIn(list.standing())
+        if (!isFound) {
+            list.forEachPage { _, picture ->
+                isFound = tapIn(picture)
+
+                !isFound
+            }
         }
         if (!isFound) throw PartyException(PartyProblem.NotInList, number)
         screen.wait(AFTER_TAP)
@@ -416,6 +476,8 @@ class PartyWalk(
 
     private companion object {
         const val SHOWN_LOOKS = 3
+        const val DRAGS = 3
+        const val DRAG_LOOKS = 5
 
         /** Entry of the Formation menu */
         val PARTY = Point(1430, 260, Side.Right)

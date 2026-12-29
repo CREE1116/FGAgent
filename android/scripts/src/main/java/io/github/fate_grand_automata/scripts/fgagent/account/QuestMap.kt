@@ -225,44 +225,33 @@ class FarmWalk(
     private val atlas: QuestAtlas,
     isOpen: () -> Boolean,
 ) : MapWalk(map, menus, isOpen) {
-    /** The chapters that are on the Terminal */
+    /** The chapters that are on the Terminal, and in the main records there */
     fun chapters(): Set<Int> = buildSet {
         search {
             addAll(it.keys)
             null
         }
+        remove(GLOBE)
     }
 
     /** @return `false` if it isn't there. Perhaps the story has not come that far. */
     fun open(quest: FarmQuest.Free): Boolean {
         val banner = search { it[quest.war]?.takeIf { y -> y in BANNERS } } ?: return false
-        screen.tap(screen.stage.x(Point(BANNER_X, 0, Side.Right)), banner)
-        screen.wait(2.seconds)
-        waitFor(listOf(MenuMark.ToTerminal), OPEN_LOOKS)
-        // It moves to the last place
-        screen.wait(2.seconds)
+        if (!openMap(banner) {
+                chapters.read(it)[quest.war]
+            }
+        ) {
+            throw ScreenLostException("The map of a chapter did not open")
+        }
         if (!openPlace(quest)) return false
 
         return openQuest(quest)
     }
 
     /** Goes over the list of chapters, from the oldest one on, until [find] has found something. */
-    private fun <T : Any> search(find: (Map<Int, Int>) -> T?): T? {
-        toMenu(MenuMark.TitleTerminal, TERMINAL)
-        tap(LIST_END)
-        screen.wait(1.seconds)
-        repeat(MAX_PAGES) {
-            waitFor(MenuMark.TitleTerminal)
-            // While the list moves, two looks differ
-            val seen = steady { chapters.read(it) } ?: throw ScreenLostException("The list of chapters does not stop")
-            find(seen)?.let { return it }
-            // Everything above it is no chapter of the story
-            if (shot().shows(MenuMark.EntryGate)) return null
-            screen.swipe(screen.stage.x(Point(BANNER_X, 0, Side.Right)), 400, 760)
-            screen.wait(AFTER_MOVE)
-        }
-
-        return null
+    private fun <T : Any> search(find: (Map<Int, Int>) -> T?): T? = findChapter(::records, mutableListOf()) {
+        // While the list moves, two looks differ
+        find(steady { chapters.read(it) } ?: throw ScreenLostException("The list of chapters does not stop"))
     }
 
     /** Moves the map until the place is in view, and taps it. */
@@ -321,16 +310,12 @@ class FarmWalk(
         const val MAX_MOVES = 12
         const val MAX_PAGES = 40
 
+        /** The Ordeal Call. Its own places are on a globe, where they are not looked for. */
+        const val GLOBE = 401
+
         // How far the map goes at once
         const val STEP_X = 800
         const val STEP_Y = 330
         val LOOK_AROUND = listOf(STEP_X / 2 to 0, 0 to -STEP_Y, -STEP_X to 0, 0 to 2 * STEP_Y)
-
-        /** The lower end of the scroll bar */
-        val LIST_END = Point(1886, 870, Side.Right)
-        const val BANNER_X = 1395
-
-        /** Where a banner can be tapped */
-        val BANNERS = 170..860
     }
 }
