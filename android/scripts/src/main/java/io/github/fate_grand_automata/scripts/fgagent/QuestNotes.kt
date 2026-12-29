@@ -32,8 +32,7 @@ class QuestNotes @Inject constructor(
     fun daily(quest: DailyQuest, row: QuestRow?) = note { reader.read(quest, row) }
 
     /** One that is chosen by what is known about it, so it doesn't have to be read */
-    fun free(quest: FarmQuest.Free) =
-        note { decks.sideQuests.quests.flatMap { it.battles }.filter { it.key.startsWith("${quest.quest.id}/") } }
+    fun free(quest: FarmQuest.Free) = note { decks.sideQuests.battles(quest) }
 
     /** The game starts the last one again, with the same party. */
     fun again() = parties.noteAgain()

@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.scripts.fgagent
 
 import io.github.fate_grand_automata.scripts.ai.AiBattleState
 import io.github.fate_grand_automata.scripts.ai.AllyState
+import io.github.fate_grand_automata.scripts.ai.Buff
+import io.github.fate_grand_automata.scripts.ai.BuffKind
 import io.github.fate_grand_automata.scripts.ai.EnemyState
 import io.github.fate_grand_automata.scripts.hud.BattleHud
 import io.github.fate_grand_automata.scripts.hud.EnemyGauge
@@ -23,7 +25,7 @@ class BattleView(
  *
  * Whatever can't be read keeps its last value or gets a guess, because the model has no "unknown". This is a port of
  * `BattleState` in `harness/state.py` in FGAgent, and both have to assume the same. The buffs of skills are not in here:
- * [io.github.fate_grand_automata.scripts.ai.SimpleBuffTracker] adds them.
+ * [io.github.fate_grand_automata.scripts.ai.SimpleBuffTracker] adds them, and [BuffWatch] those on the screen.
  *
  * All positions are 0-based. A "member" is a position in [BattlePlan.members].
  *
@@ -157,7 +159,17 @@ class BattleMemory(private val plan: BattlePlan, private val story: StoryFinder?
         val later = laterWaves()
 
         return AiBattleState(
-            front = front.map { member -> member?.let { allies[it].state() } },
+            front = front.mapIndexed { slot, member ->
+                member?.let { allies[it].state() }?.let {
+                    if (slot in
+                        hand.stunned
+                    ) {
+                        it.copy(buffs = it.buffs + STUNNED)
+                    } else {
+                        it
+                    }
+                }
+            },
             reserve = reserve.map { allies[it].state() },
             enemies = foes.states(),
             target = foes.target,
@@ -292,6 +304,7 @@ class BattleMemory(private val plan: BattlePlan, private val story: StoryFinder?
         private var charge = 0
         private var chargeReadAt = enteredAt
         private var maxCharge: Int? = null
+
         val spec = listed ?: guess
 
         fun see(gauge: EnemyGauge, turn: Int) {
@@ -464,6 +477,9 @@ class BattleMemory(private val plan: BattlePlan, private val story: StoryFinder?
     companion object {
         /** The cooldown of skills that must not be used, and of those that aren't unlocked. The training used it too. */
         const val NEVER_READY = 99
+
+        /** For how long doesn't show on the cards */
+        private val STUNNED = Buff(BuffKind.STUN, turns = 1.0)
 
         private const val SLOTS = 3
         private const val SKILLS = 3

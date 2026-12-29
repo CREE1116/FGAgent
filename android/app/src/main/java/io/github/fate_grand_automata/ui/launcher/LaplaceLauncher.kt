@@ -44,6 +44,7 @@ import io.github.fate_grand_automata.scripts.fgagent.ModelVersions
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountScan
 import io.github.fate_grand_automata.scripts.fgagent.account.AppleWalk
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
+import io.github.fate_grand_automata.scripts.fgagent.account.offers
 import io.github.fate_grand_automata.scripts.models.SkillUpgradeState
 import io.github.fate_grand_automata.scripts.prefs.IAppleAllowance
 import io.github.fate_grand_automata.scripts.prefs.IDailyPreferences
@@ -90,7 +91,7 @@ fun LaplaceLauncher(
     // All that belongs to the account is looked up again when another one is chosen
     var account by remember { mutableStateOf(accountFiles.chosen) }
     var isChoosing by remember { mutableStateOf(false) }
-    val isAccountKnown = remember(account) { accountFiles.account().isComplete }
+    val isAccountKnown = remember(account) { accountFiles.account().isComplete(accountFiles.values) }
     var scan by remember(account) {
         mutableStateOf(
             accountFiles.scan.takeIf { accountFiles.isAsked }
@@ -107,6 +108,8 @@ fun LaplaceLauncher(
 
         // The way to the maps starts at a menu
         LaplaceRun.Quartz -> ScriptLauncherResponse.AiFreeQuests.takeIf { !isBattle && problem == null }
+
+        LaplaceRun.Raise -> ScriptLauncherResponse.AiRaise.takeIf { !isBattle && problem == null }
 
         LaplaceRun.Interludes -> ScriptLauncherResponse.AiInterludes.takeIf { !isBattle && problem == null }
 
@@ -180,9 +183,13 @@ fun LaplaceLauncher(
 
                     run in LaplaceRun.quests && problem != null -> Problem(problem)
 
-                    run in listOf(LaplaceRun.Quartz, LaplaceRun.Interludes) && !isBattle -> {
-                        val mode =
-                            if (run == LaplaceRun.Quartz) ScriptModeEnum.AiFreeQuests else ScriptModeEnum.AiInterludes
+                    run in listOf(LaplaceRun.Raise, LaplaceRun.Quartz, LaplaceRun.Interludes) && !isBattle -> {
+                        val mode = when (run) {
+                            LaplaceRun.Raise -> ScriptModeEnum.AiRaise
+                            LaplaceRun.Quartz -> ScriptModeEnum.AiFreeQuests
+                            else -> ScriptModeEnum.AiInterludes
+                        }
+                        if (run == LaplaceRun.Raise) Note(stringResource(R.string.laplace_raise_note))
                         PartyChoice(prefs, accountFiles, mode)
                         MissionRewards(prefs)
                         Apples(prefs.freeQuestApples)
@@ -203,6 +210,7 @@ fun LaplaceLauncher(
                         if (problem == null) {
                             Note(stringResource(R.string.ai_battle_sees_party))
                             BattleTimes(prefs)
+                            GimmickBattle(prefs)
                             PartyChoice(prefs, accountFiles, ScriptModeEnum.AiBattle)
                             Versions(aiFiles)
                         } else {
@@ -225,7 +233,9 @@ fun LaplaceLauncher(
 
                     run == LaplaceRun.Party -> PartyFacts(mock.number, names)
 
-                    else -> AccountScan.entries.filter { it != AccountScan.Changes || isAccountKnown }.forEach {
+                    else -> AccountScan.entries.filter {
+                        accountFiles.values.offers(it) && (it != AccountScan.Changes || isAccountKnown)
+                    }.forEach {
                         Choice(stringResource(it.text), isPicked = scan == it, onPick = { scan = it })
                     }
                 }
@@ -443,6 +453,18 @@ private fun MissionRewards(prefs: IPreferences) {
     Note(stringResource(R.string.laplace_rewards_note))
 }
 
+/** Off every time the sheet opens, because usual quests would take much longer with it. */
+@Composable
+private fun GimmickBattle(prefs: IPreferences) {
+    var isOn by remember { mutableStateOf(false.also { prefs.isGimmickBattle = it }) }
+
+    Toggle(stringResource(R.string.laplace_gimmick), isOn) {
+        isOn = it
+        prefs.isGimmickBattle = it
+    }
+    Note(stringResource(R.string.laplace_gimmick_note))
+}
+
 /** What there is to get */
 val DailyQuest.Kind.title
     @StringRes get() = when (this) {
@@ -499,6 +521,7 @@ private val AccountScan.text
         AccountScan.Changes -> R.string.laplace_account_changes
         AccountScan.CraftEssences -> R.string.laplace_account_ces
         AccountScan.Items -> R.string.laplace_account_items
+        AccountScan.Copies -> R.string.laplace_account_copies
         AccountScan.MysticCodes -> R.string.laplace_account_mystic_codes
     }
 

@@ -389,7 +389,7 @@ class DeckSynergyNet(nn.Module):
     Inputs are brought to one scale inside the network, so an exported model takes the plain features.
     """
 
-    def __init__(self, input_dim: int = INPUT_DIM, hidden: tuple[int, int] = (192, 128), dropout: float = 0.4) -> None:
+    def __init__(self, input_dim: int = INPUT_DIM, hidden: tuple[int, int] = (512, 256), dropout: float = 0.4) -> None:
         super().__init__()
         self.register_buffer("mean", torch.zeros(input_dim))
         self.register_buffer("scale", torch.ones(input_dim))
@@ -443,8 +443,9 @@ def load_deck_net(path: str | Path) -> DeckSynergyNet:
     saved = torch.load(path, map_location="cpu", weights_only=True)
     if tuple(saved["feature_names"]) != FEATURE_NAMES:
         raise ValueError(f"{path} was trained with other deck features; train it again")
-    net = DeckSynergyNet()
-    net.load_state_dict(saved["state_dict"])
+    weights = saved["state_dict"]
+    net = DeckSynergyNet(hidden=(len(weights["layers.0.bias"]), len(weights["layers.3.bias"])))  # older ones are narrower
+    net.load_state_dict(weights)
     return net.eval()
 
 
@@ -1013,7 +1014,7 @@ def _held_out_quests() -> frozenset[bytes]:
 
 def train_deck_net(
     dataset_path: str | Path | Sequence[str | Path], save_path: str | Path = DEFAULT_NET, epochs: int = 30, lr: float = 1e-3, *,
-    val_fraction: float = 0.2, calib_fraction: float = 0.0, batch_size: int = 32, weight_decay: float = 0.1, rank_weight: float = 1.0, seed: int = 0,
+    val_fraction: float = 0.2, calib_fraction: float = 0.0, batch_size: int = 256, weight_decay: float = 0.05, rank_weight: float = 1.0, seed: int = 0,
     verbose: bool = True,
 ) -> dict[str, Any]:
     """Train on files of collect_deck_dataset, save the checkpoint and return the report that is stored in it.
@@ -1060,7 +1061,7 @@ def train_deck_net(
         order_rng = torch.Generator().manual_seed(seed)
         net.fit_scale(x[train_rows])
         if verbose:
-            print(f"[DeckNet] {INPUT_DIM} -> 192 -> 128 -> 2 | 파라미터 {net.num_parameters:,}개 | "
+            print(f"[DeckNet] {INPUT_DIM} -> {net.layers[0].out_features} -> {net.layers[3].out_features} -> 2 | 파라미터 {net.num_parameters:,}개 | "
                   f"학습 {len(train_rows)}덱, 검증 {int(is_val.sum())}덱 (퀘스트 {len(held_back)}개)")
 
         def loss_of(rows: np.ndarray, shuffle: bool) -> torch.Tensor:
@@ -1076,6 +1077,8 @@ def train_deck_net(
             return loss
 
         opt = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=weight_decay)
+        # A falling rate: with a constant one the last epoch, which is the one that is kept, is better or worse by chance
+        schedule = torch.optim.lr_scheduler.OneCycleLR(opt, lr, total_steps=epochs * math.ceil(len(train_rows) / batch_size), pct_start=0.1)
         train_quests, history = np.setdiff1d(quests, [*held_back, *calib_quests]), []
         for epoch in range(epochs):
             net.train()
@@ -1087,6 +1090,7 @@ def train_deck_net(
                 loss = loss_of(rows, shuffle=True)
                 loss.backward()
                 opt.step()
+                schedule.step()
                 total += loss.item() * len(rows)
             history.append(total / len(shuffled))
             if verbose and (epoch % 5 == 4 or epoch in (0, epochs - 1)):
@@ -1212,7 +1216,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     train.add_argument("--calibrate", type=float, default=0.0, metavar="SHARE", help="Share of the quests kept to calibrate the network on")
     train.add_argument("--extra-dataset", nargs="*", default=[], metavar="NPZ", help="Earlier runs to train on as well")
     train.add_argument("--pool", default="atlas_na_train", choices=("preset", *_POOLS), help="Servants to draw boxes from")
-    train.add_argument("--epochs", type=int, default=25)
+    train.add_argument("--epochs", type=int, default=30)
     train.add_argument("--lr", type=float, default=1e-3)
     train.add_argument("--save", default=DEFAULT_NET, help="Checkpoint to write")
     train.add_argument("--onnx", default=None, metavar="ONNX", help="Also export the network to this file")

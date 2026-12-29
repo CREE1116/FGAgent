@@ -12,6 +12,9 @@ enum class ScriptModeEnum {
     /** Our own: clears the free quests of the story that were not cleared yet */
     AiFreeQuests,
 
+    /** Our own: raises the servants whom the model chooses, farms for them, and then does the same as [AiFreeQuests] */
+    AiRaise,
+
     /** Our own: clears the interludes and Rank Up Quests that are open */
     AiInterludes,
 

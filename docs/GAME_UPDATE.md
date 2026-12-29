@@ -24,17 +24,20 @@
 .\.venv\Scripts\python.exe -m harness.game_data update   # 받아서 앱의 파일까지 모두 다시 만들기 (10분쯤, 처음에는 더 걸림)
 ```
 
-`update`가 하는 일은 순서대로 18가지입니다. 앞의 결과를 뒤에서 쓰므로 하나씩 따로 돌리지 않는 것이 좋습니다. 중간에 멈추면 몇 번째였는지 알려 주고, 고친 뒤 `update --from <번호>`로 이어 갑니다.
+`update`가 하는 일은 순서대로 20가지입니다. 앞의 결과를 뒤에서 쓰므로 하나씩 따로 돌리지 않는 것이 좋습니다. 중간에 멈추면 몇 번째였는지 알려 주고, 고친 뒤 `update --from <번호>`로 이어 갑니다.
 
 | 번호 | 만드는 것 |
 |---|---|
 | 1~4 | 서번트의 능력치·스킬·보구, 여러 모습의 보구, 발동형 스킬, 재료와 강화 전 스킬 (`data/`, `simulator/data/`) |
 | 5 | 이름과 초상화 |
-| 6 | 주간 미션의 단어, 프리 퀘스트와 요일 퀘스트의 적, 챕터 배너 |
-| 7~8 | 스토리 전투. 새 챕터는 스스로 찾아 받음 |
-| 9 | 스토리 밖의 전투: 프리 퀘스트, 요일 퀘스트, 막간의 이야기, 강화 퀘스트. 시바가 파티를 고를 때 씀 |
-| 10~16 | 퀘스트 이름의 글자, 얼굴, 그림, 목록, 파티, 전투 표 (앱이 쓰는 형태) |
-| 17~18 | 앱과 PC가 같은 답을 내는지 비교하는 시험 자료 |
+| 6 | 전투 화면에 나오는 짧은 이름과 그 글자 |
+| 7 | 주간 미션의 단어, 프리 퀘스트와 요일 퀘스트의 적과 재료 드롭률, 챕터 배너 |
+| 8~9 | 스토리 전투. 새 챕터는 스스로 찾아 받음 |
+| 10 | 스토리 밖의 전투: 프리 퀘스트, 요일 퀘스트, 막간의 이야기, 강화 퀘스트. 시바가 파티를 고를 때 씀 |
+| 11~17 | 퀘스트 이름의 글자, 얼굴, 그림, 목록, 파티, 전투 표 (앱이 쓰는 형태) |
+| 18~20 | 앱과 PC가 같은 답을 내는지 비교하는 시험 자료 |
+
+새 커맨드 코드(각인)는 여기에 없습니다. `chaldeas/data`를 새로 받은 뒤 `-m harness.port_codes`를 따로 돌립니다. 그림은 데이터 묶음에 넣지 않고 앱과 함께 배포합니다. 이미 설치된 앱은 모르는 파일이 든 묶음을 받지 않기 때문입니다.
 
 Windows의 Noto Sans KR 글꼴이 있어야 합니다. 모델은 건드리지 않습니다.
 
@@ -42,7 +45,7 @@ Windows의 Noto Sans KR 글꼴이 있어야 합니다. 모델은 건드리지 �
 
 - `git diff --stat`에서 서번트와 전투의 수가 늘기만 했는지 봅니다. 줄었으면 원본이 바뀐 것입니다.
 - `... is left out: unsupported enemy class ...`가 나온 전투는 시뮬레이터가 모르는 적이 있어 뺀 것입니다. 앱은 그 전투를 처음 보는 전투처럼 싸우고, 학습용 목록(`story_db.list_battles`)에도 나오지 않습니다.
-- `6번`이 모르는 미션 문장이나 단어를 알려 주면 `harness/missions.py`의 `SENTENCES`나 `TRAITS`에 더합니다.
+- `7번`이 모르는 미션 문장이나 단어를 알려 주면 `harness/missions.py`의 `SENTENCES`나 `TRAITS`에 더합니다.
 - `parse_servant(데이터, skipped=목록)`으로 새 서번트의 스킬 중 시뮬레이터가 모르는 효과가 있는지 봅니다. 있으면 [KNOWN_GAPS.md](../simulator/docs/KNOWN_GAPS.md)에 적고, 전투를 좌우하는 효과면 학습 전에 시뮬레이터에 넣습니다.
 - 앱과 PC를 비교하는 자료(`android/scripts/src/test/resources`의 `ai`와 `decks`)도 함께 바뀝니다. 아래 3단계의 시험을 꼭 돌립니다.
 
@@ -76,11 +79,15 @@ Windows의 Noto Sans KR 글꼴이 있어야 합니다. 모델은 건드리지 �
    .\.venv\Scripts\python.exe -m laplace.quest_eval --quest all_story --model models/<새 모델>.zip
    ```
 
-2. **시바 (편성)**: 새 전투 모델로 덱을 싸우게 해서 배웁니다. `--policy`에 1번에서 고른 ONNX를 줍니다. 앞으로는 `sheba/train_group_attn.py`(같은 입력 445개)도 후보입니다.
+2. **시바 (편성)**: 새 전투 모델로 덱을 싸우게 해서 배웁니다. `--policy`에 1번에서 고른 ONNX를 줍니다. 두 번 모읍니다. 두 번째에는 첫 번째 모델이 **고른 파티**가 들어가, 가장 좋아 보이는 파티를 너무 좋게 보는 버릇을 고칩니다. M4 Pro에서 한 번에 30분쯤 걸립니다.
 
    ```powershell
-   .\.venv\Scripts\python.exe -m sheba.deck_net train --pool atlas_na_all --samples 18000 --early-prob 0.35 --policy models/fgo_sim_token_v1_best.onnx --save models/deck_net.pt --onnx models/deck_net.onnx --workers 4
+   .\.venv\Scripts\python.exe -m sheba.deck_net train --pool atlas_na_all --samples 36000 --n-eval 4 --early-prob 0.35 --carry-prob 0.8 --picks-of models/deck_net.onnx --calibrate 0.1 --policy models/fgo_sim_token_v1_best.onnx --seed 501 --dataset-out data/deck_dataset_r1.npz --save models/experiments/r1.pt --onnx models/experiments/r1.onnx --workers 11
+   .\.venv\Scripts\python.exe -m sheba.deck_net train --pool atlas_na_all --samples 36000 --n-eval 4 --early-prob 0.35 --carry-prob 0.8 --picks-of models/experiments/r1.onnx --calibrate 0.1 --policy models/fgo_sim_token_v1_best.onnx --seed 777 --dataset-out data/deck_dataset_r2.npz --extra-dataset data/deck_dataset_r1.npz --save models/experiments/r2.pt --onnx models/experiments/r2.onnx --workers 11
+   .\.venv\Scripts\python.exe -m sheba.deck_net compare models/deck_net.onnx models/experiments/r2.onnx --accounts 500 --policy models/fgo_sim_token_v1_best.onnx --seed 99 --workers 11
    ```
+
+   마지막 줄은 학습에서 뺀 스토리 전투로 비교합니다. 나으면 `.pt`와 `.onnx`를 함께 바꿉니다.
 
 3. **트리스메기스투스 (육성)**: 시바의 점수를 보고 배웁니다.
 

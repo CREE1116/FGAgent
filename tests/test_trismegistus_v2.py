@@ -1,13 +1,21 @@
 """Unit tests for Trismegistus v2 (242d obs, 42 actions, CampaignEnv, safety gates, ONNX contract)."""
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 import torch
 
-from trismegistus.campaign_env import CampaignEnv
+from trismegistus.campaign_env import (
+    APP_AP_UNKNOWN,
+    APP_MAX_DEFEATS,
+    APP_MAX_STEPS,
+    APP_MIN_QP,
+    APP_RETRY_WIN,
+    CampaignEnv,
+)
 from trismegistus.trismegistus_v2 import (
     ACTION_FARM_EMBER,
     ACTION_FARM_MAT,
@@ -204,6 +212,43 @@ def test_campaign_env_fast_rollout() -> None:
         if term or trunc:
             assert "campaign_stats" in info
             break
+
+
+def test_campaign_env_as_the_app_asks() -> None:
+    from harness import growth, story_run
+    from harness.config import StoryConfig
+
+    assert (APP_RETRY_WIN, APP_MAX_STEPS) == (story_run.RETRY_WIN, story_run.MAX_STEPS)
+    assert APP_MAX_DEFEATS == StoryConfig().max_defeats
+    assert (APP_AP_UNKNOWN, APP_MIN_QP) == (growth.AP_UNKNOWN, growth.ASCENSION_QP)
+    env = CampaignEnv(mode="fast", seed=3, app=True)
+    for seed in range(20):
+        _, info = env.reset(seed=seed)
+        done = False
+        while not done:
+            mask, st = info["action_mask"], env.current_growth_state
+            assert not mask[ACTION_RANKUP_BASE:].any()  # neither Rank Up quests nor summons
+            assert (st.ap, st.usable_apples, st.saint_quartz) == (APP_AP_UNKNOWN, 0, 0)
+            assert st.has_ember_shortage + st.has_mat_shortage < 2 and st.has_qp_shortage + st.has_mat_shortage < 2
+            wins = env._stats["wins"]
+            _, reward, term, trunc, info = env.step(oracle_action_v2(st, mask))
+            assert (reward > 0) == (env._stats["wins"] > wins)  # nothing but a won battle pays
+            done = term or trunc
+
+
+def test_campaign_env_gives_up_like_the_story_run() -> None:
+    env = CampaignEnv(mode="fast", seed=3, app=True)
+    for win, fights in ((APP_RETRY_WIN - 0.01, 0), (APP_RETRY_WIN, 1)):
+        env.reset(seed=1)
+        env._last_state = replace(env.current_growth_state, current_win_rate=win, has_mat_shortage=False)
+        _, _, _, trunc, _ = env.step(ACTION_FARM_MAT)  # there are enough
+        assert (trunc, env._stats["fights"], env._stats["farm_mat"]) == (not fights, fights, 0)
+
+    env.reset(seed=1)
+    for tries in range(1, APP_MAX_DEFEATS + 2):
+        env._last_mask[ACTION_FIGHT], env._last_state = 1.0, replace(env.current_growth_state, current_win_rate=0.0)
+        _, _, term, trunc, _ = env.step(ACTION_FIGHT)
+        assert not term and trunc == (tries > APP_MAX_DEFEATS)
 
 
 def test_campaign_env_sheba_smoke() -> None:

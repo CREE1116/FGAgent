@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.scripts.contract
 import io.github.fate_grand_automata.scripts.ai.AiAction
 import io.github.fate_grand_automata.scripts.ai.AiBattleState
 import io.github.fate_grand_automata.scripts.enums.SupportClass
+import io.github.fate_grand_automata.scripts.fgagent.FarmQuest
 import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
 import io.github.fate_grand_automata.scripts.fgagent.account.SummonKind
@@ -100,6 +101,8 @@ class PartyAnswer(
  * @param summon what comes next in the order of the player, `null` = nothing is allowed or left
  * @param banners whom each of them picks up. The screen for [summon] is open then, and that is Saint Quartz: every step but
  * [NextStep.Summon] means that none of them is worth it, and is not carried out. `null` = it is not open
+ * @param ahead nothing was lost or won: servants are raised for [battle] before it is tried, with what can be farmed for that. Then
+ * [NextStep.Fight] means that nothing more can be done for it
  */
 data class NextQuestion(
     val account: Account,
@@ -112,7 +115,16 @@ data class NextQuestion(
     val mayUseMaterials: Boolean,
     val summon: SummonKind? = null,
     val banners: List<List<Int>>? = null,
+    val ahead: Ahead? = null,
 )
+
+/**
+ * What can be farmed to raise somebody ahead. What was lost or is not there now is left out.
+ *
+ * @param quests with what they drop
+ * @param dailies the daily quests for embers and QP
+ */
+data class Ahead(val quests: List<FarmQuest>, val dailies: Set<DailyQuest.Kind>)
 
 /**
  * @param notes for the log, whatever becomes of the [step]
@@ -136,6 +148,13 @@ sealed interface NextStep {
 
     /** @param maxLevel of the daily quest. @param classes of training grounds, the best first, see [DailyQuest.CLASSES] */
     data class Farm(val kind: DailyQuest.Kind, val maxLevel: Int, val classes: List<String> = emptyList()) : NextStep
+
+    /** For materials, only with [NextQuestion.ahead]. @param quest one of [Ahead.quests]. @param times how often, up to [MAX_TIMES] */
+    data class Collect(val quest: FarmQuest, val times: Int) : NextStep {
+        companion object {
+            const val MAX_TIMES = 10
+        }
+    }
 
     /** With [NextQuestion.summon]. @param banner one of [NextQuestion.banners], `null` as long as those are */
     data class Summon(val banner: List<Int>? = null) : NextStep

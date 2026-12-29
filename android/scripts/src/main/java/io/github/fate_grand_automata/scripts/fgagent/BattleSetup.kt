@@ -92,7 +92,7 @@ data class BattleSetup(
      * The same quest with the party that the party screen shows.
      *
      * Where the screen doesn't show for certain who it is, it is the servant of this party, but only if nobody else is
-     * different.
+     * different. A support who can't be told is [BattlePlan.UNKNOWN] in [cards], and stays that.
      *
      * @param levels by position in the party. What isn't in there stays as it is if this party has the servant too.
      */
@@ -103,13 +103,13 @@ data class BattleSetup(
                 seen.all { it == null } ||
                     (
                         seen.size == party.size && seen.zip(party).all { (new, old) ->
-                            new == null || tables.isSame(new, old)
+                            new == null || new == BattlePlan.UNKNOWN || tables.isSame(new, old)
                         }
                         )
                 )
         val old = party.indices.toMutableList()
-        val from = if (isSameParty) {
-            old
+        val from: List<Int?> = if (isSameParty) {
+            old.map { place -> place.takeIf { seen.getOrNull(it) != BattlePlan.UNKNOWN } }
         } else {
             seen.map { new -> old.firstOrNull { new != null && tables.isSame(new, party[it]) }?.also { old -= it } }
         }
@@ -138,9 +138,19 @@ data class BattleSetup(
      * This party with the servants of a battle in front, after some have fallen or were exchanged.
      *
      * @param front by slot, `null` where it isn't certain who it is
+     * @param support slot of the support, if one is in front. It is another one in almost every battle, so nobody is taken for
+     * the one of this party: it is who [front] says, or [BattlePlan.UNKNOWN].
      * @return `null` if one of them isn't in this party
      */
-    fun withFront(front: List<String?>, tables: ServantTables): BattleSetup? {
+    fun withFront(front: List<String?>, tables: ServantTables, support: Int? = null): BattleSetup? {
+        if (support != null && support in party.indices) {
+            val friend = front[support]
+            if (friend == null || party.none { tables.looksLike(friend, it) }) {
+                val others = front.mapIndexed { slot, name -> name.takeIf { slot != support } }
+
+                return withSupport(support, friend ?: BattlePlan.UNKNOWN).withFront(others, tables)
+            }
+        }
         val left = party.indices.toMutableList()
         val known = front.map { name ->
             name?.let { left.firstOrNull { tables.looksLike(name, party[it]) } ?: return null }?.also { left -= it }
@@ -165,11 +175,14 @@ data class BattleSetup(
         } ?: return null
         if (new.index !in party.indices) return null
 
-        return arranged(
-            party.indices.map { slot -> slot.takeIf { it != new.index } },
-            party.mapIndexed { slot, name -> if (slot == new.index) new.value!! else name },
-        )
+        return withSupport(new.index, new.value!!)
     }
+
+    /** Nothing is known about the new one but the [name]. */
+    private fun withSupport(place: Int, name: String) = arranged(
+        party.indices.map { it.takeIf { it != place } },
+        party.mapIndexed { i, old -> if (i == place) name else old },
+    )
 
     /** @param from position in this party for each member of the new one */
     private fun arranged(from: List<Int?>, names: List<String>) = copy(
@@ -187,10 +200,6 @@ data class BattleSetup(
 
     private fun ServantTables.isSame(one: String, other: String) =
         one == other || find(one)?.let { it.id == find(other)?.id } == true
-
-    /** Mash has the same number in both of her forms. */
-    private fun ServantTables.looksLike(one: String, other: String) =
-        one == other || find(one)?.let { it.collectionNo == find(other)?.collectionNo } == true
 
     fun toJson() = json.encodeToString(serializer(), this)
 
@@ -210,6 +219,10 @@ data class BattleSetup(
         internal fun choice(value: JsonElement): SkillChoice = json.decodeFromJsonElement(value)
     }
 }
+
+/** Mash has the same number in both of her forms. */
+internal fun ServantTables.looksLike(one: String, other: String) =
+    one == other || find(one)?.let { it.collectionNo == find(other)?.collectionNo } == true
 
 /** A [BattleSetup] with everything that [ServantTables] knows about it. */
 class BattlePlan(val setup: BattleSetup, tables: ServantTables) {

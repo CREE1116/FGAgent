@@ -42,8 +42,19 @@ class AccountPageTest {
 
     @Test
     fun aServantAndACraftEssence() {
+        val other = OwnedServant(2, 50, 60, 1, listOf(4, 1, 1))
         val account = Account(
-            servants = listOf(OwnedServant(2, 80, 90, 2, listOf(10, 1, 1), listOf(3), listOf(0, 10, 0, 0, 0), 3)),
+            servants = listOf(
+                OwnedServant(
+                    2, 80, 90, 2,
+                    listOf(
+                        10,
+                        1,
+                        1,
+                    ),
+                    listOf(3), listOf(0, 10, 0, 0, 0), 3, others = listOf(other),
+                ),
+            ),
             craftEssences = listOf(OwnedCraftEssence(34, copies = 2, limitBreaks = 4, level = 20, fullCopies = 1)),
             readAt = mapOf(AccountPart.Servants to 50L, AccountPart.CraftEssences to 70L),
         )
@@ -55,7 +66,7 @@ class AccountPageTest {
             json(
                 """{"collection_no": 2, "name": "알트리아", "rarity": 5, "face": "f_1002.webp", "class": "saber", "level": 80,
                 "max_level": 90, "np_level": 2, "skill_levels": [10, 1, 1], "locked_skills": [3], "append_skills": [0, 10, 0, 0, 0],
-                "cards": 3}""",
+                "cards": 3, "others": [{"level": 50, "np_level": 1, "skill_levels": [4, 1, 1]}]}""",
             ),
         )
         assertThat(page.first("ces")).isEqualTo(

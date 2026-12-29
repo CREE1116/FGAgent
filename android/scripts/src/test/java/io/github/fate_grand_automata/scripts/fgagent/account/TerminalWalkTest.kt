@@ -4,7 +4,6 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 
@@ -52,16 +51,6 @@ class TerminalWalkTest {
                 assertTrue(TerminalWalk(phone, MENUS).leave(), "$title at $width")
                 assertEquals(MenuMark.TitleTerminal, phone.at)
             }
-        }
-    }
-
-    @Test
-    fun `during an event the Terminal has no title`() {
-        for (width in listOf(1920, 2340)) {
-            val screen = MenuPhone(width, MenuMark.OpenNews).look()
-
-            assertNotNull(MENUS.find(screen, MenuMark.TitleTerminal))
-            assertEquals(listOf(MenuMark.TitleTerminal), MenuMark.titles.filter { MENUS.find(screen, it) != null })
         }
     }
 

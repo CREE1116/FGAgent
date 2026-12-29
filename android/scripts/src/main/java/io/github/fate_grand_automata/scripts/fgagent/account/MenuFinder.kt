@@ -77,8 +77,8 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
     /** The word on that button on the maps of the Ordeal Call, on its globe, and where a party is chosen for a battle */
     GoBack(Point(105, 42, Side.Left)),
 
-    /** The word on the button for the news, which only the Terminal has */
-    OpenNews(Point(112, 34, Side.Left)),
+    /** The word on that button on the Terminal. During an event, the points for its rewards are where the title was. */
+    News(Point(122, 36, Side.Left)),
 
     /** The button below [CloseList] if an interlude led to this place. It goes straight back to the list of them. */
     ToInterludes(Point(75, 180, Side.Left)),
@@ -136,7 +136,7 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
             ToTerminal -> "to_terminal"
             CloseList -> "close_list"
             GoBack -> "go_back"
-            OpenNews -> "open_news"
+            News -> "news_button"
             ToInterludes -> "to_interludes"
             EntrySkills -> "entry_skill"
             EntryAppends -> "entry_append"
@@ -237,6 +237,16 @@ enum class MenuWord(
     /** In front of the two numbers at the bottom of these screens: what the account has, and what is taken from it */
     OwnedQp("owned_qp"),
     NeededQp("needed_qp"),
+
+    /** In front of the Rank Up quests for the Noble Phantasm, in the details of a servant */
+    DetailNp("detail_np"),
+
+    /** Above the five cards of a servant there */
+    DetailCards("detail_cards"),
+
+    /** The title above the append skills there, and what is in front of the level of the Noble Phantasm */
+    DetailAppends("detail_appends"),
+    DetailNpLevel("detail_np_level"),
 }
 
 /**
@@ -265,8 +275,7 @@ class MenuFinder(pictures: Map<String, Pixels>) {
                 null
         }
 
-        // During an event, the points for its rewards are where the title would be
-        mark == MenuMark.TitleTerminal -> findTitle(picture, mark) ?: find(picture, MenuMark.OpenNews)
+        mark == MenuMark.TitleTerminal -> findTitle(picture, mark) ?: find(picture, MenuMark.News)
 
         mark.isTitle -> findTitle(picture, mark)
 

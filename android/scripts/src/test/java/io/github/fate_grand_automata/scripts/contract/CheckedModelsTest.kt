@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.scripts.contract
 import io.github.fate_grand_automata.scripts.ai.AiAction
 import io.github.fate_grand_automata.scripts.ai.AiBattleState
 import io.github.fate_grand_automata.scripts.enums.SupportClass
+import io.github.fate_grand_automata.scripts.fgagent.FarmQuest
 import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.account.CardInfo
 import io.github.fate_grand_automata.scripts.fgagent.account.Catalog
@@ -289,6 +290,25 @@ class CheckedModelsTest {
         for (kind in Kind.entries) assertRefused(NextStep.Farm(kind, 40), question)
         assertRefused(NextStep.Summon(), question)
         assertRefused(NextStep.GiveUp(isForbidden = false), question)
+    }
+
+    @Test
+    fun `ahead of a battle only what is there is farmed`() {
+        val quest = FarmQuest.Daily(Kind.Training, "saber", 10, 10, emptyMap(), emptyMap())
+        val other = FarmQuest.Daily(Kind.Training, "saber", 25, 20, emptyMap(), emptyMap())
+        val question = nextQuestion.copy(
+            mayRaise = true,
+            mayUseMaterials = true,
+            ahead = Ahead(listOf(quest), setOf(Kind.Qp)),
+        )
+
+        assertAccepted(NextStep.Collect(quest, 10), question)
+        assertAccepted(NextStep.Farm(Kind.Qp, 40), question)
+        assertRefused(NextStep.Collect(other, 1), question)
+        for (times in listOf(0, 11)) assertRefused(NextStep.Collect(quest, times), question)
+        for (kind in listOf(Kind.Embers, Kind.Training)) assertRefused(NextStep.Farm(kind, 40), question)
+        assertRefused(NextStep.Collect(quest, 1), question.copy(mayUseMaterials = false))
+        assertRefused(NextStep.Collect(quest, 1), question.copy(ahead = null))
     }
 
     @Test

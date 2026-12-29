@@ -357,7 +357,7 @@ function phoneRows(state, reload, updatable) {
       async () => { state = await api(service ? "stop" : "start", {}); show(); }, service ? "go first stop" : "go first"));
   };
   const text = h("small"), help = updatable ? "새로 생겼거나 레벨, 스킬, 보구가 오른 서번트만 읽습니다. 1분 이상 걸립니다"
-    : "서번트, 예장, 아이템을 게임의 목록에서 읽어 옵니다. 4분 이상 걸립니다";
+    : "서번트, 예장, 아이템을 게임에서 읽어 옵니다. 3분 이상, 레벨을 올린 서번트가 많으면 한 명에 약 6초씩 더 걸립니다. 멈추면 다음에 이어서 읽습니다";
   const read = (scan, label, look) => act(label, async () => {
     state = await api("scan", { scan });
     show();
@@ -375,7 +375,9 @@ function phoneRows(state, reload, updatable) {
   return {
     steps, dock, news, every: () => (state.phone.data.state === "loading" ? 700 : state.phone.reading != null ? 1500 : 5000),
     row: h("div", { class: "row stack" }, h("span", { class: "what", role: "status" }, "게임에서 계정 읽기", text), h("div", { class: "pair" },
-      ...(updatable ? [read("Changes", "바뀐 서번트 읽기"), read("Everything", "전부 다시 읽기", "small quiet")] : [read("Everything", "계정 읽기")]))),
+      ...(updatable ? [read("Changes", "바뀐 서번트 읽기"), read("Everything", "전부 다시 읽기", "small quiet")]
+        : [read("Everything", "계정 읽기")]),
+      state.phone.copies && read("Copies", "같은 서번트 여러 장도 모두 읽기", "small quiet"))),
     refresh: async () => {
       const { read: before, data } = state.phone;
       state = await api("state");
@@ -396,13 +398,17 @@ const SKILL = (levels, locked = []) => levels?.map((n, i) => (locked.includes(i 
 const unusable = once("mock/unknown"), battles = once("mock/battles");
 
 function servantSheet(s) {
-  const title = h("h2", {}, s.name);
+  const title = h("h2", {}, s.name), known = (name, text) => (s.unread?.includes(name) ? "안 읽음" : text);
   const about = facts([
       ["레벨", s.level && (s.max_level ? `${s.level} / ${s.max_level}` : s.level)],
-      ["보구", s.np_level && `${s.np_level}단계`],
-      ["스킬", SKILL(s.skill_levels, s.locked_skills)],
-      ["어펜드 스킬", SKILL(s.append_skills)],
+      ["보구", known("np_level", s.np_level && `${s.np_level}단계`)],
+      ["스킬", known("skill_levels", SKILL(s.skill_levels, s.locked_skills))],
+      ["어펜드 스킬", known("append_skills", SKILL(s.append_skills))],
+      ["강화퀘스트", s.skill_upgrades && ([...s.skill_upgrades.map((n, i) => n > 0 && `스킬 ${i + 1}${n > 1 ? ` ${n}번` : ""}`), s.np_upgrades > 0 && "보구"].filter(Boolean).join(", ") || "없음")],
+      ["포우", s.fou_hp != null && `HP ${number(s.fou_hp)} / ATK ${number(s.fou_atk)}`],
+      ["각인", s.command_codes?.length > 0 && (s.command_codes.some(Boolean) ? s.command_codes.map((c) => c || "-").join(" / ") : "없음")],
       ["보유 수", s.cards > 1 && `${s.cards}기`],
+      ["다른 장", s.others?.length > 0 && s.others.map((o) => `Lv.${o.level} 보구 ${o.np_level} 스킬 ${o.skill_levels.join("/")}`).join(", ")],
     ]);
   openSheet(title, h("div", { class: "who" }, servantArt(s), h("div", {}, title, h("p", {}, className(s.class)), stars(s.rarity))), about);
   unusable.get().then(({ servants }) => {
@@ -512,12 +518,12 @@ async function cardSheet(card, account, reload) {
       };
       showLevel();
       parts.push(h("div", { class: "row" }, what("레벨", lost.includes("level") && h("span", { class: "wrong" }, "못 읽었습니다")), level),
-        row("np_level", chips({ label: "보구", picked: values.np_level, options: [1, 2, 3, 4, 5].map((n) => ({ value: n, label: `${n}` })), onpick: (n) => { values.np_level = n; } })),
-        row("skill_levels", levels("skill_levels", 0)), row("append_skills", levels("append_skills", 0)));
+        !account.left_out?.includes("np_level") && row("np_level", chips({ label: "보구", picked: values.np_level, options: [1, 2, 3, 4, 5].map((n) => ({ value: n, label: `${n}` })), onpick: (n) => { values.np_level = n; } })),
+        ...["skill_levels", "append_skills"].filter((name) => !account.left_out?.includes(name)).map((name) => row(name, levels(name, 0))));
     }
     parts.push(h("div", { class: "pair" }, h("button", { type: "button", class: "small", onclick: attempt(() => answerCard(card, { ...values, number: chosen.collection_no }, reload)) }, "저장"),
       leaveOut()));
-    body.replaceChildren(...parts);
+    body.replaceChildren(...parts.filter(Boolean));
   }
 
   async function choose() {

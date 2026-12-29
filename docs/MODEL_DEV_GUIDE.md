@@ -470,7 +470,7 @@ AlphaZero 방식으로 바꿀 때 참고할 점입니다.
 
 ### D. DeckNet: 덱 시너지 모델
 
-[`sheba/deck_net.py`](../sheba/deck_net.py)는 덱과 퀘스트를 특징 376개로 바꿔 승률과 덱 점수를 예측하는 MLP입니다(파라미터 97,346개). 수백 개 덱을 먼저 거른 뒤 상위 몇 개만 시뮬레이션합니다.
+[`sheba/deck_net.py`](../sheba/deck_net.py)는 덱과 퀘스트를 특징 445개로 바꿔 승률과 덱 점수를 예측하는 MLP입니다(파라미터 360,194개). 수백 개 덱을 먼저 거른 뒤 상위 몇 개만 시뮬레이션합니다.
 
 ```powershell
 .\.venv\Scripts\python.exe -m sheba.deck_net train --samples 150 --epochs 25 --save models/deck_net.pt
@@ -478,7 +478,7 @@ AlphaZero 방식으로 바꿀 때 참고할 점입니다.
 ```
 
 - 전투 모델이 이기는 덱을 배우므로, **전투 모델이 크게 바뀌면 다시 학습해야 합니다.**
-- 아직 개발 중이며 커밋되지 않았습니다. 학습된 `models/deck_net.pt`도 없습니다.
+- 지금 모델(`sheba_mlp_v5`)을 만든 명령은 [GAME_UPDATE.md](GAME_UPDATE.md) 2단계에 있습니다. 바꾸기 전에 `compare`로 지금 모델과 비교하세요.
 - A의 서번트 토큰을 덱 6명에 적용해 Set Transformer로 바꾸는 것이 자연스러운 다음 단계입니다.
 
 ## 7. 배포 전 확인

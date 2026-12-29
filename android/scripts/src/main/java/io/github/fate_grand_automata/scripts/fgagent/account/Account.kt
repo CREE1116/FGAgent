@@ -20,6 +20,9 @@ import kotlinx.serialization.json.JsonTransformingSerializer
  * @param number the collection number
  * @param skills a skill that isn't unlocked yet counts as level 1, and is in [lockedSkills], from 1
  * @param appends levels of the five append skills, 0 = not unlocked yet
+ * @param details `null` if nobody has opened them yet
+ * @param others the other cards that were raised as well, the highest level first. Only if the user has asked for them
+ * @param unread which of these were never read, because this build leaves them out. They are as if nothing was unlocked or raised
  */
 @Serializable
 data class OwnedServant(
@@ -31,6 +34,28 @@ data class OwnedServant(
     val lockedSkills: List<Int> = emptyList(),
     val appends: List<Int> = List(5) { 0 },
     val cards: Int = 1,
+    val details: ServantDetails? = null,
+    val others: List<OwnedServant> = emptyList(),
+    val unread: Set<AccountValue> = emptySet(),
+)
+
+/**
+ * What only the details of a servant show, and no list.
+ *
+ * @param fouHp and [fouAtk] what Fous have added, up to 2,000
+ * @param skillUpgrades how many Rank Up quests have upgraded each of the three skills
+ * @param npUpgrades the same for the Noble Phantasm
+ * @param codes collection numbers of the command codes on the five cards, 0 = none. Empty if they could not be read
+ * @param unread like that of [OwnedServant]
+ */
+@Serializable
+data class ServantDetails(
+    val fouHp: Int = 0,
+    val fouAtk: Int = 0,
+    val skillUpgrades: List<Int> = List(3) { 0 },
+    val npUpgrades: Int = 0,
+    val codes: List<Int> = emptyList(),
+    val unread: Set<AccountValue> = emptySet(),
 )
 
 /**
@@ -80,6 +105,7 @@ internal object MysticCodeKeys : JsonTransformingSerializer<List<String>>(ListSe
  * @param isPartyOutdated whether a servant is new or stronger since then, so that the party only stays if hardly another one is better
  * @param raised whom the app has raised, and who has not been in the front line of [storyParty] since
  * @param newest collection numbers of the newest cards, to know the next time which ones came after them
+ * @param opened servants whose details were read by a reading that has not come to its end. The next one goes on after them
  * @param readAt when each part was read, in seconds since 1970
  * @param unclear what could not be read for certain, for the user to look at
  * @param doneChapters where no free quest with a reward is left: the name of the chapter -> what the number on it looks like, see
@@ -102,17 +128,21 @@ data class Account(
     val isPartyOutdated: Boolean = false,
     val raised: Set<Int> = emptySet(),
     val newest: List<Int> = emptyList(),
+    val opened: List<Int> = emptyList(),
     val readAt: Map<AccountPart, Long> = emptyMap(),
     val unclear: List<UnclearCard> = emptyList(),
     val answers: Map<AccountPart, Map<Int, Int>> = emptyMap(),
     val doneChapters: Map<String, String> = emptyMap(),
 ) {
-    /** Only then is it enough to read what changed. */
-    val isComplete get() = AccountPart.Servants in readAt
+    /** Whether it is enough to read what changed. Not if the app before this one did not read all of the [values]. */
+    fun isComplete(values: Set<AccountValue> = AccountValue.ALL) =
+        AccountPart.Servants in readAt && servants.none { servant -> servant.unread.any { it in values } }
 
     /** What a battle needs to know about an own servant, `null` if the account doesn't have it */
     fun levels(servant: Int) = servants.firstOrNull { it.number == servant }?.let {
-        ServantLevels(it.skills, it.np, append2 = it.appends.getOrNull(1), append5 = it.appends.getOrNull(4))
+        val appends = it.appends.takeIf { _ -> AccountValue.AppendSkills !in it.unread }.orEmpty()
+
+        ServantLevels(it.skills, it.np, append2 = appends.getOrNull(1), append5 = appends.getOrNull(4))
     }
 
     /** Whether there is a servant who is new, or has something higher than [before] */

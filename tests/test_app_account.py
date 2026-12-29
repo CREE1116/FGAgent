@@ -74,3 +74,9 @@ def test_says_what_is_wrong(text, tmp_path, capsys):
     assert app_account.main([str(account), str(tmp_path / "roster.json")]) == 1
     assert "바꾸지 못했습니다" in capsys.readouterr().err
     assert not (tmp_path / "roster.json").exists()
+
+
+def test_append_skills_that_the_app_leaves_out(catalog):
+    account = ACCOUNT | {"servants": [{"number": 2, "level": 80, "maxLevel": 80, "unread": ["AppendSkills"]}]}
+    entry = to_roster(account, catalog)["servants"][0]
+    assert "append2" not in entry and "_append_skills" not in entry

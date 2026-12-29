@@ -14,6 +14,7 @@ sealed class ScriptLauncherResponse {
     data object AiBattle : ScriptLauncherResponse()
     data object AiStory : ScriptLauncherResponse()
     data object AiFreeQuests : ScriptLauncherResponse()
+    data object AiRaise : ScriptLauncherResponse()
     data object AiInterludes : ScriptLauncherResponse()
     data object AiDaily : ScriptLauncherResponse()
     data class AiAccount(val scan: AccountScan) : ScriptLauncherResponse()

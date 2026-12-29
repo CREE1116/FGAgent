@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.scripts.fgagent
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
+import io.github.fate_grand_automata.scripts.contract.Ahead
 import io.github.fate_grand_automata.scripts.contract.CheckedModels
 import io.github.fate_grand_automata.scripts.contract.NextQuestion
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
@@ -27,6 +28,7 @@ import io.github.fate_grand_automata.scripts.fgagent.decks.DeckFiles
 import io.github.fate_grand_automata.scripts.fgagent.growth.Comeback
 import io.github.fate_grand_automata.scripts.fgagent.growth.ComebackGame
 import io.github.fate_grand_automata.scripts.fgagent.growth.ComebackRules
+import io.github.fate_grand_automata.scripts.fgagent.growth.Raising
 import io.github.fate_grand_automata.scripts.fgagent.growth.ascensionsDone
 import io.github.fate_grand_automata.scripts.fgagent.growth.naturalLevelOf
 import io.github.fate_grand_automata.scripts.fgagent.growth.withAscension
@@ -180,6 +182,21 @@ class StoryComeback @Inject constructor(
             mayUseMaterials,
             summon,
             banners,
+        ),
+    )
+
+    /** Before the battle is tried, see [Raising] */
+    fun ask(battle: String, ahead: Ahead) = models.next(
+        NextQuestion(
+            accounts.account(),
+            decks.deckStories.run { quest(requireNotNull(battle(battle))) },
+            wonIn = null,
+            losses = 0,
+            wasLost = false,
+            friends = emptyList(),
+            mayRaise = true,
+            mayUseMaterials = true,
+            ahead = ahead,
         ),
     )
 

@@ -27,7 +27,10 @@ internal class FakeScreens(
     var onTap: (Location) -> Unit = {}
     val log = mutableListOf<String>()
 
-    private class Picture(val image: Images) : Pattern by mockk()
+    /** A part of the screen can be found again as long as this picture is there. */
+    var part: Images? = null
+
+    private class Picture(val image: Images) : Pattern by mockk(relaxed = true)
 
     override val locations = locations(Size(1920, 1080))
     override val images = mockk<IImageLoader> {
@@ -52,7 +55,7 @@ internal class FakeScreens(
     /** The time goes by a hundred times as fast. */
     override fun Duration.wait(applyMultiplier: Boolean) = Thread.sleep(inWholeMilliseconds / 100)
 
-    override fun Region.getPattern(tag: String) = no()
+    override fun Region.getPattern(tag: String): Pattern = part?.let(::Picture) ?: no()
 
     override fun Region.waitVanish(image: Pattern, timeout: Duration, similarity: Double?) = no()
 

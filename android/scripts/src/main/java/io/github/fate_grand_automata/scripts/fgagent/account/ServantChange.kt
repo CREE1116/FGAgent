@@ -6,7 +6,12 @@ package io.github.fate_grand_automata.scripts.fgagent.account
  * @param before `null` if they are new
  */
 data class ServantChange(val before: OwnedServant?, val now: OwnedServant) {
-    enum class Kind { Level, Np, Skills, Appends }
+    enum class Kind(internal val value: AccountValue? = null) {
+        Level,
+        Np(AccountValue.NpLevels),
+        Skills(AccountValue.Skills),
+        Appends(AccountValue.AppendSkills),
+    }
 
     /** With what it was and what it is, e.g. "4/1/1" and "5/1/1". A skill that is not unlocked is "-". */
     val steps = before?.let { old ->
@@ -15,7 +20,7 @@ data class ServantChange(val before: OwnedServant?, val now: OwnedServant) {
             Triple(Kind.Np, "${old.np}", "${now.np}"),
             Triple(Kind.Skills, old.shownSkills(), now.shownSkills()),
             Triple(Kind.Appends, old.shownAppends(), now.shownAppends()),
-        ).filter { (_, then, now) -> then != now }
+        ).filter { (kind, then, now) -> then != now && kind.value !in old.unread }
     }.orEmpty()
 
     private fun OwnedServant.shownSkills() =

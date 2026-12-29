@@ -23,6 +23,9 @@ interface AiFiles {
     /** To read which story quest is the next one */
     val questLetters: QuestLetters
 
+    /** To recognize servants in a battle who look different there than on every card */
+    val battleNames: BattleNames
+
     /** For the weekly missions: what they say, and which quests have the enemies that they ask for */
     val missions: MissionFiles
 

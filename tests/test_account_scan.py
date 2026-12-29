@@ -946,3 +946,12 @@ def test_a_list_that_has_moved_meanwhile_is_not_mixed_up(page_reader):
     reader = page_reader("x?xxxxxx", "x" * 8, tops=(300, 320))
     reader.add(list_scroll.Page(0, 0, []))
     assert len(reader.pages) == 1 and reader.unclear == [1]
+
+
+def test_the_terminal_is_known_without_its_title():
+    """During some events the button for their rewards is where the title was."""
+    for name, is_terminal in (("news_button", True), ("close_list", False), ("to_terminal", False)):
+        image = np.full((1080, 1920, 3), (60, 30, 10), np.uint8)
+        sample, (x, y) = walk._sample(name), walk.PLACES[name]
+        image[y : y + sample.shape[0], x : x + sample.shape[1]] = sample[..., None]
+        assert bool(walk.find(image, "title_terminal")) == is_terminal, name

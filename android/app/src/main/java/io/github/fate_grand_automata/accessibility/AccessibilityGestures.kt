@@ -120,6 +120,22 @@ class AccessibilityGestures @Inject constructor(
         Timber.d("The swipe took $took ms")
     }
 
+    override fun slide(start: Location, end: Location) = runBlocking {
+        Timber.d("slide $start, $end")
+        val path = Path().moveTo(start).lineTo(end)
+        performGesture(GestureDescription.StrokeDescription(path, 0, SLIDE))
+
+        Unit
+    }
+
+    override fun hold(location: Location) = runBlocking {
+        Timber.d("hold $location")
+        val path = Path().moveTo(location)
+        performGesture(GestureDescription.StrokeDescription(path, 0, GestureService.LONG_TOUCH.inWholeMilliseconds))
+
+        Unit
+    }
+
     override fun click(location: Location, times: Int) = runBlocking {
         val swipePath = Path().moveTo(location)
 
@@ -211,6 +227,9 @@ class AccessibilityGestures @Inject constructor(
     private companion object {
         /** In a row. The player may just be touching the screen before that. */
         const val TOUCHES_BEFORE_HELP = 3
+
+        /** Milliseconds */
+        const val SLIDE = 250L
 
         /** After the end of a gesture */
         val ANSWER_WITHIN = 3.seconds

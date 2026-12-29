@@ -40,6 +40,14 @@ android {
         val ownUrl = findProperty("gameDataUrl") as String?
         val gameData = ownUrl ?: "https://github.com/YeeDochi/Laplace/releases/download/game-data/"
         buildConfigField("String", "GAME_DATA_URL", "\"$gameData\"")
+        // Which values of the account are left out, see gradle.properties
+        val notRead = providers.gradlePropertiesPrefixedBy("laplace.read.").get()
+            .mapKeys { (key, _) -> key.removePrefix("laplace.read.") }
+            .onEach { (key, value) ->
+                require(value in listOf("true", "false")) { "laplace.read.$key is $value, not true or false" }
+            }
+            .filterValues { it == "false" }.keys.sorted()
+        buildConfigField("String", "ACCOUNT_NOT_READ", "\"${notRead.joinToString(",")}\"")
         manifestPlaceholders["cleartext"] = (ownUrl != null).toString()
         versionName = System.getenv("FGA_VERSION_NAME") ?: System.getenv("FGA_VERSION_CODE") ?: "0.1.0"
     }

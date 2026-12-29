@@ -150,9 +150,12 @@ class ListScroller(
         var ignored = 0
         repeat(MAX_PAGES) {
             if (look.bar != null && isAtTop(look)) {
-                // The bar doesn't show the last few pixels
+                // The bar doesn't show the last few pixels, and in a long list that is a whole row
                 swipe(look, -NUDGE)
-                return look()
+                val next = lookAfter(look)
+                if (isSame(next, look)) return next
+                look = next
+                return@repeat
             }
             // Above the list a swipe does nothing
             swipe(look, -min(MAX_WAY_UP, layout.view.last - layout.view.first - FROM_BOTTOM - 20))

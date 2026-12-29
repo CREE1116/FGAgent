@@ -2,18 +2,25 @@ package io.github.fate_grand_automata.scripts.ai.trismegistus
 
 import io.github.fate_grand_automata.scripts.ai.ModelFiles
 import io.github.fate_grand_automata.scripts.ai.sheba.DeckLimit
+import io.github.fate_grand_automata.scripts.ai.sheba.DeckPlan
 import io.github.fate_grand_automata.scripts.ai.sheba.DeckRoster
 import io.github.fate_grand_automata.scripts.ai.sheba.FRONT_SIZE
 import io.github.fate_grand_automata.scripts.ai.sheba.StoryPlanner
+import io.github.fate_grand_automata.scripts.contract.Ahead
 import io.github.fate_grand_automata.scripts.contract.NextAnswer
 import io.github.fate_grand_automata.scripts.contract.NextQuestion
 import io.github.fate_grand_automata.scripts.contract.NextStep
+import io.github.fate_grand_automata.scripts.fgagent.AP_FOR_A_BATTLE
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
+import io.github.fate_grand_automata.scripts.fgagent.FarmQuest
 import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
+import io.github.fate_grand_automata.scripts.fgagent.account.OwnedServant
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckFiles
 import io.github.fate_grand_automata.scripts.fgagent.growth.naturalLevelOf
 import io.github.fate_grand_automata.scripts.fgagent.growth.withLevelsLeft
+import kotlin.math.ceil
+import kotlin.math.min
 
 /** What [GrowthDecider] has to know. */
 interface GrowthAdviser {
@@ -38,6 +45,9 @@ interface GrowthAdviser {
 
     /** Whether the battle was won, but took long */
     fun isSlow(question: NextQuestion): Boolean
+
+    /** Whether the account can clear this quest without a friend */
+    fun isEasy(question: NextQuestion, quest: FarmQuest): Boolean
 }
 
 /** Asks Trismegistus and Sheba. @param limit what the party of an account may cost, `null` if that isn't known */
@@ -94,6 +104,16 @@ class NetAdviser(
         return (question.wonIn ?: 0) > (waves[key] ?: question.battle.waves.size) * SLOW_WAVE
     }
 
+    override fun isEasy(question: NextQuestion, quest: FarmQuest): Boolean {
+        val battles = decks.sideQuests.battles(quest)
+
+        return battles.isNotEmpty() && plan {
+            battles.all {
+                chance(question.account, decks.sideQuests.quest(it), limit(question.account)) >= DeckPlan.READY
+            }
+        }
+    }
+
     private companion object {
         /** A battle with more turns than this for each wave takes long. */
         const val SLOW_WAVE = 3
@@ -119,12 +139,16 @@ class GrowthDecider(private val adviser: GrowthAdviser) {
      */
     private var unfinished: Int? = null
 
+    /** What [GrowthAdviser.isEasy] said for these servants */
+    private var easy = emptyList<OwnedServant>() to mutableMapOf<FarmQuest, Boolean>()
+
     fun next(question: NextQuestion) = Decision(question).answer()
 
     private inner class Decision(private val question: NextQuestion) {
         private val notes = mutableListOf<String>()
 
         fun answer() = question.banners?.let(::bestOf)
+            ?: question.ahead?.let(::raiseFor)
             ?: if (question.wonIn == null) afterDefeat() else afterWin()
 
         private fun answer(step: NextStep, note: String = "") = NextAnswer(step, notes, note)
@@ -133,6 +157,48 @@ class GrowthDecider(private val adviser: GrowthAdviser) {
             adviser.ratePickups(question, banners).maxByOrNull { it.value }?.let { NextStep.Summon(it.key) }
                 ?: NextStep.GiveUp(isForbidden = false),
         )
+
+        /** Raises whoever helps now, and farms for the others. */
+        private fun raiseFor(ahead: Ahead): NextAnswer {
+            // Otherwise it would rather fight
+            val lost = question.copy(losses = GrowthState.MAX_LOSSES)
+            val advice = adviser.advise(lost, question.mayUseMaterials) { true }
+            val note = "For ${question.battle.key}: ${advice.name}"
+            if (advice.helps && advice.isAllowed) {
+                if (advice.servant != null) return answer(advice.step, note)
+                (advice.step as? NextStep.Farm)?.takeIf { it.kind in ahead.dailies }?.let { return answer(it, note) }
+            }
+
+            return advice.missing.firstNotNullOfOrNull { cost ->
+                if (cost.items.isEmpty()) {
+                    NextStep.Farm(DailyQuest.Kind.Qp, advice.farmLevel).takeIf { it.kind in ahead.dailies }
+                        ?.let { answer(it, "Missing: ${cost.qp} QP") }
+                } else {
+                    collect(cost.items, ahead.quests)
+                }
+            } ?: answer(NextStep.Fight)
+        }
+
+        /** @param items all that is missing for one ascension or skill. Only if every one of them can be got here */
+        private fun collect(items: Map<String, Int>, quests: List<FarmQuest>): NextAnswer? {
+            val useful = quests.filter { quest -> items.keys.any { quest.gives(it) } }
+                .sortedByDescending { it.value(items) }
+            if (!items.keys.all { key -> useful.any { it.gives(key) && isEasy(it) } }) return null
+            val quest = useful.first(::isEasy)
+            val times = items.filterKeys { quest.gives(it) }.minOf { (key, need) -> need / quest.drops.getValue(key) }
+
+            return answer(
+                NextStep.Collect(quest, ceil(times).toInt().coerceIn(1, NextStep.Collect.MAX_TIMES)),
+                "Missing: ${items.entries.joinToString { "${it.key} ${it.value}" }}. Farming ${quest.label}",
+            )
+        }
+
+        private fun isEasy(quest: FarmQuest): Boolean {
+            val servants = question.account.servants
+            if (easy.first != servants) easy = servants to mutableMapOf()
+
+            return easy.second.getOrPut(quest) { adviser.isEasy(question, quest) }
+        }
 
         private fun afterDefeat(): NextAnswer {
             // The reserve fights as well in a battle that is hard, so if nobody is left for the front, anybody will do
@@ -259,7 +325,16 @@ class GrowthDecider(private val adviser: GrowthAdviser) {
         ).joinToString(" ")
     private val GrowthState.percent get() = (win * 100).toInt()
 
+    private fun FarmQuest.gives(item: String) = (drops[item] ?: 0.0) >= MIN_DROP
+
+    /** Which share of what is missing it brings, for its price */
+    private fun FarmQuest.value(items: Map<String, Int>) =
+        items.entries.sumOf { (key, need) -> min(drops[key] ?: 0.0, need.toDouble()) / need } / (ap + AP_FOR_A_BATTLE)
+
     private companion object {
+        /** What comes less often than once in twenty clears is not farmed. */
+        const val MIN_DROP = .05
+
         /** Sheba is too hopeful there, but the only other way is to give up. `harness/story_run.py` has the numbers. */
         const val RETRY_WIN = 0.5
 

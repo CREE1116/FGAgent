@@ -59,6 +59,10 @@ def test_trouble_silence_and_the_same_again():
     assert kinds(log("0:00 Can't get past: Terminal")) == ["앱이 막힘"]
     assert kinds(log("0:00 Next quest: a", "3:00 Next battle: a (1/1)")) == ["오래 멈춤"]
     assert kinds(log("0:00 Next quest: a") + log("3:00 Next battle: a (1/1)", process=2)) == []
+    # Nobody has started the next run yet, or a long list is read
+    assert kinds(log("0:00 Next quest: a", "3:00 Android did the first touch of this run")) == []
+    assert kinds(log("0:00 [스캔] 1/6 서번트 레벨", "2:00 [스캔] 2/6 서번트 스킬")) == []
+    assert kinds(log("0:00 [스캔] 1/6 서번트 레벨", "5:00 [스캔] 2/6 서번트 스킬")) == ["오래 멈춤"]
     assert kinds(log(*(f"0:0{i} Closed a window that covered the screen" for i in range(6)))) == ["같은 일 반복"]
     assert kinds(log(*(f"0:0{i} [스캔] 1/6 서번트 레벨, 재료" for i in range(6)))) == []
 
@@ -224,3 +228,8 @@ def test_where_it_hangs_there_is_one_picture(tmp_path):
     assert playing.now == 1 + play.DEAD
     assert playing.device.commands == ["picture"] and len(playing.player.run.pictures) == 1
     assert playing.player.run.pictures[0].exists()
+
+
+def test_the_windows_with_buffs_are_counted_apart():
+    lines = log("0:00 Hand: Arts(3)", "0:04 Buffs of ally 1: [EVADE 1T]", "0:06 Buffs of enemy 2: []", f"0:07 {turn(1, *FRONT)}", "0:09 Attack: 4 2 5")
+    assert {name: total for name, total, *_ in run_log.times(lines)} == {"버프 창": 6, "생각": 3}

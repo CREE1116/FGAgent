@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
+import io.github.fate_grand_automata.scripts.ai.BuffKind
 import io.github.fate_grand_automata.scripts.hud.BattleHud
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -30,6 +31,16 @@ data class StoryBattle(
      * @param share how much of the chapter is over before this battle, from 0 to 1. Quests without a battle don't count.
      */
     data class Place(val chapter: String, val share: Double)
+
+    /**
+     * Whether somebody in it has a break bar, or begins with a buff that decides whether an attack works. Passive skills that only
+     * make somebody a bit stronger are nothing special.
+     */
+    val isGimmick get() = waves.any { wave ->
+        (wave.front.values + wave.reserve).any { enemy ->
+            enemy.breakBars.isNotEmpty() || enemy.buffs.any { it.kind in GIMMICKS }
+        }
+    }
 
     internal val quest get() = key.substringBefore('/').toInt()
 
@@ -81,6 +92,14 @@ data class StoryBattle(
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
+        private val GIMMICKS = setOf(
+            BuffKind.EVADE,
+            BuffKind.INVULN,
+            BuffKind.SPECIAL_INVULN,
+            BuffKind.GUTS,
+            BuffKind.NP_SEAL,
+            BuffKind.SKILL_SEAL,
+        )
 
         /** @param war one of the files */
         fun parse(war: String): List<StoryBattle> = json.decodeFromString<War>(war).placed()

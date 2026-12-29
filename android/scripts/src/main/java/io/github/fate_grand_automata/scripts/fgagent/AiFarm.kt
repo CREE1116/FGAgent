@@ -29,6 +29,8 @@ class AiFarm @Inject constructor(
     /** Of the battles, how many belong to those */
     private var counted = 0
 
+    override val isGimmick get() = prefs.isGimmickBattle
+
     override fun on(screen: Screen): ExitReason? {
         // All that the game has to show is passed first
         when (screen) {

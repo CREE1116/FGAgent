@@ -301,6 +301,16 @@ class TapFenceTest {
     }
 
     @Test
+    fun `a long touch is looked at like a tap`() {
+        val phone = Phone().apply { defeat() }
+        val real = mockk<RealSwiper> { every { hold(any()) } just Runs }
+        val swipe = FencedSwiper(real, phone.fence, phone.exitManager)
+
+        assertFailsWith<ForbiddenTapException> { swipe.hold(phone.places.withdrawAcceptClick) }
+        verify(exactly = 0) { real.hold(any()) }
+    }
+
+    @Test
     fun `sees where a picture is and how bright, with one screenshot`() {
         fun gray(value: Int) = mockk<Pattern> {
             every { pixels() } returns Pixels(2, 1, ByteArray(2) { value.toByte() })

@@ -120,6 +120,69 @@ class BattleSetupTest {
         assertEquals(listOf("", "", ""), seen.ces)
     }
 
+    /** Another player's servant is another one in almost every battle. */
+    @Test
+    fun aSupportWhoIsNotCertainIsNotTheOneFromBefore() {
+        val seen = setup.with(cards("11", null, BattlePlan.UNKNOWN), emptyMap(), tables)
+
+        assertEquals(listOf("11", "3", "?"), seen.party)
+        assertEquals(listOf(5, 1, 1), seen.npLevels)
+        assertEquals(setup.choiceSkills, seen.choiceSkills)
+    }
+
+    @Test
+    fun aSupportInABattleThatWasGoingOn() {
+        val party = BattleSetup(
+            listOf("351", "47", "314", "7", "20", "16"),
+            npLevels = listOf(1, 2, 3, 4, 5, 1),
+            ces = listOf("", "kaleidoscope", "black_grail"),
+            mysticCode = "chaldea",
+        )
+        fun front(vararg servants: String?, support: Int? = 2) = party.withFront(servants.toList(), tables, support)
+
+        // All others stay as they were, with all that is known about them
+        val unknown = front("351", "47", null)!!
+        assertEquals(listOf("351", "47", "?", "7", "20", "16"), unknown.party)
+        assertEquals(listOf(1, 2, 1, 4, 5, 1), unknown.npLevels)
+        assertEquals(listOf("", "kaleidoscope", "", "", "", ""), unknown.ces)
+        assertEquals("chaldea", unknown.mysticCode)
+        assertEquals(emptyList(), BattlePlan(unknown, tables).members[2].servant.skills)
+
+        assertEquals(listOf("351", "47", "297", "7", "20", "16"), front("351", "47", "297")!!.party)
+        assertEquals(party.party, front("351", "47", "314")!!.party)
+        assertEquals(3, front("351", "47", "314")!!.npLevels[2])
+        // One has fallen, and another one isn't certain
+        assertEquals(listOf("7", "47", "?", "351", "20", "16"), front("7", null, null)!!.party)
+        // It is another party if somebody else is different
+        assertNull(front("2", "47", null))
+        // Without a support in front, it is as before
+        assertEquals(party.party, front("351", "47", null, support = null)!!.party)
+    }
+
+    @Test
+    fun whoASupportIsThatDoesNotLookLikeAnybody() {
+        val party = BattleSetup(listOf("351", "47", "314"))
+        fun support(name: String?, closest: String, last: BattleSetup? = party, picked: String? = null) =
+            PartyFinder.names(
+                listOf(
+                    PartyFinder.InFront("351", "351", isSupport = false),
+                    PartyFinder.InFront(null, "2", isSupport = false),
+                    PartyFinder.InFront(name, closest, isSupport = true),
+                ),
+                last,
+                picked?.let(tables::find),
+                tables,
+            )
+
+        assertEquals(listOf("351", null, "297"), support("297", "297"))
+        // Ashiya Douman in a costume was most like Henry Jekyll, and the friend of the last battle was somebody else
+        assertEquals(listOf("351", null, null), support(null, "81"))
+        assertEquals(listOf("351", null, "314"), support(null, "314"))
+        assertEquals(listOf("351", null, null), support(null, "314", last = null))
+        // The app has chosen them itself
+        assertEquals(listOf("351", null, "1001000"), support(null, "81", picked = "297"))
+    }
+
     @Test
     fun appendSkillsStayWithTheirServant() {
         val party = BattleSetup(listOf("11", "3", "2"), append2 = listOf(1, 2, 3), append5 = listOf(4, 5, 6))

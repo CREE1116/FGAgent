@@ -38,8 +38,9 @@ def write(image, x, y, text, place):
         area[glyph > 0] = glyph[glyph > 0][:, None]
 
 
-def draw(tiles, *, top=286.0, pitch=sl.PITCH_X, width=1920, layout=sl.SPIRIT_LIST):
-    """`tiles`: rows of (number of the servant, level text, metal, and the skill levels if the layout has them)."""
+def draw(tiles, *, top=286.0, pitch=sl.PITCH_X, width=1920, layout=sl.SPIRIT_LIST, dark=False):
+    """`tiles`: rows of (number of the servant, level text, metal, and the skill levels if the layout has them).
+    `dark`: they have nothing left to enhance."""
     size = round(1080 / layout.zoom), round(width / layout.zoom)
     image = np.full((*size, 3), (120, 90, 40), np.uint8)
     for r, row in enumerate(tiles):
@@ -54,9 +55,13 @@ def draw(tiles, *, top=286.0, pitch=sl.PITCH_X, width=1920, layout=sl.SPIRIT_LIS
                 for start, sign in (0, 1), (1, -1):
                     image[y + 181 + start : y + 198 : 2, x + 4 : x + 180] = np.clip(
                         np.array(color) * (1 + sign * 0.6 * noise / max(color)), 0, 255)
+            if dark:
+                image[y : y + sl.TILE_H, x - 4 : x + 184] = image[y : y + sl.TILE_H, x - 4 : x + 184] * 0.41
+                image[y + 72 : y + 120, x + 40 : x + 130] = (170, 170, 170)  # "Skill Lv.MAX", in two lines
             write(image, x, y, text, sl.LEVEL_PLACE)
-            if skills:
+            if skills and not dark:
                 image[y + layout.covered[0] : y + layout.covered[1], x + 40 : x + 150] = (0, 200, 250)  # "can be enhanced"
+            if skills:
                 write(image, x, y, skills[0], sl.SKILL_PLACE)
     return image if layout.zoom == 1 else cv2.resize(image, (width, 1080), interpolation=cv2.INTER_CUBIC)
 
@@ -69,6 +74,27 @@ def test_reads_servants_and_levels_at_any_scroll_position(matcher, top):
     tiles = sl.read_page(draw(PAGE, top=top), matcher)
     assert [(t.face.collection_no, t.level, t.max_level) for t in tiles] == [
         *((n, n * 10, 90) for n in range(2, 10)), (10, 100, 120), (11, 1, 50)]
+
+
+@pytest.mark.parametrize("layout", [sl.SKILL_LIST, sl.APPEND_LIST])
+def test_who_has_nothing_left_to_enhance(matcher, layout):
+    """There is more text on their portraits, and it stays bright."""
+    text = "/".join(["10"] * layout.skills)
+    page = [[(n, "90/90", "gold", text) for n in range(2 + layout.columns * r, 2 + layout.columns * (r + 1)) if n < 13]
+            for r in range(2)]
+    tiles = sl.read_page(draw(page, layout=layout, top=230, dark=True), matcher, layout=layout)
+    assert [t.face and t.face.collection_no for t in tiles[:layout.columns]] == list(range(2, 2 + layout.columns))
+
+
+def test_cards_that_have_nothing_left_to_enhance_are_dark():
+    """A real scan stopped at a row where three of five servants had all skills at 10."""
+    page = [[(n, "90/90", "gold", "10/10/10") for n in range(2 + 5 * r, 7 + 5 * r)] for r in range(2)]
+    image = draw(page, layout=sl.SKILL_LIST, top=230)
+    left = round(960 + sl.SKILL_LIST.left)
+    dark = slice(left - 4, left + round(2.95 * sl.PITCH_X * sl.SKILL_LIST.zoom))  # three columns
+    image[:, dark] = (image[:, dark] * 0.41).astype(np.uint8)
+    tiles = sl.find_tiles(sl.tile_view(image, sl.SKILL_LIST), sl.SKILL_LIST)
+    assert {t.metal for t in tiles} == {"gold"} and len(tiles) >= 5
 
 
 def test_skill_levels_in_the_list_to_enhance_skills(matcher):

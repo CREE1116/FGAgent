@@ -43,8 +43,9 @@ class QuestStart @Inject constructor(
     private val accounts: AccountFiles,
     private val screen: LiveMenuScreen,
 ) : IFgoAutomataApi by api {
-    /** Picked for the quest that is about to start */
-    private var support: Support? = null
+    /** Who was picked last. `null` if they could not be read */
+    var support: Support? = null
+        private set
 
     /** Whether the way to the party screen went over the support list, and whether it went back there once */
     private var cameFromSupports = false
@@ -190,8 +191,13 @@ class QuestStart @Inject constructor(
 
         val seen = cards ?: PartyCards(emptyList(), null)
         val members = seen.members.mapIndexed { i, it ->
-            // Their portrait in the support list was smaller, but nobody else can be here
-            if (i == member && picked != null) it.copy(servant = it.servant ?: picked.id.toString()) else it
+            // Their portrait in the support list was smaller, but nobody else can be here. The one of the setup may be: it is
+            // another support in almost every battle.
+            if (i == member) {
+                it.copy(servant = it.servant ?: picked?.id?.toString() ?: BattlePlan.UNKNOWN)
+            } else {
+                it
+            }
         }
 
         if (member != null) {

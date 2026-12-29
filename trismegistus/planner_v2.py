@@ -24,6 +24,7 @@ def _fork_env(env: CampaignEnv, seed_offset: int) -> CampaignEnv:
     """Fast shallow+state fork of CampaignEnv (shares live Sheba backend & caches!)."""
     cloned = object.__new__(CampaignEnv)
     cloned.mode = env.mode
+    cloned.app = env.app
     cloned.n_stages = env.n_stages
     cloned.max_steps = env.max_steps
     cloned._sheba = env._sheba
@@ -50,6 +51,8 @@ def _fork_env(env: CampaignEnv, seed_offset: int) -> CampaignEnv:
     cloned._allow_fp = env._allow_fp
     cloned._allow_sq = env._allow_sq
     cloned._losses = env._losses
+    cloned._tries = env._tries
+    cloned._since_fight = env._since_fight
     cloned._last_state = env._last_state
     cloned._last_obs = env._last_obs.copy()
     cloned._last_mask = env._last_mask.copy()

@@ -14,6 +14,9 @@ sealed interface FarmQuest {
     val classes: Map<String, Int>
     val traits: Map<Int, Int>
 
+    /** How many of each material one clear brings on average, by its key in the catalog. Empty if nobody knows */
+    val drops: Map<String, Double>
+
     /** For the log */
     val label: String
 
@@ -25,6 +28,7 @@ sealed interface FarmQuest {
         override val ap: Int,
         override val classes: Map<String, Int>,
         override val traits: Map<Int, Int>,
+        override val drops: Map<String, Double> = emptyMap(),
     ) : FarmQuest {
         override val label get() = "$kind ${className.orEmpty()} Lv.$level"
     }
@@ -34,6 +38,7 @@ sealed interface FarmQuest {
         override val ap get() = quest.ap
         override val classes get() = quest.classes
         override val traits get() = quest.traits
+        override val drops get() = quest.drops
         override val label get() = "${quest.name} (${place.name}, $war)"
     }
 
@@ -72,6 +77,7 @@ class QuestAtlas(json: String) {
         val level: Int,
         val classes: Map<String, Int>,
         val traits: Map<Int, Int>,
+        val drops: Map<String, Double> = emptyMap(),
     )
 
     /** @param x on the map of the game, and [y], in its own pixels */

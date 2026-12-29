@@ -23,7 +23,9 @@ data class ComebackRules(
 )
 
 /** What [Comeback] needs of the game. Every step ends where the next one can start. */
-interface ComebackGame : SummonGame {
+interface ComebackGame :
+    SummonGame,
+    RaiseGame {
     /** Leaves the lost battle. Its AP is gone, and nothing else is taken. */
     fun withdraw()
 
@@ -42,41 +44,10 @@ interface ComebackGame : SummonGame {
         banners: List<List<Int>>?,
     ): NextAnswer
 
-    /** Of the best card of this servant, as far as is known */
-    fun level(servant: Int): Int
-
-    /**
-     * Uses embers and QP, and reads what has changed of the account.
-     *
-     * @return `false` if there is no such card in the game, so that nothing was used
-     */
-    fun raise(servant: Int, level: Int): Boolean
-
-    /** One level of a skill, from 1. @return `false` if the game doesn't offer it at the known price. Nothing was used then */
-    fun raiseSkill(servant: Int, level: Int, skill: Int): Boolean
-
-    /** @return like that of [raiseSkill] */
-    fun ascend(servant: Int, level: Int): Boolean
-
-    /** Reads servants that are new or were raised. */
-    fun readChanges()
-
-    /** Counts the embers. They are cards in the list of servants. */
-    fun readEmbers()
-
-    /** Reads QP and all items. */
-    fun readItems()
-
-    /**
-     * Opens the hardest daily quest up to this level, up to the choice of a support.
-     *
-     * @param classes of training grounds, the best first
-     * @return `null` if there is none today
-     */
-    fun openDaily(kind: DailyQuest.Kind, level: Int, classes: List<String>): DailyQuest?
-
     /** To where the story goes on */
     fun toStory()
+
+    override fun log(text: String)
 }
 
 /**
@@ -105,6 +76,7 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
         NoDailyQuest,
     }
 
+    private val raiser = Raiser(game)
     private val summoning = Summoning(rules.summons, game)
 
     /** Whether raising has not worked before a defeat. The rest of the run goes on without it, as it is won anyway. */
@@ -128,9 +100,6 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
     /** Daily quests are only played below this level, because this one was lost. */
     private var tooHard = Int.MAX_VALUE
 
-    /** Who should have been raised the last time, but was not */
-    private var stuck: Int? = null
-
     val isUnderway get() = battle != null
 
     /** For the report */
@@ -138,7 +107,7 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
         private set
     var farmed = 0
         private set
-    val raised = mutableListOf<Int>()
+    val raised: List<Int> get() = raiser.raised
 
     /** How many times ten with Friend Points, and [quartzSummons] = how many times eleven with Saint Quartz */
     val summons get() = summoning.tens
@@ -290,55 +259,11 @@ class Comeback(private val rules: ComebackRules, private val game: ComebackGame)
     }
 
     private fun raise(battle: String, step: NextStep): End? {
-        val (servant, isDone) = when (step) {
-            is NextStep.RaiseLevel -> return raiseLevel(battle, step.servant)
-
-            is NextStep.Ascend -> step.servant to game.ascend(step.servant, game.level(step.servant))
-
-            is NextStep.RaiseSkill ->
-                step.servant to game.raiseSkill(step.servant, game.level(step.servant), step.skill)
-
-            else -> error("$step raises nobody")
+        when (raiser.raise(step)) {
+            Raiser.Result.Raised -> losses[battle] = 0
+            Raiser.Result.Outdated -> Unit
+            Raiser.Result.Failed -> return End.RaiseFailed
         }
-        if (isDone) return onRaised(battle, servant)
-        failed(servant, game::readItems)?.let { return it }
-        // The servant may have changed as well
-        game.readChanges()
-
-        return null
-    }
-
-    private fun raiseLevel(battle: String, servant: Int): End? {
-        val before = game.level(servant)
-        val isDone = game.raise(servant, before)
-        val after = game.level(servant)
-        if (!isDone && after != before) {
-            game.log("No.$servant was at level $after already, not $before")
-            return null
-        }
-        if (after <= before) {
-            game.log("No.$servant was to be raised, but is still at level $before")
-            // There may be fewer embers than was thought
-            return failed(servant, game::readEmbers)
-        }
-        game.log("Raised No.$servant: level $before -> $after")
-
-        return onRaised(battle, servant)
-    }
-
-    private fun onRaised(battle: String, servant: Int): End? {
-        stuck = null
-        raised += servant
-        losses[battle] = 0
-
-        return null
-    }
-
-    /** What is known of the account may be out of date. The second time in a row it is something else. */
-    private fun failed(servant: Int, read: () -> Unit): End? {
-        if (stuck == servant) return End.RaiseFailed
-        stuck = servant
-        read()
 
         return null
     }

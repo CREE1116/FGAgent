@@ -7,6 +7,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
+import io.github.fate_grand_automata.scripts.fgagent.account.AccountValue
 import io.github.fate_grand_automata.scripts.fgagent.account.CardInfo
 import io.github.fate_grand_automata.scripts.fgagent.account.Catalog
 import io.github.fate_grand_automata.scripts.fgagent.account.OwnedCraftEssence
@@ -60,6 +61,22 @@ class CardAnswerTest {
         )
         assertThat(after.unclear).isEqualTo(listOf(essence))
         assertThat(after.answers).isEqualTo(mapOf(AccountPart.Servants to mapOf(2 to 3)))
+    }
+
+    @Test
+    fun aServantWithoutWhatTheBuildLeavesOut() {
+        val values = AccountValue.allBut("appendSkills,skills")
+        val said = Json.parseToJsonElement("""{"number": 3, "level": 90, "max_level": 100, "np_level": 2}""").jsonObject
+        val after = CardAnswer(catalog, said, values).about(account, servant)
+
+        assertThat(after.servants)
+            .isEqualTo(
+                listOf(OwnedServant(3, 90, 100, 2, unread = setOf(AccountValue.Skills, AccountValue.AppendSkills))),
+            )
+        val page = AccountPage(catalog, values).toJson(after)
+        val names = Json.parseToJsonElement("""["skill_levels", "append_skills"]""")
+        assertThat(page["left_out"]).isEqualTo(names)
+        assertThat(page.getValue("servants").jsonArray[0].jsonObject["unread"]).isEqualTo(names)
     }
 
     @Test

@@ -12,6 +12,9 @@ enum class AccountScan {
     Changes,
     CraftEssences,
     Items,
+
+    /** Only the servants, but every card that was raised, for players who have raised several of the same servant */
+    Copies,
     MysticCodes,
 }
 
@@ -22,6 +25,9 @@ interface AccountFiles {
     /** These have the places of the Craft Essences and materials in the [catalog], from 1 */
     val craftEssenceFaces: FaceBook
     val materialFaces: FaceBook
+
+    /** What this build reads of the account at all */
+    val values: Set<AccountValue> get() = AccountValue.ALL
 
     /** What the next run reads */
     var scan: AccountScan

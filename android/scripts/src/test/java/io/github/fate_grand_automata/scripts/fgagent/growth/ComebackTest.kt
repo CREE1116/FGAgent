@@ -7,6 +7,7 @@ import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthCandidate
 import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthDecider
 import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthState
 import io.github.fate_grand_automata.scripts.contract.NextQuestion
+import io.github.fate_grand_automata.scripts.fgagent.FarmQuest
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest.Kind
 import io.github.fate_grand_automata.scripts.fgagent.account.SummonKind
@@ -58,6 +59,7 @@ class ComebackTest {
             return isRaised || level(servant) >= from
         }
 
+        override fun isEasy(question: NextQuestion, quest: FarmQuest) = error("Nobody is raised ahead")
         override fun isSlow(question: NextQuestion) = question.wonIn == SLOW
 
         override fun advise(

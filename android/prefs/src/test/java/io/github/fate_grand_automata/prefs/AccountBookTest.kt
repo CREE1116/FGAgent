@@ -127,9 +127,9 @@ class AccountBookTest {
         parties.getValue(ScriptModeEnum.AiDaily).set(PartyPick.Own(3).value)
 
         val picks = { AccountBook.PARTY_MODES.map { PartyPick.of(parties.getValue(it).get()) } }
-        assertThat(picks()).containsExactly(PartyPick.Ai, null, null, PartyPick.Own(3), null)
+        assertThat(picks()).containsExactly(PartyPick.Ai, null, null, PartyPick.Own(3), null, null)
         val two = book.add("two")
-        assertThat(picks()).containsExactly(null, null, null, null, null)
+        assertThat(picks()).containsExactly(null, null, null, null, null, null)
         assertThat(two.id).isEqualTo(book.chosen.id)
     }
 

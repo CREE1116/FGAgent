@@ -1,5 +1,8 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
+import io.github.fate_grand_automata.scripts.ai.BuffKind
+import io.github.fate_grand_automata.scripts.hud.BuffIcon
+import io.github.fate_grand_automata.scripts.hud.SeenBuff
 import io.github.fate_grand_automata.scripts.models.CommandCard
 
 /** The expected screen did not come back. Going on would mean tapping blindly. */
@@ -19,6 +22,19 @@ class PartyTooSmallException(val number: Int?) :
 interface BattleGame {
     /** Takes a new screenshot of the battle screen. */
     fun look(): BattleView
+
+    /** Kinds of buffs that have an icon */
+    val visibleBuffs: Set<BuffKind>
+
+    /** The icons of the buffs that the last [look] has shown. `null` if they can't be read on this server. */
+    fun buffIcons(): Map<BuffOwner, List<BuffIcon>>?
+
+    /**
+     * Opens the window that lists the buffs of [owner], which takes a few seconds. `null` if it can't be read.
+     *
+     * @param icons what [buffIcons] has for them. The list doesn't have to be moved any more once all of these were seen.
+     */
+    fun readBuffs(owner: BuffOwner, icons: List<BuffIcon>): List<SeenBuff>?
 
     /** Who stands in each slot. Opens the details of servants who weren't seen before, to know their cards. */
     fun members(): List<Int?>

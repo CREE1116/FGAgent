@@ -8,6 +8,7 @@ import kotlin.math.floor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Where a picture is, and how large, as on the party screens that were seen */
@@ -61,6 +62,19 @@ class FigureFinderTest {
     fun `a picture that nobody has is nobody`() {
         assertFalse(finder.find(card(53, 2.0, -24, 44, isUpsideDown = true)).isSure)
         assertFalse(finder.find(card(254, 1.5, -5, 30, isUpsideDown = true)).isSure)
+    }
+
+    @Test
+    fun `one of a few`() {
+        val card = card(20, 1.5, -5, 30)
+        val seen = finder.findAmong(card, X.toDouble(), Y.toDouble(), setOf(17, 20, 38))
+
+        assertEquals("20", seen?.name)
+        assertTrue(seen!!.isSure)
+        assertEquals("17", finder.findAmong(card, X.toDouble(), Y.toDouble(), setOf(17))?.name)
+        // Nobody knows how they look
+        assertNull(finder.findAmong(card, X.toDouble(), Y.toDouble(), setOf(9999)))
+        assertNull(finder.findAmong(card, X.toDouble(), Y.toDouble(), emptySet()))
     }
 
     private data class Place(val servant: Int, val scale: Double, val left: Int, val top: Int)

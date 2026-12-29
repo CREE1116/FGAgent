@@ -240,6 +240,7 @@ class AccountBook(private val files: File, private val oldSettings: () -> Map<St
             ScriptModeEnum.AiInterludes,
             ScriptModeEnum.AiDaily,
             ScriptModeEnum.AiBattle,
+            ScriptModeEnum.AiRaise,
         )
 
         fun partyKey(mode: ScriptModeEnum) = "party_${mode.name.lowercase()}"

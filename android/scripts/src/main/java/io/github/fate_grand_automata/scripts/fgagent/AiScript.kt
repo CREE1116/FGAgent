@@ -455,10 +455,16 @@ abstract class AiScript(
         return null
     }
 
+    /** Whether the player has said that the battle has a gimmick, so that it is worth the time to look at everything */
+    protected open val isGimmick get() = false
+
     private fun newPlayer(story: List<StoryBattle>): TurnPlayer {
-        val setup = setup ?: parts.party.inBattle(isNewSupport)
+        val setup = setup ?: parts.party.inBattle(
+            isNewSupport,
+            picked = if (isNewSupport) parts.questStart.support?.servant else null,
+        )
         val plan = BattlePlan(setup, parts.files.tables)
-        val player = TurnPlayer(plan, parts.models, parts.game, story, ::log)
+        val player = TurnPlayer(plan, parts.models, parts.game, story, isGimmick, ::log)
         parts.game.start(setup.party)
         this.player = player
         battles++

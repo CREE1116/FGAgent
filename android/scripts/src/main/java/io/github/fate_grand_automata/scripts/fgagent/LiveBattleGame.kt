@@ -5,6 +5,9 @@ import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.enums.CardAffinityEnum
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
+import io.github.fate_grand_automata.scripts.hud.BuffIcon
+import io.github.fate_grand_automata.scripts.hud.BuffWindowReader
+import io.github.fate_grand_automata.scripts.hud.SeenBuff
 import io.github.fate_grand_automata.scripts.models.CommandCard
 import io.github.fate_grand_automata.scripts.models.EnemyTarget
 import io.github.fate_grand_automata.scripts.models.FieldSlot
@@ -14,6 +17,7 @@ import io.github.fate_grand_automata.scripts.modules.BattleHudReader
 import io.github.lib_automata.Location
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.Pixels
+import io.github.lib_automata.Swiper
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
@@ -31,6 +35,7 @@ class LiveBattleGame @Inject constructor(
     private val hud: BattleHudReader,
     private val frontLine: FrontLine,
     private val caster: SkillCaster,
+    private val swipe: Swiper,
 ) : IFgoAutomataApi by api,
     BattleGame,
     AutoCloseable {
@@ -51,7 +56,21 @@ class LiveBattleGame @Inject constructor(
         frontLine.start(party)
     }
 
+    /** There is always an enemy. If none is in view, something still covers the screen, and allies would seem to have fallen too. */
     override fun look(): BattleView {
+        repeat(CLEAR_LOOKS) { i ->
+            val view = lookOnce()
+            if (view.hud.enemies.any { it.present }) {
+                if (i > 0) messages.log(ScriptLog.FgAgent("No enemy was in view at first, so it looked ${i + 1} times"))
+                return view
+            }
+            WINDOW_POLL.wait()
+        }
+
+        return lookOnce()
+    }
+
+    private fun lookOnce(): BattleView {
         val screen = hud.screenshot()
         lastScreen = screen
 
@@ -59,6 +78,73 @@ class LiveBattleGame @Inject constructor(
             hud.read(screen),
             FieldSlot.list.map { slot -> List(3) { icons.read(screen, hud.layout.skillIcon(slot.index, it)) } },
         )
+    }
+
+    override val visibleBuffs get() = hud.buffs.visible
+
+    override fun buffIcons(): Map<BuffOwner, List<BuffIcon>>? {
+        val screen = lastScreen?.takeIf { hud.isSupported } ?: return null
+
+        return FieldSlot.list.indices.associate {
+            BuffOwner(isEnemy = false, it) to hud.buffs.ofAlly(screen, hud.layout, it)
+        } + EnemyTarget.list.indices.associate {
+            BuffOwner(isEnemy = true, it) to hud.buffs.ofEnemy(screen, hud.layout, it)
+        }
+    }
+
+    override fun readBuffs(owner: BuffOwner, icons: List<BuffIcon>): List<SeenBuff>? {
+        val place = if (owner.isEnemy) BuffWindowReader.Place.Enemy else BuffWindowReader.Place.Ally
+        if (owner.isEnemy) {
+            swipe.hold(locations.battle.locate(EnemyTarget.list[owner.slot]))
+        } else {
+            locations.battle.servantOpenDetailsClick(FieldSlot.list[owner.slot]).click()
+            locations.battle.servantDetailsBuffsClick.click()
+        }
+
+        val buffs = listedBuffs(place, icons)
+
+        // Beside the window, where a tap closes it. Its X is over the Command Spells, if no window has opened.
+        locations.battle.extraInfoWindowCloseClick.click()
+        val isClosed = (1..WINDOW_LOOKS).any {
+            val isOpen = hud.buffWindow.isOpen(hud.screenshot(), place)
+            if (isOpen) WINDOW_POLL.wait()
+            !isOpen
+        }
+        if (!isClosed || !caster.waitForBattle()) throw ScreenLostException("The window with the buffs did not close")
+
+        return buffs
+    }
+
+    /** From the open window. The list is moved if it is longer. */
+    private fun listedBuffs(place: BuffWindowReader.Place, icons: List<BuffIcon>): List<SeenBuff>? {
+        val first = listPage(place) ?: return null
+        val pages = BuffWindowReader.Pages(first)
+        var page = first
+        var stood = 0
+        // The game ignores a swipe now and then
+        while (page.isFull && !pages.hasAll(icons) && stood < 2) {
+            val from = locations.battle.buffListSwipeFrom
+            swipe(from, from - Location(0, BuffWindowReader.PITCH * 2 * 9 / 10))
+            page = listPage(place) ?: return null
+            val hasMoved = pages.add(page) ?: return null
+            stood = if (hasMoved) 0 else stood + 1
+        }
+
+        return pages.buffs
+    }
+
+    /** Once it stands still */
+    private fun listPage(place: BuffWindowReader.Place): BuffWindowReader.Page? {
+        var before: BuffWindowReader.Page? = null
+        repeat(WINDOW_LOOKS) {
+            val screen = hud.screenshot()
+            val now = if (hud.buffWindow.isOpen(screen, place)) hud.buffWindow.read(screen, place) else null
+            if (now != null && now == before) return now
+            before = now
+            WINDOW_POLL.wait()
+        }
+
+        return null
     }
 
     override fun members(): List<Int?> {
@@ -154,8 +240,7 @@ class LiveBattleGame @Inject constructor(
 
         return SeenHand(
             CommandCard.Face.list.map { card ->
-                val isStunned = isStunned(card)
-                val type = if (isStunned) CardTypeEnum.Unknown else type(card)
+                val type = type(card)
 
                 SeenHand.Card(
                     type = type,
@@ -165,11 +250,13 @@ class LiveBattleGame @Inject constructor(
                         frontLine.whoIsIn(locations.attack.servantMatchRegion(card), faces, CARD_FACE_SIMILARITY)
                     },
                     affinity = if (type == CardTypeEnum.Unknown) CardAffinityEnum.Normal else affinity(card),
-                    isStunned = isStunned,
+                    isStunned = isStunned(card),
                 )
             },
         )
     }
+
+    private fun areCardsOpen() = useSameSnapIn { CommandCard.Face.list.any { type(it) != CardTypeEnum.Unknown } }
 
     private fun type(card: CommandCard.Face): CardTypeEnum {
         val region = locations.attack.typeRegion(card)
@@ -211,8 +298,13 @@ class LiveBattleGame @Inject constructor(
     }
 
     override fun closeCards() {
-        locations.attack.backClick.click()
-        if (!caster.waitForBattle()) throw ScreenLostException("The card screen did not close")
+        // The game can miss a tap while it is busy. The Attack button is in the same place on wide screens, so the second one is
+        // only for cards that are still there
+        val isClosed = (1..2).any { time ->
+            if (time == 1 || areCardsOpen()) locations.attack.backClick.click()
+            caster.waitForBattle()
+        }
+        if (!isClosed) throw ScreenLostException("The card screen did not close")
         300.milliseconds.wait()
     }
 
@@ -291,6 +383,9 @@ class LiveBattleGame @Inject constructor(
 
     private companion object {
         const val SMALL_HAND_LOOKS = 3
+        const val WINDOW_LOOKS = 10
+        const val CLEAR_LOOKS = 10
+        val WINDOW_POLL = 200.milliseconds
         const val CARD_FACE_SIMILARITY = 0.5
         val BETWEEN_CARDS = 350.milliseconds
         val CARDS_FLY_IN = 600.milliseconds

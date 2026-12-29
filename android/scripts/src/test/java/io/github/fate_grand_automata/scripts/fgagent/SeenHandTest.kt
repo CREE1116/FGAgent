@@ -25,9 +25,22 @@ class SeenHandTest {
     fun ownersComeFromTheSameCardOnly() {
         val hand = hand("A? B? Q2 ?? A3").withOwnersFrom(hand("A1 Q1 Q1 B3 A2"))
 
-        assertEquals("Arts(1) Buster(?) Quick(2) stunned(?) Arts(3)", hand.toString())
+        assertEquals("Arts(1) Buster(?) Quick(2) stunned-Buster(3) Arts(3)", hand.toString())
         assertFalse(hand.isComplete)
         assertTrue(hand("A1 B1 Q2 B3 A3").isComplete)
+    }
+
+    @Test
+    fun aStunnedCardIsClearIfItsColorIs() {
+        val small = hand("A1 B1 Q2 B3 A3")
+
+        assertTrue(hand("A1! B1! Q2 B3 A3").isComplete)
+        assertEquals(setOf(0), hand("A1! B1! Q2 B3 A3").stunned)
+        // The big card hides its color, the small one doesn't
+        val hand = hand("?1 B1! Q2 B3 ??").withOwnersFrom(small)
+        assertEquals("stunned-Arts(1) stunned-Buster(1) Quick(2) Buster(3) stunned-Arts(3)", hand.toString())
+        // The hand is another one now
+        assertFalse(hand("?2 B1 Q2 B3 A3").withOwnersFrom(small).isComplete)
     }
 
     @Test

@@ -4,6 +4,8 @@ import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.hud.BattleHud
 import io.github.fate_grand_automata.scripts.hud.BattleHudLayout
+import io.github.fate_grand_automata.scripts.hud.BuffIconReader
+import io.github.fate_grand_automata.scripts.hud.BuffWindowReader
 import io.github.fate_grand_automata.scripts.hud.EnemyGaugeReader
 import io.github.fate_grand_automata.scripts.hud.NumberReader
 import io.github.fate_grand_automata.scripts.models.FieldSlot
@@ -19,6 +21,11 @@ import javax.inject.Inject
 class BattleHudReader @Inject constructor(api: IFgoAutomataApi) : IFgoAutomataApi by api {
     private val numbers = NumberReader { char -> images.loadBattleGlyph(char).use { it.pixels() } }
     private val gauges = EnemyGaugeReader()
+    val buffs by lazy { BuffIconReader(pictures("buffs", isColor = true)) }
+    val buffWindow by lazy { BuffWindowReader(buffs, pictures("buff_window", isColor = false)) }
+
+    private fun pictures(folder: String, isColor: Boolean) =
+        images.loadPictures(folder, isColor).mapValues { (_, picture) -> picture.use { it.pixels() } }
 
     val layout by lazy {
         BattleHudLayout(

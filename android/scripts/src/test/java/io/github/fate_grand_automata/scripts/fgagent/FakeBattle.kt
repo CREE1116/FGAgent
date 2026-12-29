@@ -1,9 +1,12 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
+import io.github.fate_grand_automata.scripts.ai.BuffKind
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
 import io.github.fate_grand_automata.scripts.hud.BattleHud
+import io.github.fate_grand_automata.scripts.hud.BuffIcon
 import io.github.fate_grand_automata.scripts.hud.EnemyGauge
 import io.github.fate_grand_automata.scripts.hud.GrayImage
+import io.github.fate_grand_automata.scripts.hud.SeenBuff
 import io.github.fate_grand_automata.scripts.models.CommandCard
 import kotlin.random.Random
 
@@ -54,6 +57,24 @@ class FakeBattle(size: Int = 6) : BattleGame {
         }
 
         return BattleView(BattleHud(List(3) { 10_000 }, allyNp, enemyHp.toList(), enemies, stars, wave), skills)
+    }
+
+    /** Otherwise it is a server whose icons can't be read */
+    var showsBuffs = false
+
+    /** By owner, as [look] shows them */
+    val icons = mutableMapOf<BuffOwner, List<BuffIcon>>()
+
+    /** What the windows say. `null` if they can't be read */
+    val windows = mutableMapOf<BuffOwner, List<SeenBuff>?>()
+    override val visibleBuffs = BuffKind.entries.toSet() - BuffKind.OTHER - BuffKind.NP_DMG_BOOST
+    override fun buffIcons() = icons.toMap().takeIf { showsBuffs }
+
+    override fun readBuffs(owner: BuffOwner, icons: List<BuffIcon>): List<SeenBuff>? {
+        check(!areCardsOpen)
+        done += "read $owner"
+
+        return windows.getValue(owner)
     }
 
     override fun members() = front.toList()
@@ -119,13 +140,13 @@ class FakeBattle(size: Int = 6) : BattleGame {
     }
 
     companion object {
-        /** "A1" = Arts card of the first slot, "Q?" = Quick card of somebody, "??" = stunned */
+        /** "A1" = Arts card of the first slot, "Q?" = Quick card of somebody, "??" = stunned, "A1!" = stunned but clear */
         fun hand(text: String) = SeenHand(
             text.split(' ').map { card ->
                 SeenHand.Card(
                     CardTypeEnum.entries.firstOrNull { it.name.startsWith(card[0]) } ?: CardTypeEnum.Unknown,
                     slot = card[1].digitToIntOrNull()?.minus(1),
-                    isStunned = card[0] == '?',
+                    isStunned = card[0] == '?' || card.endsWith('!'),
                 )
             },
         )

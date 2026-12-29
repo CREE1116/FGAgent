@@ -60,6 +60,7 @@ class AiFarmTest {
             every { smallHand() } answers { battle.smallHand() }
             every { openCards() } answers { battle.openCards() }
             every { readyNps() } returns emptySet()
+            every { buffIcons() } returns null
             every { attack(any()) } answers {
                 battle.attack(firstArg())
                 battles++
@@ -112,12 +113,13 @@ class AiFarmTest {
             questStart = mockk {
                 every { isSupportList() } answers { at == At.Supports }
                 every { isParty() } returns false
+                every { support } returns null
                 every { pickSupport() } answers {
                     go(At.Battle)
                     true
                 }
             },
-            party = mockk { every { inBattle(any()) } returns BattleSetup(listOf("2", "17", "37")) },
+            party = mockk { every { inBattle(any(), any()) } returns BattleSetup(listOf("2", "17", "37")) },
             connectionRetry = mockk { every { needsToRetry() } returns false },
             button = mockk(relaxed = true),
             windows = mockk { every { close() } returns false },

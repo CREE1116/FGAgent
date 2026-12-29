@@ -14,20 +14,32 @@ data class SeenHand(val cards: List<Card>) {
         /** 0 to 2, or `null` if it couldn't be told whose card it is */
         val slot: Int?,
         val affinity: CardAffinityEnum = CardAffinityEnum.Normal,
+        /** Its servant can't act. The card can be played, but does nothing. */
         val isStunned: Boolean = false,
     ) {
         val isKnown get() = type != CardTypeEnum.Unknown && slot != null
     }
 
-    /** The model can't be told about cards that are stunned or weren't recognized. */
+    /** The model can't be told about cards that weren't recognized. */
     val isComplete get() = cards.all { it.isKnown }
+
+    /** Slots of those who can't act, as far as their cards show it */
+    val stunned get() = cards.filter { it.isStunned }.mapNotNull { it.slot }.toSet()
 
     fun looksLike(other: SeenHand) = cards.zip(other.cards).all { (a, b) -> a.type == b.type && a.slot == b.slot }
 
-    /** The small cards show whose they are more clearly than the big ones if somebody carries many buffs. */
+    /**
+     * The small cards show whose they are more clearly than the big ones if somebody carries many buffs, and their color is not
+     * covered if somebody is stunned.
+     */
     fun withOwnersFrom(other: SeenHand?) = SeenHand(
-        cards.mapIndexed { i, card ->
-            val same = other?.cards?.get(i)?.takeIf { it.type == card.type }
+        cards.mapIndexed { i, big ->
+            val small = other?.cards?.get(i)
+            val isCovered = big.isStunned && big.type == CardTypeEnum.Unknown
+            // An Order Change doesn't change the colors, but a skill may
+            val isSame = small != null && (big.slot == null || small.slot == null || big.slot == small.slot)
+            val card = if (isCovered && isSame) big.copy(type = small!!.type) else big
+            val same = small?.takeIf { it.type == card.type }
             if (card.slot == null && same != null) card.copy(slot = same.slot) else card
         },
     )
@@ -62,7 +74,11 @@ data class SeenHand(val cards: List<Card>) {
     }
 
     override fun toString() = cards.joinToString(" ") { card ->
-        val type = if (card.isStunned) "stunned" else card.type.name
+        val type = when {
+            !card.isStunned -> card.type.name
+            card.type == CardTypeEnum.Unknown -> "stunned"
+            else -> "stunned-${card.type}"
+        }
         "$type${card.slot?.let { "(${it + 1})" } ?: "(?)"}"
     }
 

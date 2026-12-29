@@ -8,6 +8,7 @@ import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.runner.OverlayButton
 import io.github.fate_grand_automata.scripts.fgagent.BattleSetupException
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountScan
+import io.github.fate_grand_automata.scripts.fgagent.account.offers
 import io.github.fate_grand_automata.util.AiModel
 import io.github.fate_grand_automata.util.AndroidAccountFiles
 import io.github.fate_grand_automata.util.AndroidAiFiles
@@ -65,7 +66,7 @@ class LaplaceApi @Inject constructor(
     private val data: GameData,
     private val updates: GameDataUpdates,
 ) {
-    private val accountPage by data.made { AccountPage(accounts.catalog) }
+    private val accountPage by data.made { AccountPage(accounts.catalog, accounts.values) }
 
     /** For what the first page needs, while the browser is still starting */
     suspend fun warmUp() {
@@ -145,7 +146,7 @@ class LaplaceApi @Inject constructor(
             // The button over the game reads it, because it needs the screen
             "scan" -> {
                 val scan =
-                    AccountScan.entries.find { it.name == body.text("scan") }
+                    AccountScan.entries.find { it.name == body.text("scan") && accounts.values.offers(it) }
                         ?: throw LaplaceException("읽을 것을 다시 골라 주세요")
                 accounts.ask(scan)
             }
@@ -212,7 +213,7 @@ class LaplaceApi @Inject constructor(
     private fun answerCard(body: JsonObject) {
         // It would be lost when the scan saves what it has read
         if (accounts.isReading) throw LaplaceException("계정을 다 읽은 뒤에 해 주세요")
-        val answer = CardAnswer(accounts.catalog, body)
+        val answer = CardAnswer(accounts.catalog, body, accounts.values)
         if (!accounts.answer(part(body), body.text("guess").toIntOrNull() ?: 0, answer::about)) {
             throw LaplaceException("이미 정리된 카드입니다")
         }
@@ -233,6 +234,7 @@ class LaplaceApi @Inject constructor(
                 if (accounts.isReading) button.scan?.text().orEmpty() else null,
             )
             put("asked", accounts.isAsked)
+            put("copies", accounts.values.offers(AccountScan.Copies))
             put("account", accounts.chosen.name)
             put("data", news())
             put("read", accounts.changes)

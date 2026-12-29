@@ -2,11 +2,13 @@ package io.github.fate_grand_automata.ui.laplace
 
 import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
+import io.github.fate_grand_automata.scripts.fgagent.account.AccountValue
 import io.github.fate_grand_automata.scripts.fgagent.account.CE_MAX_LEVELS
 import io.github.fate_grand_automata.scripts.fgagent.account.CardInfo
 import io.github.fate_grand_automata.scripts.fgagent.account.Catalog
 import io.github.fate_grand_automata.scripts.fgagent.account.OwnedServant
 import io.github.fate_grand_automata.scripts.fgagent.account.UnclearCard
+import io.github.fate_grand_automata.scripts.fgagent.account.keeping
 import io.github.fate_grand_automata.scripts.fgagent.account.with
 import io.github.fate_grand_automata.scripts.fgagent.account.withSkills
 import io.github.fate_grand_automata.scripts.fgagent.account.without
@@ -25,15 +27,20 @@ internal fun Catalog.cards(part: AccountPart): Map<Int, CardInfo> =
  * What the user said on the pages about a card that the scan could not read for certain.
  *
  * @param said `number` = which card it is, `null` = none that counts, and all its levels. The names are those of [AccountPage]
+ * @param values what this build reads. The user isn't asked for the rest
  * @throws LaplaceException if a card can't be like this
  */
-internal class CardAnswer(private val catalog: Catalog, private val said: JsonObject) {
+internal class CardAnswer(
+    private val catalog: Catalog,
+    private val said: JsonObject,
+    private val values: Set<AccountValue> = AccountValue.ALL,
+) {
     fun about(account: Account, card: UnclearCard): Account {
         val number = (said["number"] as? JsonPrimitive)?.intOrNull ?: return account.without(card)
         val info = catalog.cards(card.part)[number] ?: throw LaplaceException("모르는 카드입니다. 다시 골라 주세요")
 
         return if (card.part == AccountPart.Servants) {
-            account.with(card, servant(info, card.cards))
+            account.with(card, servant(info, card.cards).keeping(account.servants.find { it.number == number }, values))
         } else {
             val breaks = said.number("limit_breaks", "한계돌파", 0..4)
             val most = CE_MAX_LEVELS[info.rarity]?.get(breaks) ?: HIGHEST_LEVEL
@@ -49,11 +56,14 @@ internal class CardAnswer(private val catalog: Catalog, private val said: JsonOb
             info.number,
             level = said.number("level", "레벨", 1..most),
             maxLevel = most,
-            np = said.number("np_level", "보구", 1..5),
-            appends = said.numbers("append_skills", "어펜드 스킬", 5),
+            np = if (AccountValue.NpLevels in values) said.number("np_level", "보구", 1..5) else 1,
+            appends = numbers(AccountValue.AppendSkills, "append_skills", "어펜드 스킬", 5),
             cards = cards,
-        ).withSkills(said.numbers("skill_levels", "스킬", 3))
+        ).withSkills(numbers(AccountValue.Skills, "skill_levels", "스킬", 3))
     }
+
+    private fun numbers(value: AccountValue, name: String, label: String, count: Int) =
+        if (value in values) said.numbers(name, label, count) else List(count) { 0 }
 
     private fun JsonObject.number(name: String, label: String, range: IntRange) =
         (this[name] as? JsonPrimitive)?.intOrNull?.takeIf { it in range }

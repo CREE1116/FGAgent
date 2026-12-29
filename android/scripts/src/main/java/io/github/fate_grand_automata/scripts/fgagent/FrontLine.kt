@@ -55,28 +55,47 @@ class FrontLine @Inject constructor(api: IFgoAutomataApi) :
     /** Only call this on the battle screen. */
     fun update() {
         for (slot in FieldSlot.list) {
-            val newcomer = useSameSnapIn { check(slot) }
+            if (front[slot.index] != null && isEmpty(slot)) {
+                // Then nobody is left in the reserve either
+                front[slot.index] = null
+                reserve.clear()
+            }
+            val isChanged = isChanged(slot)
+            val newcomer = useSameSnapIn { check(slot, isChanged) }
             if (newcomer != null) faces[newcomer] = readFace(slot)
         }
     }
 
-    /** @return the member in [slot] if their face isn't known yet */
-    private fun check(slot: FieldSlot): Int? {
-        val isPresent = locations.battle.servantPresentRegion(slot)
-            .exists(images[Images.ServantExist], similarity = PRESENT_SIMILARITY)
-        if (!isPresent) {
-            // An empty slot means that nobody is left in the reserve
-            front[slot.index] = null
-            reserve.clear()
-            return null
-        }
+    /** Nobody comes back to an empty slot, so something that covers it for a moment must not count as one. */
+    private fun isEmpty(slot: FieldSlot) = (1..LOOKS).all { look ->
+        if (look > 1) POLL.wait()
 
+        !locations.battle.servantPresentRegion(slot)
+            .exists(images[Images.ServantExist], similarity = PRESENT_SIMILARITY)
+    }
+
+    /** Whoever is taken for fallen never comes back, so the light of an attack must not count as somebody else. */
+    private fun isChanged(slot: FieldSlot): Boolean {
+        val member = front[slot.index]
+        // Without anybody in reserve nobody can have come
+        val looks = if (reserve.isEmpty()) 1 else LOOKS
+
+        return member in portraits && (1..looks).all { look ->
+            if (look > 1) POLL.wait()
+
+            useSameSnapIn { !looksUnchanged(slot) || (support == member) != isSupport(slot) }
+        }
+    }
+
+    private fun isSupport(slot: FieldSlot) = !prefs.treatSupportLikeOwnServant &&
+        images[Images.ServantCheckSupport] in locations.battle.servantChangeSupportCheckRegion(slot)
+
+    /** @return the member in [slot] if their face isn't known yet */
+    private fun check(slot: FieldSlot, isChanged: Boolean): Int? {
         var member = front[slot.index] ?: return null
-        val isSupport = !prefs.treatSupportLikeOwnServant &&
-            images[Images.ServantCheckSupport] in locations.battle.servantChangeSupportCheckRegion(slot)
 
         if (member in portraits) {
-            if (looksUnchanged(slot) && (support == member) == isSupport) return null
+            if (!isChanged) return null
 
             member = reserve.removeFirstOrNull() ?: run {
                 messages.log(
@@ -89,7 +108,7 @@ class FrontLine @Inject constructor(api: IFgoAutomataApi) :
         }
         if (member !in portraits) {
             portraits[member] = locations.battle.servantChangeCheckRegion(slot).getPattern("Member ${member + 1}")
-            if (isSupport && support == null) support = member
+            if (support == null && isSupport(slot)) support = member
         }
 
         return member.takeIf { it !in faces }
@@ -163,5 +182,7 @@ class FrontLine @Inject constructor(api: IFgoAutomataApi) :
 
     private companion object {
         const val PRESENT_SIMILARITY = 0.70
+        const val LOOKS = 5
+        val POLL = 400.milliseconds
     }
 }

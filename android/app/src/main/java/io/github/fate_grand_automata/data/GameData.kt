@@ -6,6 +6,7 @@ import io.github.fate_grand_automata.scripts.ai.ServantTables
 import io.github.fate_grand_automata.scripts.ai.laplace.OnnxBattlePolicy
 import io.github.fate_grand_automata.scripts.ai.sheba.DeckNet
 import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthNet
+import io.github.fate_grand_automata.scripts.fgagent.BattleNames
 import io.github.fate_grand_automata.scripts.fgagent.FaceBook
 import io.github.fate_grand_automata.scripts.fgagent.MissionFiles
 import io.github.fate_grand_automata.scripts.fgagent.QuestAtlas
@@ -70,6 +71,7 @@ class GameData @Inject constructor(@ApplicationContext context: Context) : GameF
         craftEssenceFaces
         materialFaces
         questLetters
+        battleNames
         missions
         deckBook
         deckStories
@@ -93,10 +95,12 @@ class GameParts(private val files: GameFiles) {
 
     val tables get() = ServantTables.parse(text("ai/fgo_android_tables.json"))
     val faces get() = FaceBook(files.read(FACES))
-    val catalog get() = Catalog.parse(text("account/catalog.json"))
+    val catalog get() = Catalog.parse(text("account/catalog.json"), text("account/command_codes.json"))
     val craftEssenceFaces get() = FaceBook(files.read("faces/ces.bin"))
     val materialFaces get() = FaceBook(files.read("faces/materials.bin"))
     val questLetters get() = QuestLetters(files.read("quests/letters.bin"))
+    val battleNames
+        get() = BattleNames(text("account/battle_names.json"), QuestLetters(files.read("faces/name_letters.bin")))
     val missions
         get() = MissionFiles(
             MissionBook(text("quests/missions.json")),

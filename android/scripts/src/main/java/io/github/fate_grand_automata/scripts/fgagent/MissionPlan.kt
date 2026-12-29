@@ -5,6 +5,9 @@ import io.github.fate_grand_automata.scripts.fgagent.account.MissionGoal
 import io.github.fate_grand_automata.scripts.fgagent.account.WeeklyMission
 import kotlin.math.min
 
+/** What the time for a battle is worth. Without it, the smallest quests would always win. */
+internal const val AP_FOR_A_BATTLE = 10
+
 /**
  * Which quest comes next for the missions that are still open: the one that brings them on the most for its AP and its time.
  * One quest is often good for several of them.
@@ -97,8 +100,6 @@ class MissionPlan(daily: List<FarmQuest.Daily>, free: List<FarmQuest>, level: In
     }
 
     private companion object {
-        /** What the time for a battle is worth. Without it, the smallest quests would always win. */
-        const val AP_FOR_A_BATTLE = 10
         const val MAX_TIMES = 5
     }
 }

@@ -51,10 +51,28 @@ class ScanMemoryTest {
         assertNull(memory.list("levels"))
     }
 
-    /** A tap or a swipe would be an error. */
     @Test
     fun `lists that were read are not opened again`() {
-        for (name in listOf("서번트 레벨, 재료", "서번트 보구 단계", "서번트 스킬", "서번트 어펜드 스킬")) memory.add(name, cards)
+        val said = read(listOf("서번트 레벨, 재료", "서번트 보구 단계", "서번트 스킬", "서번트 어펜드 스킬"))
+
+        assertEquals(4, said.size)
+        assertEquals("4/6 서번트 어펜드 스킬: 조금 전에 읽었습니다", said.last())
+    }
+
+    @Test
+    fun `lists that the build leaves out are not opened at all`() {
+        val levels = "서번트 레벨, 재료"
+
+        assertEquals(3, read(listOf(levels, "서번트 보구 단계", "서번트 스킬"), AccountValue.allBut("appendSkills")).size)
+        // The newest cards are needed anyway
+        assertEquals(2, read(listOf(levels, "새로 생긴 서번트"), AccountValue.allBut("appendSkills,skills,npLevels")).size)
+        assertEquals(4, AccountWalk.servantLists(AccountValue.ALL))
+        assertEquals(2, AccountWalk.servantLists(AccountValue.allBut("appendSkills,skills,npLevels")))
+    }
+
+    /** A tap or a swipe would be an error. @return what was said about all servants, if these lists were read before */
+    private fun read(lists: List<String>, values: Set<AccountValue> = AccountValue.ALL): List<String> {
+        val memory = ScanMemory().apply { lists.forEach { add(it, cards) } }
         val said = mutableListOf<String>()
         val pictures = AccountSamples.pictures("account")
         val screen = object : MenuScreen {
@@ -71,9 +89,8 @@ class ScanMemoryTest {
             override fun wait(duration: Duration) = Unit
         }
 
-        AccountWalk(screen, AccountSamples.readers, Account(), ScanReport(6, said::add), memory).servants()
+        AccountWalk(screen, AccountSamples.readers, Account(), ScanReport(6, said::add), memory, values).servants()
 
-        assertEquals(4, said.size)
-        assertEquals("4/6 서번트 어펜드 스킬: 조금 전에 읽었습니다", said.last())
+        return said
     }
 }

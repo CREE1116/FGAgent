@@ -33,6 +33,10 @@
     <string name="free_quests_apples">먹은 사과 %1$d개</string>
     <string name="laplace_quartz">돌 캐기</string>
     <string name="laplace_quartz_about">아직 못 깬 스토리 프리 퀘스트를 찾아 깨고, 첫 클리어 보상인 성정석을 모읍니다.</string>
+    <string name="laplace_raise">자동 강화</string>
+    <string name="laplace_raise_about">AI가 키울 서번트를 고릅니다. 모자란 종화, QP, 재료를 파밍해 레벨업, 영기재림, 스킬 강화를 하고, 더 할 것이 없으면 돌 캐기를 이어 갑니다.</string>
+    <string name="laplace_raise_note">종화와 QP, 강화 재료를 씁니다. 성배와 전승결정은 쓰지 않습니다. 저장된 계정을 쓰고, 읽은 적이 없으면 먼저 읽습니다.</string>
+    <string name="raise_total">서번트 강화 %1$d번, 파밍 %2$d번</string>
     <string name="laplace_interludes">막간·강화퀘</string>
     <string name="laplace_interludes_about">지금 열려 있는 막간의 이야기와 강화 퀘스트를 차례로 깹니다. 성정석과 스킬·보구 강화가 나옵니다.</string>
     <string name="interludes_none">지금 열려 있는 막간의 이야기와 강화 퀘스트를 모두 깼습니다.</string>
@@ -79,6 +83,8 @@
     <string name="laplace_battle_times">횟수</string>
     <string name="laplace_battle_no_end">AP가 떨어질 때까지</string>
     <string name="laplace_battle_times_note">이기면 같은 퀘스트를 다시 시작합니다. 지거나, 게임이 이 퀘스트를 다시 권하지 않으면 멈춥니다.</string>
+    <string name="laplace_gimmick">기믹전</string>
+    <string name="laplace_gimmick_note">버프 창을 열어 남은 턴과 횟수까지 읽습니다. 오래 걸리니 요일 퀘스트나 파밍에서는 꺼 두세요.</string>
     <string name="laplace_battle_about">지금 화면의 전투를 끝까지 진행합니다.</string>
     <string name="laplace_farm_about">FGA 배틀 스크립트에 정해 둔 순서로 퀘스트를 반복합니다. 여기서는 아직 AI가 고르지 않습니다.</string>
     <string name="laplace_account">계정 읽기</string>
@@ -87,10 +93,11 @@
     <string name="laplace_account_servants">%1$s · 서번트 %2$d기</string>
     <string name="laplace_account_unread">%1$s · 아직 읽지 않음</string>
     <string name="laplace_account_about">게임의 목록을 넘기면서 보유한 것을 적어 둡니다. 보고 정렬만 하고 아무것도 바꾸지 않습니다. 읽는 동안 화면을 건드리지 마세요.</string>
-    <string name="laplace_account_everything">전부: 서번트, 개념예장, 아이템 (4분 이상)</string>
+    <string name="laplace_account_everything">전부: 서번트, 개념예장, 아이템 (3분에 레벨을 올린 서번트 한 명당 약 6초. 멈추면 이어서 읽습니다)</string>
     <string name="laplace_account_changes">새로 생겼거나 성장한 서번트만 (1분 이상)</string>
     <string name="laplace_account_ces">개념예장만</string>
     <string name="laplace_account_items">아이템과 QP만</string>
+    <string name="laplace_account_copies">서번트만, 같은 서번트 여러 장도 모두 (여러 장 키웠을 때)</string>
     <string name="laplace_account_mystic_codes">마스터 예장만</string>
     <string name="laplace_party">파티 넣기</string>
     <string name="laplace_party_about">모의전에서 추천받은 파티를 게임에 넣습니다. 그 자리에 있던 편성은 지워집니다. 넣는 동안 화면을 만지지 마세요.</string>
@@ -188,6 +195,7 @@
     <string name="run_next">다음 퀘스트 찾는 중</string>
     <string name="run_growing">서번트 강화 중</string>
     <string name="run_comeback">다시 도전할 준비 중</string>
+    <string name="run_raising">서번트 키우는 중</string>
     <string name="run_rewards">미션 보상 받는 중</string>
     <string name="run_account">계정 읽는 중</string>
     <string name="run_wins">%1$d승</string>

@@ -7,7 +7,7 @@ It writes
     account/costs.json      what each ascension and each level of a skill takes
     account/pictures/       small portraits, one for each servant and craft essence, for the page of the account
     faces/ces.bin, faces/materials.bin      portraits to recognise them, as `port_menus faces` packs those of the servants
-    Kr/account, Kr/list_badges, Kr/item_digits, Kr/card_digits, Kr/items, Kr/daily     templates of the menus and lists
+    Kr/account, Kr/list_badges, Kr/item_digits, Kr/card_digits, Kr/detail_digits, Kr/items, Kr/daily     templates of the menus and lists
 With new servants or craft essences, download them with `harness.face_cache` and run this again. `compare_account` makes the
 pictures that the app is checked with.
 """
@@ -34,7 +34,7 @@ from .vision import ASSETS
 CE_SIZE = 27, 20  # of the 2,200 craft essences. No two are as much alike as the faces of servants are
 SERVANT_PICTURE, CE_PICTURE = 128, 96
 QUALITY = 70
-FOLDERS = "account", "list_badges", "list_digits", "item_digits", "card_digits", "items", "daily"
+FOLDERS = "account", "list_badges", "list_digits", "item_digits", "card_digits", "detail_digits", "items", "daily"
 
 
 def _read(path: Path, flag: int = cv2.IMREAD_COLOR) -> np.ndarray:

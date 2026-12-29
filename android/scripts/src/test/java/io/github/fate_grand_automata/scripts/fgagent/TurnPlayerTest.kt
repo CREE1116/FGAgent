@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.scripts.fgagent
 
 import io.github.fate_grand_automata.scripts.ai.AiAction
 import io.github.fate_grand_automata.scripts.ai.AiBattleState
+import io.github.fate_grand_automata.scripts.ai.Buff
+import io.github.fate_grand_automata.scripts.ai.BuffKind
 import io.github.fate_grand_automata.scripts.ai.CurrentModels
 import io.github.fate_grand_automata.scripts.ai.ModelFiles
 import io.github.fate_grand_automata.scripts.ai.ServantTables
@@ -13,8 +15,11 @@ import io.github.fate_grand_automata.scripts.ai.laplace.PolicyResult
 import io.github.fate_grand_automata.scripts.contract.CheckedModels
 import io.github.fate_grand_automata.scripts.contract.FakeModels
 import io.github.fate_grand_automata.scripts.contract.Models
+import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
 import io.github.fate_grand_automata.scripts.fgagent.FakeBattle.Companion.hand
 import io.github.fate_grand_automata.scripts.hud.BattleHud
+import io.github.fate_grand_automata.scripts.hud.BuffIcon
+import io.github.fate_grand_automata.scripts.hud.SeenBuff
 import io.github.fate_grand_automata.scripts.models.CommandCard
 import io.mockk.every
 import io.mockk.mockk
@@ -182,6 +187,7 @@ class TurnPlayerTest {
     @Test
     fun cardsByPriorityIfOneIsUnknown() {
         battle.hand = hand("?? A1 Q2 B3 A3")
+        battle.small = battle.hand
         battle.readyNps = setOf(CommandCard.NP.C)
         val player = player(Script())
         player.playTurn()
@@ -272,6 +278,25 @@ class TurnPlayerTest {
         assertEquals(1, log.count { it.startsWith("Cards by priority:") && "broken" in it })
     }
 
+    /** In the training their cards could be played too, and did nothing. */
+    @Test
+    fun theModelIsAskedAboutStunnedCards() {
+        battle.hand = hand("A1! B1! Q2 B3 A3")
+        val asked = mutableListOf<AiBattleState>()
+        val player = player(
+            FakeModels(act = { state, legal ->
+                asked += state
+                legal.last { it is AiAction.CommandCard }
+            }),
+        )
+        player.playTurn()
+
+        val state = asked.last()
+        assertEquals(listOf(true, false, false), state.front.map { state.isStunned(it!!) })
+        assertEquals(CardTypeEnum.Arts, state.hand[0].card)
+        assertEquals(0, player.fallbackTurns)
+    }
+
     @Test
     fun npOnTheCardScreenIsReady() {
         battle.allyNp = listOf(null, 99, 0)
@@ -321,6 +346,45 @@ class TurnPlayerTest {
         assertEquals(listOf(true, true, true), script.inputs[1].weakened())
         assertEquals(listOf(false, true, true), script.inputs.last().weakened())
         assertEquals("Reserve (1/1)", "${player.storyBattle}")
+    }
+
+    /** Everywhere else the icons have to do, because nobody wants to wait. */
+    @Test
+    fun windowsWithBuffsAreOnlyOpenedIfTheBattleHasAGimmick() {
+        val boss = BattleSetup.Enemy(className = "saber", maxHp = 30_000)
+        val enemies = List(3) { boss.copy(maxHp = 30_000 + 10_000 * it) }
+        fun story(first: BattleSetup.Enemy) = listOf(
+            StoryBattle(
+                "1/1",
+                "Boss",
+                emptySet(),
+                listOf(
+                    StoryBattle.Wave(
+                        mapOf(
+                            0 to first,
+                            1 to enemies[1],
+                            2 to enemies[2],
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val owner = BuffOwner(isEnemy = true, 0)
+        battle.wave = BattleHud.Wave(1, 1)
+        battle.showsBuffs = true
+        battle.icons[owner] = listOf(BuffIcon(305, listOf(BuffKind.EVADE)))
+        battle.windows[owner] = listOf(SeenBuff(battle.icons.getValue(owner)[0], 2, null))
+        fun reads(player: TurnPlayer): Boolean {
+            battle.done.clear()
+            player.playTurn()
+            return "read $owner" in battle.done
+        }
+
+        assertFalse(reads(player(Script(), story = story(boss))))
+        assertTrue(reads(player(Script(), story = story(boss.copy(buffs = listOf(Buff(BuffKind.GUTS)))))))
+        // The player says so
+        val plan = BattlePlan(party, tables)
+        assertTrue(reads(TurnPlayer(plan, CheckedModels(modelsWith(Script())), battle, isGimmick = true)))
     }
 
     private fun FloatArray.weakened() = List(3) { this[ENEMIES + it * 9 + 7] > 0 }

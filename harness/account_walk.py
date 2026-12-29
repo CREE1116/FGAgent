@@ -57,7 +57,7 @@ PLACES: dict[str, tuple[int, int] | None] = {
     "entry_skill": None, "entry_append": None, "entry_items": None, "entry_level": None, "entry_ascension": None,
     "title_gate": (1405, 5), "title_daily": (1490, 5), "entry_gate": None, "entry_daily": None,
     "title_choose_servant": (1460, 5), "title_choose_ce": (1370, 5), "title_equipment": (1410, 5), "party_cancel": (150, 1022), "cancel_party": (790, 60),
-    "to_terminal": (37, 28), "close_list": (37, 28)}
+    "to_terminal": (37, 28), "close_list": (37, 28), "news_button": (122, 36)}
 # The first and last column of every letter in the samples of the titles. The menus look different in the first part of the
 # story: another background, and the letters stand closer. So each letter is looked for on its own.
 LETTERS: dict[str, tuple[tuple[int, int], ...]] = {
@@ -134,7 +134,9 @@ def find(image: np.ndarray, name: str) -> tuple[int, int] | None:
         # The thin word in front of "편성" on the party screen is not always seen as one
         if name == "title_formation" and _find_title(gray, _sample("title_party"), "title_party"):
             return None
-        return _find_title(gray, sample, name)
+        middle = _find_title(gray, sample, name)
+        # During some events the button for their rewards is where the title of the Terminal was
+        return find(image, "news_button") if middle is None and name == "title_terminal" else middle
     h, w = sample.shape
     if (place := PLACES[name]) is not None:
         x0, y0 = place[0] - 3, place[1] - 3

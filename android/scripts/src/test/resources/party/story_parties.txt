@@ -1,26 +1,26 @@
 == a daily quest
   Next battle: 보물창고의 문을 열어라《초월급》 (94061639/1)
-  찾는 프렌드: 사마의(라이네스), 쿠쿨칸, 레오나르도 다 빈치 등 88.7점에 가까운 서번트
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 카즈라드롭 등 88.5점에 가까운 서번트
 tabs: All, Rider, Extra
-  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 99%, 점수 86.7점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 오베론 85.6점, 알트리아 펜드래곤 85.9점
+  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 100%, 점수 76.3점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 오베론 75.4점, 알트리아 펜드래곤 75.8점
   파티: 이 전투에 맞춰 새로 짬
 friend of all 4: No.314 Lv.90
-changed: party 15, win 0.986, now ?
-  The party in the game is another one: missing: No.351, No.26, No.12, No.16, No.64
-  Putting the chosen party into party 15: No.351, No.26, No.12, No.16, No.64
-party 15 has No.351 Lv.90, No.26 Lv.50, No.12 Lv.50, No.16 Lv.50, No.64 Lv.50
+changed: party 15, win 1.000, now ?
+  The party in the game is another one: missing: No.351, No.12, No.64, No.17, No.26
+  Putting the chosen party into party 15: No.351, No.12, No.64, No.17, No.26
+party 15 has No.351 Lv.90, No.12 Lv.50, No.64 Lv.50, No.17 Lv.50, No.26 Lv.50
 the battle starts
 == the hardest battle of a free quest
   Next battle: 예술의 도시 1/3 (93000108/1)
-  찾는 프렌드: 니토크리스(얼터), 잔 다르크(얼터), 암굴왕 몽테크리스토 등 86.8점에 가까운 서번트
-tabs: All, Extra, Berserker
-  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 94%, 점수 81.5점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 오베론 79.7점, 알트리아 펜드래곤 77.9점
+  찾는 프렌드: 마리 앙투아네트(얼터), 암굴왕 몽테크리스토, 니토크리스(얼터) 등 83.9점에 가까운 서번트
+tabs: All, Extra, Saber
+  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 96%, 점수 65.5점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 오베론 63.3점, 알트리아 펜드래곤 64.4점
   파티: 이 전투에 맞춰 새로 짬
 friend of all 4: No.314 Lv.90
-changed: party 15, win 0.941, now ?
-  The party in the game is another one: missing: No.351, No.12, No.16, No.17, No.26
-  Putting the chosen party into party 15: No.351, No.12, No.16, No.17, No.26
-party 15 has No.351 Lv.90, No.12 Lv.50, No.16 Lv.50, No.17 Lv.50, No.26 Lv.50
+changed: party 15, win 0.960, now ?
+  The party in the game is another one: missing: No.351, No.64, No.16, No.17, No.26
+  Putting the chosen party into party 15: No.351, No.64, No.16, No.17, No.26
+party 15 has No.351 Lv.90, No.64 Lv.50, No.16 Lv.50, No.17 Lv.50, No.26 Lv.50
 the battle starts
 == a quest with rules
   여기에 1/2 only allows certain servants, so the party of the game goes
@@ -36,12 +36,12 @@ looking at party null
   The party of the game was seen: 마슈 키리에라이트, 아키타입 : 어스, 아라쉬
 back to the friends
   Next battle: 보물창고의 문을 열어라《초월급》 (94061639/1)
-  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 스카사하=스카디 등 86.9점에 가까운 서번트
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 비의 마녀 토네리코 등 88.5점에 가까운 서번트
 tabs: All, Rider, Extra
-  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 88%, 점수 77.8점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 알트리아 펜드래곤 74.1점
-  파티: 바꾸지 않고 출격. 88%에 77.8점
+  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 100%, 점수 76.5점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 알트리아 펜드래곤 75.9점
+  파티: 바꾸지 않고 출격. 100%에 76.5점
 friend of all 2: No.314 Lv.90
-fixed: party null, win 0.881
+fixed: party null, win 1.000
   The party of the game goes as it is
 the battle starts
 == an early account
@@ -58,21 +58,21 @@ looking at party null
   The party of the game was seen: 마슈 키리에라이트, 아키타입 : 어스, 아라쉬
 back to the friends
   Next battle: 보물창고의 문을 열어라《초월급》 (94061639/1)
-  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 스카사하=스카디 등 86.9점에 가까운 서번트
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 비의 마녀 토네리코 등 88.5점에 가까운 서번트
 tabs: All, Rider, Extra
-  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 88%, 점수 77.8점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 알트리아 펜드래곤 74.1점, 오베론 70.7점
-  파티: 바꾸지 않고 출격. 88%에 77.8점
+  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 100%, 점수 76.5점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 오베론 75.7점, 알트리아 펜드래곤 75.9점
+  파티: 바꾸지 않고 출격. 100%에 76.5점
 friend of all 4: No.314 Lv.90
-fixed: party null, win 0.881
+fixed: party null, win 1.000
   The party of the game goes as it is
 the battle starts
   Next battle: 보물창고의 문을 열어라《초월급》 (94061639/1)
-  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 스카사하=스카디 등 86.9점에 가까운 서번트
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 비의 마녀 토네리코 등 88.5점에 가까운 서번트
 tabs: All, Rider, Extra
-  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 88%, 점수 77.8점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 알트리아 펜드래곤 74.1점, 오베론 70.7점
-  파티: 바꾸지 않고 출격. 88%에 77.8점
+  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 100%, 점수 76.5점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 오베론 75.7점, 알트리아 펜드래곤 75.9점
+  파티: 바꾸지 않고 출격. 100%에 76.5점
 friend of all 4: No.314 Lv.90
-fixed: party null, win 0.881
+fixed: party null, win 1.000
   The party of the game goes as it is
 the battle starts
 == somebody has changed the party
@@ -80,22 +80,22 @@ looking at party null
   The party of the game was seen: 마슈 키리에라이트, 아키타입 : 어스, 아라쉬
 back to the friends
   Next battle: 보물창고의 문을 열어라《초월급》 (94061639/1)
-  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 스카사하=스카디 등 86.9점에 가까운 서번트
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 비의 마녀 토네리코 등 88.5점에 가까운 서번트
 tabs: All, Rider, Extra
-  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 88%, 점수 77.8점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 알트리아 펜드래곤 74.1점, 오베론 70.7점
-  파티: 바꾸지 않고 출격. 88%에 77.8점
+  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 100%, 점수 76.5점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 오베론 75.7점, 알트리아 펜드래곤 75.9점
+  파티: 바꾸지 않고 출격. 100%에 76.5점
 friend of all 4: No.314 Lv.90
-fixed: party null, win 0.881
+fixed: party null, win 1.000
   The party in the game is another one: place 2 has No.16; place 4 has No.64; missing: No.351, No.16
   The party of the game was seen: 마슈 키리에라이트, 아라쉬, 헥토르
 back to the friends
   Next battle: 보물창고의 문을 열어라《초월급》 (94061639/1)
-  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 이반 뇌제 등 82.5점에 가까운 서번트
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 비의 마녀 토네리코 등 84.4점에 가까운 서번트
 tabs: All, Rider, Extra
-  프렌드: 알트리아 펜드래곤 Lv.90. 예상 승률 50%, 점수 51.7점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 오베론 47.0점, 빛의 코얀스카야 46.1점
-  파티: 바꾸지 않고 출격. 50%에 51.7점
+  프렌드: 알트리아 펜드래곤 Lv.90. 예상 승률 100%, 점수 66.6점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 에미야 64.9점, 오베론 62.0점
+  파티: 바꾸지 않고 출격. 100%에 66.6점
 friend of all 4: No.2 Lv.90
-fixed: party null, win 0.499
+fixed: party null, win 0.998
   The party of the game goes as it is
 the battle starts
 == a support list that was there already
@@ -127,12 +127,12 @@ looking at party null
   The party of the game was seen: 마슈 키리에라이트, 아키타입 : 어스, 아라쉬
 the battle starts
   Next battle: 보물창고의 문을 열어라《초월급》 (94061639/1)
-  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 스카사하=스카디 등 86.9점에 가까운 서번트
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 비의 마녀 토네리코 등 88.5점에 가까운 서번트
 tabs: All, Rider, Extra
-  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 88%, 점수 77.8점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 알트리아 펜드래곤 74.1점, 오베론 70.7점
-  파티: 바꾸지 않고 출격. 88%에 77.8점
+  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 100%, 점수 76.5점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 오베론 75.7점, 알트리아 펜드래곤 75.9점
+  파티: 바꾸지 않고 출격. 100%에 76.5점
 friend of all 4: No.314 Lv.90
-fixed: party null, win 0.881
+fixed: party null, win 1.000
   The party of the game goes as it is
 the battle starts
 == somebody is not recognised
@@ -160,21 +160,21 @@ looking at party null
   The party of the game was seen: 마슈 키리에라이트, 아키타입 : 어스, 아라쉬, 헥토르
 back to the friends
   Next battle: 보물창고의 문을 열어라《초월급》 (94061639/1)
-  찾는 프렌드: 스카사하=스카디, 타케다 하루노부, 사마의(라이네스) 등 86.2점에 가까운 서번트
-tabs: All, Extra, Rider
-  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 97%, 점수 83.1점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 오베론 80.3점, 알트리아 펜드래곤 81.0점
-  파티: 바꾸지 않고 출격. 97%에 83.1점
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 카즈라드롭 등 85.5점에 가까운 서번트
+tabs: All, Rider, Extra
+  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 100%, 점수 73.1점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 오베론 70.1점, 알트리아 펜드래곤 72.1점
+  파티: 바꾸지 않고 출격. 100%에 73.1점
 friend of all 4: No.314 Lv.90
-fixed: party null, win 0.965
+fixed: party null, win 1.000
   The party of the game goes as it is
 the battle starts
   Next battle: 보물창고의 문을 열어라《초월급》 (94061639/1)
-  찾는 프렌드: 스카사하=스카디, 타케다 하루노부, 사마의(라이네스) 등 86.2점에 가까운 서번트
-tabs: All, Extra, Rider
-  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 97%, 점수 83.1점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 오베론 80.3점, 알트리아 펜드래곤 81.0점
-  파티: 바꾸지 않고 출격. 97%에 83.1점
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 카즈라드롭 등 85.5점에 가까운 서번트
+tabs: All, Rider, Extra
+  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 100%, 점수 73.1점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 오베론 70.1점, 알트리아 펜드래곤 72.1점
+  파티: 바꾸지 않고 출격. 100%에 73.1점
 friend of all 4: No.314 Lv.90
-fixed: party null, win 0.965
+fixed: party null, win 1.000
   The party in the game is another one: missing: No.64
   The party of the game was seen: 마슈 키리에라이트, 아키타입 : 어스, 아라쉬
 back to the friends
@@ -187,12 +187,12 @@ fixed: party null, win ?
 the battle starts
 == a party from an earlier run
   Next battle: 보물창고의 문을 열어라《초월급》 (94061639/1)
-  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 스카사하=스카디 등 86.9점에 가까운 서번트
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 비의 마녀 토네리코 등 88.5점에 가까운 서번트
 tabs: All, Rider, Extra
-  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 88%, 점수 77.8점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 알트리아 펜드래곤 74.1점, 오베론 70.7점
-  파티: 바꾸지 않고 출격. 88%에 77.8점
+  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 100%, 점수 76.5점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 오베론 75.7점, 알트리아 펜드래곤 75.9점
+  파티: 바꾸지 않고 출격. 100%에 76.5점
 friend of all 4: No.314 Lv.90
-fixed: party 3, win 0.881
+fixed: party 3, win 1.000
   Party 3 goes as it is
 the battle starts
 == an unknown quest with the party of the model
@@ -216,15 +216,15 @@ fixed: party 15, win ?
 the battle starts
 == after a raise
   Next battle: 보물창고의 문을 열어라《초월급》 (94061639/1)
-  찾는 프렌드: 사마의(라이네스), 스카사하=스카디, 쿠쿨칸 등 88.7점에 가까운 서번트
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 카즈라드롭 등 88.5점에 가까운 서번트
 tabs: All, Rider, Extra
-  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 99%, 점수 86.7점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 오베론 85.6점, 알트리아 펜드래곤 85.9점
-  파티: 바꿈. 지금 파티는 98%에 84.7점, 새로 짜면 99%에 86.7점
+  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 100%, 점수 76.3점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 오베론 75.4점, 알트리아 펜드래곤 75.8점
+  파티: 바꿈. 지금 파티는 100%에 72.5점, 새로 짜면 100%에 76.3점
 friend of all 4: No.314 Lv.90
-changed: party 15, win 0.986, now 0.980
-  The party in the game is another one: place 1 has No.1; place 6 has No.17; missing: No.26, No.12
-  Putting the chosen party into party 15: No.351, No.26, No.12, No.16, No.64
-party 15 has No.351 Lv.90, No.26 Lv.50, No.12 Lv.50, No.16 Lv.50, No.64 Lv.50
+changed: party 15, win 1.000, now 1.000
+  The party in the game is another one: place 1 has No.1; place 4 has No.16; missing: No.12, No.26
+  Putting the chosen party into party 15: No.351, No.12, No.64, No.17, No.26
+party 15 has No.351 Lv.90, No.12 Lv.50, No.64 Lv.50, No.17 Lv.50, No.26 Lv.50
 the battle starts
 == the party of the game
   Nothing is known about the enemies of this quest, so no party is chosen for it
@@ -234,10 +234,10 @@ looking at party null
   The party of the game was seen: 마슈 키리에라이트, 아키타입 : 어스, 아라쉬
 the battle starts
   Next battle: 보물창고의 문을 열어라《초월급》 (94061639/1)
-  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 스카사하=스카디 등 86.9점에 가까운 서번트
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 비의 마녀 토네리코 등 88.5점에 가까운 서번트
 tabs: All, Rider, Extra
-  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 88%, 점수 77.8점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 알트리아 펜드래곤 74.1점, 오베론 70.7점
-  파티: 바꾸지 않고 출격. 88%에 77.8점
+  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 100%, 점수 76.5점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 오베론 75.7점, 알트리아 펜드래곤 75.9점
+  파티: 바꾸지 않고 출격. 100%에 76.5점
 friend of all 4: No.314 Lv.90
 == random 1
 -- 4000215/1, limit 50 and 50, raised [], Own(number=3)
@@ -271,20 +271,20 @@ the battle starts
 No.217 is raised
 -- 94061614/1, limit 50 and 50, raised [264, 385, 217], Shown
   Next battle: 종화 수집<술・궁 편>《초월급》 (94061614/1)
-  찾는 프렌드: 쿠쿨칸, 스카사하=스카디, 타케다 하루노부 등 85.0점에 가까운 서번트
-tabs: All, Extra, Archer
-  프렌드: 브라다만테 Lv.90. 예상 승률 98%, 점수 82.0점(승률, 턴 수, 생존)
-  파티: 바꾸지 않고 출격. 98%에 82.0점
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 비의 마녀 토네리코 등 77.3점에 가까운 서번트
+tabs: All, Rider, Archer
+  프렌드: 브라다만테 Lv.90. 예상 승률 100%, 점수 66.8점(승률, 턴 수, 생존)
+  파티: 바꾸지 않고 출격. 100%에 66.8점
 friend of all 1: No.232 Lv.90
-fixed: party null, win 0.980
+fixed: party null, win 1.000
   The party of the game goes as it is
 the battle starts
 -- again
   Next battle: 종화 수집<술・궁 편>《초월급》 (94061614/1)
-  찾는 프렌드: 쿠쿨칸, 스카사하=스카디, 타케다 하루노부 등 85.0점에 가까운 서번트
-tabs: All, Extra, Rider
-  프렌드: 브라다만테 Lv.90. 예상 승률 98%, 점수 82.0점(승률, 턴 수, 생존)
-  파티: 바꾸지 않고 출격. 98%에 82.0점
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 비의 마녀 토네리코 등 77.3점에 가까운 서번트
+tabs: All, Rider, Extra
+  프렌드: 브라다만테 Lv.90. 예상 승률 100%, 점수 66.8점(승률, 턴 수, 생존)
+  파티: 바꾸지 않고 출격. 100%에 66.8점
 friend of all 1: No.232 Lv.90
 == random 3
 -- 94061615/1, limit null and 30, raised [300], Own(number=3)
@@ -294,20 +294,20 @@ party 3 is No.307 Lv.44, No.1 Lv.47, No.300 Lv.41, No.146 Lv.16
   Party 3 was seen: 미스 크레인, 마슈 키리에라이트, 브리트라, 메두사
 back to the friends
   Next battle: 종화 수집<술・궁 편>《극급》 (94061615/1)
-  찾는 프렌드: 쿠쿨칸, 료기 시키, 보이저 등 83.8점에 가까운 서번트
-tabs: All, Extra, Lancer
-  프렌드: 보이저 Lv.90. 예상 승률 95%, 점수 82.0점(승률, 턴 수, 생존)으로 3명 중 가장 높음. 다음 후보: 니콜라 테슬라 77.7점, 쿠 훌린(얼터) 70.9점
-  파티: 바꾸지 않고 출격. 95%에 82.0점
+  찾는 프렌드: 쿠쿨칸, 완지나, 보이저 등 75.2점에 가까운 서번트
+tabs: All, Extra, Rider
+  프렌드: 보이저 Lv.90. 예상 승률 100%, 점수 71.4점(승률, 턴 수, 생존)으로 3명 중 가장 높음. 다음 후보: 니콜라 테슬라 60.4점, 쿠 훌린(얼터) 57.6점
+  파티: 바꾸지 않고 출격. 100%에 71.4점
 friend of all 3: No.281 Lv.90
-fixed: party 3, win 0.954
+fixed: party 3, win 0.998
   Party 3 goes as it is
 the battle starts
 == random 4
 -- 93020105/1, limit 75 and 75, raised [], Ai
   Next battle: 불야성 1/3 (93020105/1)
-  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 쿠온지 아리스 등 77.9점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 쿠온지 아리스 등 69.7점에 가까운 서번트
 tabs: All, Extra, Assassin
-  프렌드: 오다 노부카츠 Lv.74. 예상 승률 5%, 점수 8.7점(승률, 턴 수, 생존)
+  프렌드: 오다 노부카츠 Lv.74. 예상 승률 5%, 점수 7.6점(승률, 턴 수, 생존)
   파티: 이 전투에 맞춰 새로 짬
 friend of all 1: No.294 Lv.74
   The friend who was chosen is not in the list any more, so the party of before goes
@@ -315,9 +315,9 @@ looking at party null
   The party of the game was seen: 살로메, 마르타, 가레스, 헤라클레스
 back to the friends
   Next battle: 불야성 1/3 (93020105/1)
-  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 쿠온지 아리스 등 77.9점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 쿠온지 아리스 등 69.7점에 가까운 서번트
 tabs: All, Extra, Assassin
-  프렌드: 오다 노부카츠 Lv.74. 예상 승률 5%, 점수 8.7점(승률, 턴 수, 생존)
+  프렌드: 오다 노부카츠 Lv.74. 예상 승률 5%, 점수 7.6점(승률, 턴 수, 생존)
   파티: 이 전투에 맞춰 새로 짬
 friend of all 1: No.294 Lv.74
   The friend who was chosen is not in the list any more, so the party of before goes
@@ -327,12 +327,12 @@ the battle starts
 it has lost 93020105/1
 -- 93020105/1, limit 75 and 75, raised [], Ai
   Next battle: 불야성 1/3 (93020105/1)
-  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 쿠온지 아리스 등 77.9점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 쿠온지 아리스 등 69.7점에 가까운 서번트
 tabs: All, Extra, Caster
-  프렌드: 이슈타르 Lv.113. 예상 승률 59%, 점수 64.1점(승률, 턴 수, 생존)으로 27명 중 가장 높음. 다음 후보: BB 54.6점, 카마 50.7점
+  프렌드: BB Lv.118. 예상 승률 71%, 점수 62.1점(승률, 턴 수, 생존)으로 27명 중 가장 높음. 다음 후보: 이슈타르 56.3점, 수수께끼의 대행자 C.I.E.L 55.2점
   파티: 이 전투에 맞춰 새로 짬
-friend of all 27: No.142 Lv.113
-changed: party 15, win 0.590, now ?
+friend of all 27: No.220 Lv.118
+changed: party 15, win 0.712, now ?
   The party in the game is another one: place 1 has No.260; place 2 has No.135 + CE 1474; place 4 has No.354; place 5 has No.47 + CE 412; missing: No.1 + CE 67 with all limit breaks, No.354 + CE 67, No.260, No.135, No.47
   Putting the chosen party into party 15: No.1, No.354, No.260, No.135, No.47
 party 15 has No.1 Lv.15 + CE 67 full, No.354 Lv.37 + CE 67, No.260 Lv.47, No.135 Lv.5, No.47 Lv.27
@@ -340,11 +340,11 @@ the battle starts
 it has lost 93020105/1
 -- 93020105/1, limit 75 and 75, raised [], Ai
   Next battle: 불야성 1/3 (93020105/1)
-  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 쿠온지 아리스 등 77.9점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 쿠온지 아리스 등 69.7점에 가까운 서번트
 tabs: All, Extra, Saber
-  프렌드: 이슈타르 Lv.113. 예상 승률 59%, 점수 64.1점(승률, 턴 수, 생존)으로 27명 중 가장 높음. 다음 후보: BB 54.6점, 카마 50.7점
+  프렌드: BB Lv.118. 예상 승률 71%, 점수 62.1점(승률, 턴 수, 생존)으로 27명 중 가장 높음. 다음 후보: 이슈타르 56.3점, 수수께끼의 대행자 C.I.E.L 55.2점
   파티: 이 전투에 맞춰 새로 짬
-friend of all 27: No.142 Lv.113
+friend of all 27: No.220 Lv.118
   The friend who was chosen is not in the list any more, so the party of before goes
 fixed: party 15, win ?
   Party 15 goes as it is
@@ -352,34 +352,34 @@ the battle starts
 == random 5
 -- 91503501/1, limit 15 and 200, raised [], Ai
   Next battle: 절망성의 과거와 희망성의 미래 1/3 (91503501/1)
-  찾는 프렌드: 비의 마녀 토네리코, 쿠쿨칸, 멜뤼진 등 54.3점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 쿠쿨칸, 멜뤼진 등 79.6점에 가까운 서번트
 tabs: All, Extra, Archer
-  프렌드: 비마 Lv.90. 예상 승률 2%, 점수 9.3점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 엘키두 8.4점
+  프렌드: 비마 Lv.90. 예상 승률 39%, 점수 33.2점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 엘키두 30.6점
   파티: 이 전투에 맞춰 새로 짬
 friend of all 2: No.381 Lv.90
-changed: party 15, win 0.024, now ?
+changed: party 15, win 0.387, now ?
   The party in the game is another one: place 1 has No.40; place 4 has No.336; missing: No.294, No.39, No.254, No.1
   Somebody has changed party 15, so that one counts as the party of now
   파티: 이 전투에 맞춰 새로 짬
-changed: party 15, win 0.024, now ?
+changed: party 15, win 0.387, now ?
   Putting the chosen party into party 15: No.294, No.45, No.39, No.254, No.1
-party 15 has No.201 Lv.50 + CE 683 full, No.308 Lv.50 + CE 683 full, No.69 Lv.90 + CE 683 full, No.133 Lv.80 + CE 400 full, No.232 Lv.50 + CE 62 full
+party 15 has No.114 Lv.90 + CE 683 full, No.201 Lv.50 + CE 683 full, No.308 Lv.50 + CE 683 full, No.69 Lv.90 + CE 400 full, No.59 Lv.50 + CE 62 full
 the battle starts
 -- 2000405/6, limit 200 and 200, raised [], Ai
   Next quest: 네 번째 매듭
   Next battle: 네 번째 매듭 3/6 (2000405/3)
-  찾는 프렌드: 여교황 요한나, 레오나르도 다 빈치, 타케다 하루노부 등 83.9점에 가까운 서번트
+  찾는 프렌드: 레오나르도 다 빈치, 타케다 하루노부, 사마의(라이네스) 등 85.7점에 가까운 서번트
 tabs: All, Rider, Archer
-  프렌드: 마나난 막 리르[바제트] Lv.90. 예상 승률 85%, 점수 74.5점(승률, 턴 수, 생존)
-  파티: 바꿈. 지금 파티는 33%에 37.1점, 새로 짜면 85%에 74.5점
+  프렌드: 마나난 막 리르[바제트] Lv.90. 예상 승률 98%, 점수 77.4점(승률, 턴 수, 생존)
+  파티: 그대로 둠. 지금 파티는 98%에 77.4점, 새로 짜면 98%에 77.4점
 friend of all 1: No.336 Lv.90
-changed: party 15, win 0.850, now 0.329
-  The party in the game is another one: place 1 has No.39; place 2 has No.172; missing: No.114 + CE 683 with all limit breaks, No.59 + CE 62 with all limit breaks, No.69 + CE 683 with all limit breaks, No.78 + CE 683 with all limit breaks, No.254 + CE 185
+kept: party 15, win 0.978
+  The party in the game is another one: place 1 has No.39; place 2 has No.172; missing: No.114 + CE 683 with all limit breaks, No.201 + CE 683 with all limit breaks, No.308 + CE 683 with all limit breaks, No.69 + CE 400 with all limit breaks, No.59 + CE 62 with all limit breaks
   Somebody has changed party 15, so that one counts as the party of now
-  파티: 바꿈. 지금 파티는 2%에 4.3점, 새로 짜면 85%에 74.5점
-changed: party 15, win 0.850, now 0.023
-  Putting the chosen party into party 15: No.114, No.59, No.69, No.78, No.254
-party 15 has No.114 Lv.90 + CE 683 full, No.59 Lv.50 + CE 62 full, No.69 Lv.90 + CE 683 full, No.78 Lv.50 + CE 683 full, No.254 Lv.20 + CE 185
+  파티: 바꿈. 지금 파티는 62%에 49.3점, 새로 짜면 98%에 76.0점
+changed: party 15, win 0.976, now 0.624
+  Putting the chosen party into party 15: No.69, No.114, No.78, No.182, No.59
+party 15 has No.69 Lv.90 + CE 683 full, No.114 Lv.90 + CE 683 full, No.78 Lv.50 + CE 683 full, No.182 Lv.50 + CE 400 full, No.59 Lv.50 + CE 62 full
 the battle starts
 == random 6
 -- 94056772/1, limit null and 30, raised [], Shown
@@ -388,12 +388,12 @@ looking at party null
   The party of the game was seen: 사카타 킨토키, 항우, 마슈 키리에라이트, 아라쉬
 back to the friends
   Next battle: 강화 퀘스트 아마쿠사 시로 3 1/3 (94056772/1)
-  찾는 프렌드: 쿠쿨칸, 자크 드 몰레, 보이저 등 79.0점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 자크 드 몰레, 완지나 등 79.6점에 가까운 서번트
 tabs: All, Extra, Caster
-  프렌드: 멜뤼진 Lv.90. 예상 승률 72%, 점수 64.0점(승률, 턴 수, 생존)으로 14명 중 가장 높음. 다음 후보: 잔 다르크 56.6점, 브라다만테 49.6점
-  파티: 바꾸지 않고 출격. 72%에 64.0점
+  프렌드: 멜뤼진 Lv.90. 예상 승률 78%, 점수 62.0점(승률, 턴 수, 생존)으로 14명 중 가장 높음. 다음 후보: 잔 다르크 51.2점, 오키타 소지(얼터) 44.2점
+  파티: 바꾸지 않고 출격. 78%에 62.0점
 friend of all 14: No.390 Lv.90
-fixed: party null, win 0.718
+fixed: party null, win 0.780
   The party of the game goes as it is
 the battle starts
 No.226 is raised
@@ -401,13 +401,13 @@ it has lost 1000208/2
 -- 1000208/2, limit null and 30, raised [226], Shown
   Next quest: 귀로 2
   Next battle: 귀로 2/2 (1000208/2)
-  찾는 프렌드: 스카사하=스카디, 비의 마녀 토네리코, 타카스기 신사쿠 등 92.6점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 오베론, 쿠쿨칸 등 87.7점에 가까운 서번트
 tabs: All, Extra, Assassin
   Found somebody as good as that
-  프렌드: 야마토타케루 Lv.90. 예상 승률 99%, 점수 91.7점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 셰에라자드 91.6점, 아오자키 아오코 91.6점
-  파티: 바꾸지 않고 출격. 99%에 91.7점
-friend at once: No.402 Lv.90
-fixed: party null, win 0.986
+  프렌드: 로우히 Lv.90. 예상 승률 100%, 점수 86.8점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 초인 오리온 75.3점
+  파티: 바꾸지 않고 출격. 100%에 86.8점
+friend at once: No.429 Lv.90
+fixed: party null, win 1.000
   The party of the game goes as it is
 the battle starts
 == random 7
@@ -435,64 +435,64 @@ the battle starts
 -- 1000511/4, limit null and 75, raised [], Ai
   Next quest: 더 록
   Next battle: 더 록 4/4 (1000511/4)
-  찾는 프렌드: 비의 마녀 토네리코, 쿠쿨칸, 완지나 등 90.3점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 쿠쿨칸, 판타즈문 등 93.8점에 가까운 서번트
 tabs: All, Extra, Lancer
-  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 99%, 점수 88.6점(승률, 턴 수, 생존)으로 17명 중 가장 높음. 다음 후보: 아오자키 아오코 88.3점, 여왕 메이브 88.1점
+  프렌드: 멜뤼진 Lv.90. 예상 승률 100%, 점수 89.3점(승률, 턴 수, 생존)으로 17명 중 가장 높음. 다음 후보: 빛의 코얀스카야 87.7점, 아시야 도만 87.6점
   파티: 이 전투에 맞춰 새로 짬
-friend of all 17: No.314 Lv.90
-changed: party 15, win 0.986, now ?
-  The party in the game is another one: place 1 has No.415; place 4 has No.435; missing: No.12, No.89, No.416, No.179
-  Putting the chosen party into party 15: No.12, No.403, No.89, No.416, No.179
-party 15 has No.403 Lv.90, No.215 Lv.50, No.12 Lv.90, No.158 Lv.70, No.1 Lv.70
+friend of all 17: No.390 Lv.90
+changed: party 15, win 0.998, now ?
+  The party in the game is another one: place 1 has No.415; place 4 has No.435; missing: No.215, No.158, No.89, No.334
+  Putting the chosen party into party 15: No.403, No.215, No.158, No.89, No.334
+party 15 has No.403 Lv.90, No.215 Lv.50, No.158 Lv.70, No.89 Lv.90, No.334 Lv.1
 the battle starts
 No.208 is raised
 -- 1000511/4, limit 75 and 75, raised [208], Ai
   Next quest: 더 록
   Next battle: 더 록 4/4 (1000511/4)
-  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 반 고흐 등 89.9점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 스카사하=스카디, 쿠쿨칸 등 93.8점에 가까운 서번트
 tabs: All, Extra, Archer
-  프렌드: 아오자키 아오코 Lv.90. 예상 승률 98%, 점수 88.3점(승률, 턴 수, 생존)으로 17명 중 가장 높음. 다음 후보: 여왕 메이브 88.0점, 빛의 코얀스카야 88.0점
-  파티: 그대로 둠. 지금 파티는 98%에 88.3점, 새로 짜면 98%에 88.3점
-friend of all 17: No.413 Lv.90
-kept: party 15, win 0.984
+  프렌드: 멜뤼진 Lv.90. 예상 승률 100%, 점수 89.3점(승률, 턴 수, 생존)으로 17명 중 가장 높음. 다음 후보: 아시야 도만 87.4점, 여왕 메이브 87.2점
+  파티: 그대로 둠. 지금 파티는 100%에 89.3점, 새로 짜면 100%에 89.3점
+friend of all 17: No.390 Lv.90
+kept: party 15, win 0.998
   Party 15 is the right one already
-party 15 has No.403 Lv.90, No.215 Lv.50, No.12 Lv.90, No.158 Lv.70, No.1 Lv.70
+party 15 has No.403 Lv.90, No.215 Lv.50, No.158 Lv.70, No.89 Lv.90, No.334 Lv.1
 the battle starts
 -- 1000511/4, limit 75 and 75, raised [208], Ai
   Next quest: 더 록
   Next battle: 더 록 4/4 (1000511/4)
-  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 반 고흐 등 89.9점에 가까운 서번트
-tabs: All, Extra, Caster
-  프렌드: 아오자키 아오코 Lv.90. 예상 승률 98%, 점수 88.3점(승률, 턴 수, 생존)으로 17명 중 가장 높음. 다음 후보: 여왕 메이브 88.0점, 빛의 코얀스카야 88.0점
-  파티: 그대로 둠. 지금 파티는 98%에 88.3점, 새로 짜면 98%에 88.3점
-friend of all 17: No.413 Lv.90
-kept: party 15, win 0.984
-  The party in the game is another one: place 1 has No.208; place 2 has No.214; missing: No.403, No.215, No.12, No.158, No.1
+  찾는 프렌드: 비의 마녀 토네리코, 스카사하=스카디, 쿠쿨칸 등 93.8점에 가까운 서번트
+tabs: All, Extra, Saber
+  프렌드: 멜뤼진 Lv.90. 예상 승률 100%, 점수 89.3점(승률, 턴 수, 생존)으로 17명 중 가장 높음. 다음 후보: 아시야 도만 87.4점, 여왕 메이브 87.2점
+  파티: 그대로 둠. 지금 파티는 100%에 89.3점, 새로 짜면 100%에 89.3점
+friend of all 17: No.390 Lv.90
+kept: party 15, win 0.998
+  The party in the game is another one: place 1 has No.208; place 2 has No.214; missing: No.403, No.215, No.158, No.89, No.334
   Somebody has changed party 15, so that one counts as the party of now
-  파티: 바꿈. 지금 파티는 39%에 43.3점, 새로 짜면 98%에 88.3점
-changed: party 15, win 0.984, now 0.386
-  Putting the chosen party into party 15: No.403, No.215, No.12, No.158, No.1
-party 15 has No.403 Lv.90, No.215 Lv.50, No.12 Lv.90, No.158 Lv.70, No.1 Lv.70
+  파티: 바꿈. 지금 파티는 99%에 76.2점, 새로 짜면 100%에 89.3점
+changed: party 15, win 0.998, now 0.989
+  Putting the chosen party into party 15: No.403, No.215, No.158, No.89, No.334
+party 15 has No.403 Lv.90, No.215 Lv.50, No.158 Lv.70, No.89 Lv.90, No.334 Lv.1
 the battle starts
 == random 9
 -- 3000204/7, limit null and 200, raised [216], Ai
   Next quest: 만물의 영장(전편) 7
   Next battle: 만물의 영장(전편) 7/7 (3000204/7)
-  찾는 프렌드: 쿠쿨칸, 자크 드 몰레, 비의 마녀 토네리코 등 90.5점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 스카사하=스카디, 비의 마녀 토네리코 등 92.5점에 가까운 서번트
 tabs: All, Extra, Caster
-  프렌드: 여교황 요한나 Lv.90. 예상 승률 99%, 점수 89.3점(승률, 턴 수, 생존). 점수가 거의 같아서 서포터를 먼저 고름. 다른 후보: 사마의(라이네스) 88.7점, 보이저 88.4점
-  파티: 바꿈. 지금 파티는 26%에 34.2점, 새로 짜면 99%에 89.3점. 방금 키운 잔 다르크 출전
-friend of all 19: No.374 Lv.90
-changed: party 15, win 0.987, now 0.262
-  The party in the game is another one: place 1 has No.306; place 2 has No.382 + CE 261; missing: No.77 + CE 261 with all limit breaks, No.364 + CE 261 with all limit breaks, No.87 + CE 261 with all limit breaks, No.383, No.216
-  Putting the chosen party into party 15: No.77, No.364, No.87, No.383, No.216
-party 15 has No.77 Lv.90 + CE 261 full, No.364 Lv.90 + CE 261 full, No.87 Lv.50 + CE 261 full, No.383 Lv.70, No.216 Lv.70
+  프렌드: 사마의(라이네스) Lv.47. 예상 승률 100%, 점수 87.9점(승률, 턴 수, 생존)으로 19명 중 가장 높음. 다음 후보: 오사카베히메 86.7점, 아키타입 : 어스 86.6점
+  파티: 바꿈. 지금 파티는 95%에 75.4점, 새로 짜면 100%에 87.9점
+friend of all 19: No.241 Lv.47
+changed: party 15, win 0.999, now 0.947
+  The party in the game is another one: place 1 has No.306; place 2 has No.382 + CE 261; missing: No.364 + CE 261 with all limit breaks, No.428 + CE 261 with all limit breaks, No.87 + CE 261 with all limit breaks, No.383, No.416
+  Putting the chosen party into party 15: No.364, No.428, No.87, No.383, No.416
+party 15 has No.364 Lv.90 + CE 261 full, No.428 Lv.90 + CE 261 full, No.87 Lv.50 + CE 261 full, No.383 Lv.70, No.416 Lv.70
 the battle starts
 -- a name that nobody can read, limit 200 and 200, raised [216], Ai
   The next quest is not one of those that are known, so no party is chosen for it
-  Looking for a supporter for the BUSTER Noble Phantasm of 니콜라 테슬라: 오베론, 멀린, 빛의 코얀스카야
-tabs: Assassin, Extra, All
-friend of all 10: No.241 Lv.90
+  Looking for a supporter for the QUICK Noble Phantasm of 반 고흐[마이너]: 스카사하=스카디, 스카사하=스카디, 사마의(라이네스)
+tabs: Caster, Extra, All
+friend at once: No.357 Lv.90
 fixed: party 15, win ?
   Party 15 goes as it is
 the battle starts
@@ -500,14 +500,13 @@ it has lost 2000306/4
 -- 2000306/4, limit 200 and 200, raised [216], Ai
   Next quest: 제2가 인페르노(급)
   Next battle: 제2가 인페르노(급) 4/4 (2000306/4)
-  찾는 프렌드: 에레쉬키갈, 여교황 요한나, 로물루스=퀴리누스 등 65.6점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 타마모노마에, 알트리아 펜드래곤 등 79.1점에 가까운 서번트
 tabs: All, Lancer, Extra
-  Found somebody as good as that
-  프렌드: 에레쉬키갈 Lv.90. 예상 승률 75%, 점수 65.6점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 스카사하=스카디 56.7점, 아나스타샤 37.9점
+  프렌드: 스카사하=스카디 Lv.90. 예상 승률 80%, 점수 75.5점(승률, 턴 수, 생존)으로 10명 중 가장 높음. 다음 후보: 에레쉬키갈 74.7점, 사마의(라이네스) 64.8점
   파티: 이 전투에 맞춰 새로 짬
-friend at once: No.196 Lv.90
-changed: party 15, win 0.753, now ?
-  The party in the game is another one: place 1 has No.77 + CE 261; place 2 has No.364 + CE 261; place 4 has No.87 + CE 261; place 5 has No.383; place 6 has No.216; missing: No.428 + CE 261 with all limit breaks, No.306 + CE 261 with all limit breaks, No.77 + CE 261 with all limit breaks, No.356, No.364
+friend of all 10: No.357 Lv.90
+changed: party 15, win 0.802, now ?
+  The party in the game is another one: place 1 has No.364 + CE 261; place 4 has No.87 + CE 261; place 5 has No.383; place 6 has No.416; missing: No.306 + CE 261 with all limit breaks, No.77 + CE 261 with all limit breaks, No.356, No.364
   Putting the chosen party into party 15: No.428, No.306, No.77, No.356, No.364
 party 15 has No.428 Lv.90 + CE 261 full, No.306 Lv.80 + CE 261 full, No.77 Lv.90 + CE 261 full, No.356 Lv.70, No.364 Lv.90
 the battle starts
@@ -519,35 +518,35 @@ looking at party null
   The party of the game was seen: 수수께끼의 히로인 X(얼터), 암굴왕 몽테크리스토, 우미인, 마슈 키리에라이트
 back to the friends
   Next battle: 빛의 띠의 옥좌 2/2 (1000818/2)
-  찾는 프렌드: 타케다 하루노부, 이반 뇌제, 오지만디아스 등 8.6점에 가까운 서번트
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 콘스탄티누스 11세 등 33.0점에 가까운 서번트
 tabs: All, Rider, Extra
-  프렌드: 시토나이 Lv.90. 예상 승률 2%, 점수 5.5점(승률, 턴 수, 생존)으로 24명 중 가장 높음. 다음 후보: 알트리아 펜드래곤(산타 얼터) 5.5점, 카즈라드롭 5.4점
-  파티: 바꾸지 않고 출격. 2%에 5.5점
-friend of all 24: No.224 Lv.90
-fixed: party null, win 0.020
+  프렌드: 쿠쿨칸 Lv.90. 예상 승률 1%, 점수 7.9점(승률, 턴 수, 생존)으로 24명 중 가장 높음. 다음 후보: 카즈라드롭 6.3점, 알트리아 펜드래곤(산타 얼터) 5.6점
+  파티: 바꾸지 않고 출격. 1%에 7.9점
+friend of all 24: No.373 Lv.90
+fixed: party null, win 0.009
   The party of the game goes as it is
 the battle starts
 -- 1000818/2, limit 30 and 30, raised [], Shown
   Next quest: 빛의 띠의 옥좌 2
   Next battle: 빛의 띠의 옥좌 2/2 (1000818/2)
-  찾는 프렌드: 타케다 하루노부, 이반 뇌제, 오지만디아스 등 8.6점에 가까운 서번트
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 콘스탄티누스 11세 등 33.0점에 가까운 서번트
 tabs: All, Rider, Extra
-  프렌드: 아마쿠사 시로 Lv.90. 예상 승률 2%, 점수 5.4점(승률, 턴 수, 생존)으로 15명 중 가장 높음. 다음 후보: 스카사하=스카디 4.9점, 네로 클라우디우스 4.8점
-  파티: 바꾸지 않고 출격. 2%에 5.4점
-friend of all 15: No.93 Lv.90
-fixed: party null, win 0.021
+  프렌드: 네로 클라우디우스 Lv.114. 예상 승률 0%, 점수 5.3점(승률, 턴 수, 생존)으로 15명 중 가장 높음. 다음 후보: 아마쿠사 시로 3.4점, 네로 클라우디우스(브라이드) 2.6점
+  파티: 바꾸지 않고 출격. 0%에 5.3점
+friend of all 15: No.175 Lv.114
+fixed: party null, win 0.004
   The party of the game goes as it is
 the battle starts
 No.230 is raised
 -- 3000526/2, limit 30 and 30, raised [230], Shown
   Next quest: 도전・절해 돌파 2
   Next battle: 도전・절해 돌파 2/2 (3000526/2)
-  찾는 프렌드: 쿠온지 아리스, 비의 마녀 토네리코, 여교황 요한나 등 73.2점에 가까운 서번트
-tabs: All, Caster, Lancer
-  프렌드: 네로 클라우디우스 Lv.114. 예상 승률 79%, 점수 70.0점(승률, 턴 수, 생존)으로 15명 중 가장 높음. 다음 후보: 스카사하=스카디 56.1점, 무라사키 시키부 54.4점
-  파티: 바꾸지 않고 출격. 79%에 70.0점
+  찾는 프렌드: 비의 마녀 토네리코, 쿠온지 아리스, 쿠쿨칸 등 74.0점에 가까운 서번트
+tabs: All, Extra, Lancer
+  프렌드: 네로 클라우디우스 Lv.114. 예상 승률 90%, 점수 65.0점(승률, 턴 수, 생존)으로 15명 중 가장 높음. 다음 후보: 스카사하=스카디 51.8점, 아마쿠사 시로 46.4점
+  파티: 바꾸지 않고 출격. 90%에 65.0점
 friend of all 15: No.175 Lv.114
-fixed: party null, win 0.789
+fixed: party null, win 0.901
   The party of the game goes as it is
 the battle starts
 == random 11
@@ -555,24 +554,24 @@ the battle starts
   Next quest: 신대에서 4
   No party was chosen for 신대에서 4/4: The account has too few servants for a party that costs at most 15
   Next battle: 신대에서 4/4 (1000701/4)
-  찾는 프렌드: 테스카틀리포카, 클레오파트라, “산의 노인” 등 68.6점에 가까운 서번트
+  찾는 프렌드: 테스카틀리포카, 여교황 요한나, 빛의 코얀스카야 등 84.6점에 가까운 서번트
 tabs: All, Assassin, Lancer
-  프렌드: 카신 거사 Lv.90. 예상 승률 54%, 점수 54.4점(승률, 턴 수, 생존)으로 28명 중 가장 높음. 다음 후보: 쿠쿨칸 48.0점, 히미코 45.9점
-  파티: 바꾸지 않고 출격. 54%에 54.4점
-friend of all 28: No.380 Lv.90
-fixed: party 15, win 0.535
+  프렌드: 히미코 Lv.114. 예상 승률 99%, 점수 83.3점(승률, 턴 수, 생존)으로 28명 중 가장 높음. 다음 후보: 카신 거사 79.1점, 쿠쿨칸 77.5점
+  파티: 바꾸지 않고 출격. 99%에 83.3점
+friend of all 28: No.292 Lv.114
+fixed: party 15, win 0.988
   Party 15 goes as it is
 the battle starts
 -- 1000701/4, limit 15 and 15, raised [330], Ai
   Next quest: 신대에서 4
   No party was chosen for 신대에서 4/4: The account has too few servants for a party that costs at most 15
   Next battle: 신대에서 4/4 (1000701/4)
-  찾는 프렌드: 테스카틀리포카, 클레오파트라, “산의 노인” 등 68.6점에 가까운 서번트
+  찾는 프렌드: 테스카틀리포카, 여교황 요한나, 빛의 코얀스카야 등 84.6점에 가까운 서번트
 tabs: All, Assassin, Archer
-  프렌드: 카신 거사 Lv.90. 예상 승률 54%, 점수 54.4점(승률, 턴 수, 생존)으로 28명 중 가장 높음. 다음 후보: 쿠쿨칸 48.0점, 히미코 45.9점
-  파티: 바꾸지 않고 출격. 54%에 54.4점
-friend of all 28: No.380 Lv.90
-fixed: party 15, win 0.535
+  프렌드: 히미코 Lv.114. 예상 승률 99%, 점수 83.3점(승률, 턴 수, 생존)으로 28명 중 가장 높음. 다음 후보: 카신 거사 79.1점, 쿠쿨칸 77.5점
+  파티: 바꾸지 않고 출격. 99%에 83.3점
+friend of all 28: No.292 Lv.114
+fixed: party 15, win 0.988
   Party 15 goes as it is
 the battle starts
 No.276 is raised
@@ -580,12 +579,12 @@ No.276 is raised
   Next quest: 전면전쟁・복권계역(전편) 7
   No party was chosen for 전면전쟁・복권계역(전편) 7/7: The account has too few servants for a party that costs at most 15
   Next battle: 전면전쟁・복권계역(전편) 7/7 (3001214/7)
-  찾는 프렌드: 아무르[카렌], 테스카틀리포카, 클레오파트라 등 7.6점에 가까운 서번트
-tabs: All, Extra, Rider
-  프렌드: 위대한 석상신 Lv.90. 예상 승률 2%, 점수 4.6점(승률, 턴 수, 생존)으로 9명 중 가장 높음. 다음 후보: 알트리아 캐스터 4.4점, 퍼시벌 4.3점
-  파티: 바꾸지 않고 출격. 2%에 4.6점
-friend of all 9: No.244 Lv.90
-fixed: party 15, win 0.024
+  찾는 프렌드: 빛의 코얀스카야, 테스카틀리포카, 카신 거사 등 68.7점에 가까운 서번트
+tabs: All, Assassin, Rider
+  프렌드: 알트리아 펜드래곤 Lv.107. 예상 승률 14%, 점수 33.6점(승률, 턴 수, 생존)으로 9명 중 가장 높음. 다음 후보: 멜트릴리스 33.5점, 항우 32.7점
+  파티: 바꾸지 않고 출격. 14%에 33.6점
+friend of all 9: No.119 Lv.107
+fixed: party 15, win 0.138
   Party 15 goes as it is
 the battle starts
 -- again
@@ -600,12 +599,12 @@ looking at party null
   The party of the game was seen: 메리 애닝, 야마나미 케이스케, 캐트 쿠 미코케르, 마슈 키리에라이트, 아탈란테
 back to the friends
   Next battle: 반역자들 2/2 (3000105/2)
-  찾는 프렌드: 쿠쿨칸, 멜뤼진, 니토크리스(얼터) 등 83.3점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 완지나, 자크 드 몰레 등 85.5점에 가까운 서번트
 tabs: All, Extra, Rider
-  프렌드: 현장 삼장 Lv.16. 예상 승률 37%, 점수 45.5점(승률, 턴 수, 생존)
-  파티: 바꾸지 않고 출격. 37%에 45.5점
+  프렌드: 현장 삼장 Lv.16. 예상 승률 75%, 점수 43.4점(승률, 턴 수, 생존)
+  파티: 바꾸지 않고 출격. 75%에 43.4점
 friend of all 1: No.113 Lv.16
-fixed: party null, win 0.375
+fixed: party null, win 0.754
   The party of the game goes as it is
 the battle starts
 == random 13
@@ -616,42 +615,41 @@ looking at party null
   The party of the game was seen: 태세성군, 브리토마트, 볼프강 아마데우스 모차르트
 back to the friends
   Next battle: 죽은 마술협회 4/5 (1000408/4)
-  찾는 프렌드: 여교황 요한나, 세이 쇼나곤, 멜뤼진 등 86.8점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 스카사하=스카디 등 91.0점에 가까운 서번트
 tabs: All, Archer, Extra
   Found somebody as good as that
-  프렌드: 프톨레마이오스 Lv.90. 예상 승률 97%, 점수 86.2점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 블라드 3세 78.8점, 아스클레피오스 78.5점
-  파티: 바꾸지 않고 출격. 97%에 86.2점
-friend at once: No.394 Lv.90
-fixed: party null, win 0.973
+  프렌드: 세이 쇼나곤 Lv.120. 예상 승률 100%, 점수 91.9점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 태공망 82.3점, 센지 무라마사 81.4점
+  파티: 바꾸지 않고 출격. 100%에 91.9점
+friend at once: No.276 Lv.120
+fixed: party null, win 1.000
   The party of the game goes as it is
 the battle starts
 == random 14
 -- 3000310/1, limit 50 and 30, raised [], Ai
   Next quest: 마장강림 1
   Next battle: 마장강림 1/2 (3000310/1)
-  찾는 프렌드: 쿠쿨칸, 반 고흐, 자크 드 몰레 등 21.8점에 가까운 서번트
-tabs: All, Extra, Saber
-  프렌드: 아오자키 아오코 Lv.90. 예상 승률 5%, 점수 10.4점(승률, 턴 수, 생존)으로 14명 중 가장 높음. 다음 후보: 애비게일 윌리엄스 10.4점, 비의 마녀 토네리코 9.6점
+  찾는 프렌드: 쿠쿨칸, 반 고흐, 완지나 등 46.0점에 가까운 서번트
+tabs: All, Extra, Caster
+  프렌드: 비의 마녀 토네리코 Lv.90. 예상 승률 8%, 점수 31.4점(승률, 턴 수, 생존)으로 14명 중 가장 높음. 다음 후보: 아오자키 아오코 30.5점, 수수께끼의 대행자 C.I.E.L 20.5점
   파티: 이 전투에 맞춰 새로 짬
-friend of all 14: No.413 Lv.90
-changed: party 15, win 0.054, now ?
-  The party in the game is another one: place 1 has No.329; place 2 has No.402; place 4 has No.119 + CE 261; place 5 has No.250; place 6 has No.142; missing: No.423 + CE 62 with all limit breaks, No.98, No.44, No.260, No.1
+friend of all 14: No.385 Lv.90
+changed: party 15, win 0.076, now ?
+  The party in the game is another one: place 1 has No.329; place 2 has No.402; place 4 has No.119 + CE 261; place 5 has No.250; place 6 has No.142; missing: No.400 + CE 34 with all limit breaks, No.423, No.44, No.260, No.1
   Somebody has changed party 15, so that one counts as the party of now
   파티: 이 전투에 맞춰 새로 짬
-changed: party 15, win 0.054, now ?
-  Putting the chosen party into party 15: No.423, No.98, No.44, No.260, No.1
+changed: party 15, win 0.076, now ?
+  Putting the chosen party into party 15: No.400, No.423, No.44, No.260, No.1
 party 15 has No.423 Lv.70, No.27 Lv.20, No.44 Lv.90, No.260 Lv.90, No.1 Lv.70
 the battle starts
 == random 15
 -- 93040401/1, limit 75 and 75, raised [], Ai
   Next battle: 탑 오브 더 문 1/3 (93040401/1)
-  찾는 프렌드: 알트리아 캐스터, 여교황 요한나, 쿠온지 아리스 등 85.1점에 가까운 서번트
-tabs: All, Caster, Archer
-  Found somebody as good as that
-  프렌드: 알트리아 캐스터 Lv.90. 예상 승률 98%, 점수 85.1점(승률, 턴 수, 생존)으로 3명 중 가장 높음. 다음 후보: 자크 드 몰레 80.8점, 쿠 훌린(얼터) 78.5점
-  파티: 바꿈. 지금 파티는 92%에 79.4점, 새로 짜면 98%에 85.1점
-friend at once: No.284 Lv.90
-changed: party 15, win 0.979, now 0.922
+  찾는 프렌드: 여교황 요한나, 멜뤼진, 알트리아 펜드래곤 등 95.3점에 가까운 서번트
+tabs: All, Extra, Archer
+  프렌드: 알트리아 캐스터 Lv.90. 예상 승률 100%, 점수 91.8점(승률, 턴 수, 생존). 점수가 거의 같아서 서포터를 먼저 고름. 다른 후보: 아무르[카렌] 93.3점, 이즈모노 오쿠니 92.5점
+  파티: 바꿈. 지금 파티는 98%에 77.5점, 새로 짜면 100%에 91.8점
+friend of all 28: No.284 Lv.90
+changed: party 15, win 0.998, now 0.983
   The party in the game is another one: place 1 has No.147 + CE 28; place 2 has No.1; place 4 has No.344; place 5 has No.100 + CE 390; missing: No.100 + CE 34 with all limit breaks, No.91 + CE 34 with all limit breaks, No.208, No.294, No.1
   Putting the chosen party into party 15: No.100, No.91, No.208, No.294, No.1
 party 15 has No.100 Lv.80 + CE 34 full, No.91 Lv.80 + CE 34 full, No.208 Lv.50, No.294 Lv.50, No.1 Lv.80
@@ -659,24 +657,23 @@ the battle starts
 No.359 is raised
 -- 91500301/1, limit 75 and 75, raised [359], Ai
   Next battle: 문자친구 전쟁 1/2 (91500301/1)
-  찾는 프렌드: 사마의(라이네스), 알트리아 캐스터, 멀린 등 89.9점에 가까운 서번트
-tabs: All, Rider, Berserker
+  찾는 프렌드: 카즈라드롭, 레오나르도 다 빈치, 이부키도지 등 96.7점에 가까운 서번트
+tabs: All, Extra, Berserker
   Found somebody as good as that
-  프렌드: 스카사하=스카디 Lv.18. 예상 승률 98%, 점수 89.9점(승률, 턴 수, 생존). 점수가 거의 같아서 서포터를 먼저 고름. 다른 후보: 아무르[카렌] 90.3점, 여왕 메이브 89.7점
-  파티: 바꿈. 지금 파티는 98%에 88.0점, 새로 짜면 98%에 89.9점
-friend at once: No.215 Lv.18
-changed: party 15, win 0.983, now 0.981
-  The party in the game is another one: place 1 has No.100 + CE 34; place 4 has No.208; place 5 has No.294; missing: No.147 + CE 34 with all limit breaks, No.344, No.24
-  Putting the chosen party into party 15: No.147, No.91, No.344, No.24, No.1
-party 15 has No.147 Lv.90 + CE 34 full, No.91 Lv.80 + CE 34 full, No.344 Lv.80, No.24 Lv.50, No.1 Lv.80
+  프렌드: 완지나 Lv.90. 예상 승률 100%, 점수 95.7점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 오다 노부나가 93.5점, 마리 앙투아네트(얼터) 92.4점
+  파티: 그대로 둠. 지금 파티는 100%에 95.7점, 새로 짜면 100%에 95.7점
+friend at once: No.393 Lv.90
+kept: party 15, win 1.000
+  Party 15 is the right one already
+party 15 has No.100 Lv.80 + CE 34 full, No.91 Lv.80 + CE 34 full, No.208 Lv.50, No.294 Lv.50, No.1 Lv.80
 the battle starts
 No.91 is raised
 -- 94034901/1, limit 75 and 75, raised [359, 91], Ai
   Next battle: 강화 퀘스트 모리어티 1/3 (94034901/1)
-  찾는 프렌드: 알트리아 캐스터, 사마의(라이네스), 여교황 요한나 등 84.5점에 가까운 서번트
-tabs: All, Caster, Assassin
-  프렌드: 베니엔마 Lv.90. 예상 승률 97%, 점수 82.6점(승률, 턴 수, 생존)
-  파티: 바꿈. 지금 파티는 91%에 78.9점, 새로 짜면 97%에 82.6점
+  찾는 프렌드: 프톨레마이오스, 세이 쇼나곤, 여교황 요한나 등 92.8점에 가까운 서번트
+tabs: All, Archer, Assassin
+  프렌드: 베니엔마 Lv.90. 예상 승률 100%, 점수 89.3점(승률, 턴 수, 생존)
+  파티: 바꿈. 지금 파티는 99%에 86.9점, 새로 짜면 100%에 89.3점. 방금 키운 료기 시키 출전
 friend of all 1: No.234 Lv.90
   The friend who was chosen is not in the list any more, so the party of before goes
 fixed: party 15, win ?
@@ -700,32 +697,30 @@ the battle starts
 -- 1000308/1, limit 50 and 50, raised [], Ai
   Next quest: 격전 1
   Next battle: 격전 1/3 (1000308/1)
-  찾는 프렌드: 우에스기 켄신, 빛의 코얀스카야, 멜트릴리스 등 88.3점에 가까운 서번트
-tabs: All, Assassin, Extra
-  Found somebody as good as that
-  프렌드: 갈라테아 Lv.90. 예상 승률 98%, 점수 87.3점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 미야모토 무사시 86.4점, 멀린 85.5점
+  찾는 프렌드: 빛의 코얀스카야, 멜뤼진, 우에스기 켄신 등 96.2점에 가까운 서번트
+tabs: All, Extra, Berserker
+  프렌드: 비의 마녀 토네리코 Lv.90. 예상 승률 100%, 점수 93.9점(승률, 턴 수, 생존)으로 29명 중 가장 높음. 다음 후보: “산의 노인” 93.2점, 멜트릴리스 92.5점
   파티: 이 전투에 맞춰 새로 짬
-friend at once: No.306 Lv.90
-changed: party 15, win 0.977, now ?
-  The party in the game is another one: place 1 has No.329 + CE 428; place 2 has No.362; place 4 has No.223 + CE 67; place 5 has No.90; place 6 has No.439 + CE 62; missing: No.423 + CE 28 with all limit breaks, No.90, No.28, No.57, No.1
+friend of all 29: No.385 Lv.90
+changed: party 15, win 0.997, now ?
+  The party in the game is another one: place 1 has No.329 + CE 428; place 4 has No.223 + CE 67; place 5 has No.90; place 6 has No.439 + CE 62; missing: No.429, No.28, No.57, No.1
   Somebody has changed party 15, so that one counts as the party of now
   파티: 이 전투에 맞춰 새로 짬
-changed: party 15, win 0.977, now ?
-  Putting the chosen party into party 15: No.423, No.90, No.28, No.57, No.1
-party 15 has No.423 Lv.70 + CE 28 full, No.90 Lv.90, No.28 Lv.20, No.57 Lv.1, No.1 Lv.20
+changed: party 15, win 0.997, now ?
+  Putting the chosen party into party 15: No.362, No.429, No.28, No.57, No.1
+party 15 has No.362 Lv.90, No.429 Lv.70, No.28 Lv.20, No.57 Lv.1, No.1 Lv.20
 the battle starts
 No.112 is raised
 it has lost 1000308/1
 -- 1000308/1, limit 50 and 50, raised [112], Ai
   Next quest: 격전 1
   Next battle: 격전 1/3 (1000308/1)
-  찾는 프렌드: 우에스기 켄신, “산의 노인”, 멜트릴리스 등 88.3점에 가까운 서번트
+  찾는 프렌드: 여교황 요한나, 우에스기 켄신, 멜뤼진 등 96.2점에 가까운 서번트
 tabs: All, Assassin, Extra
-  Found somebody as good as that
-  프렌드: 잭 더 리퍼 Lv.90. 예상 승률 97%, 점수 87.5점(승률, 턴 수, 생존)으로 3명 중 가장 높음. 다음 후보: 쿠 훌린(얼터) 87.3점, 이부키도지 83.5점
+  프렌드: 잭 더 리퍼 Lv.90. 예상 승률 100%, 점수 93.6점(승률, 턴 수, 생존)으로 13명 중 가장 높음. 다음 후보: 리처드 1세 92.8점, 타케다 하루노부 92.6점
   파티: 이 전투에 맞춰 새로 짬
-friend at once: No.75 Lv.90
-changed: party 15, win 0.973, now ?
+friend of all 13: No.75 Lv.90
+changed: party 15, win 0.999, now ?
   The party in the game is another one: place 1 has No.329; place 2 has No.90 + CE 1596; place 4 has No.223; place 5 has No.112; missing: No.112 + CE 1596 with all limit breaks, No.352, No.28, No.57, No.1
   Putting the chosen party into party 15: No.112, No.352, No.28, No.57, No.1
 party 15 has No.112 Lv.80 + CE 1596 full, No.352 Lv.80, No.28 Lv.20, No.57 Lv.1, No.1 Lv.20
@@ -734,15 +729,15 @@ the battle starts
 -- 3000115/2, limit 30 and 30, raised [], Ai
   Next quest: 맨 오브 더 그레이 2
   Next battle: 맨 오브 더 그레이 2/3 (3000115/2)
-  찾는 프렌드: 쿠쿨칸, 멜뤼진, 보이저 등 86.8점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 완지나, 반 고흐 등 88.7점에 가까운 서번트
 tabs: All, Extra, Saber
-  프렌드: 니콜라 테슬라 Lv.90. 예상 승률 96%, 점수 81.6점(승률, 턴 수, 생존)으로 12명 중 가장 높음. 다음 후보: 알테라 80.4점, 호연작 79.8점
+  프렌드: 니콜라 테슬라 Lv.90. 예상 승률 100%, 점수 80.9점(승률, 턴 수, 생존)으로 12명 중 가장 높음. 다음 후보: 비마 79.3점, 셜록 홈즈 78.8점
   파티: 이 전투에 맞춰 새로 짬
 friend of all 12: No.77 Lv.90
-changed: party 15, win 0.958, now ?
-  The party in the game is another one: place 1 has No.99; place 2 has No.376 + CE 1474; missing: No.373, No.50, No.39, No.36, No.1
-  Putting the chosen party into party 15: No.373, No.50, No.39, No.36, No.1
-party 15 has No.373 Lv.20, No.50 Lv.1, No.39 Lv.90, No.36 Lv.50, No.1 Lv.1
+changed: party 15, win 1.000, now ?
+  The party in the game is another one: place 1 has No.99; place 2 has No.376 + CE 1474; missing: No.295, No.50, No.39, No.36, No.1
+  Putting the chosen party into party 15: No.295, No.50, No.39, No.36, No.1
+party 15 has No.295 Lv.90, No.50 Lv.1, No.39 Lv.90, No.36 Lv.50, No.1 Lv.1
 the battle starts
 == random 20
 -- 3000602/2, limit 30 and 30, raised [1], Ai
@@ -770,16 +765,14 @@ the battle starts
 -- 3001212/4, limit null and 75, raised [357, 14], Ai
   Next quest: 암살 계획 4
   Next battle: 암살 계획 4/4 (3001212/4)
-  찾는 프렌드: 비의 마녀 토네리코, 여교황 요한나, 쿠쿨칸 등 86.7점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 빛의 코얀스카야, 판타즈문 등 97.4점에 가까운 서번트
 tabs: All, Extra, Archer
-  Found somebody as good as that
-  프렌드: 아서 펜드래곤(프로토타입) Lv.90. 예상 승률 99%, 점수 88.1점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 이부키도지 87.1점, 엘키두 86.4점
-  파티: 바꿈. 지금 파티는 98%에 83.8점, 새로 짜면 99%에 88.1점. 방금 키운 스카사하=스카디 출전
-friend at once: No.160 Lv.90
-changed: party 15, win 0.987, now 0.977
-  The party in the game is another one: place 1 has No.223; place 2 has No.297; place 4 has No.5 + CE 67; place 5 has No.63; place 6 has No.43 + CE 400; missing: No.205 + CE 412 with all limit breaks, No.357 + CE 67 with all limit breaks, No.5 + CE 412 with all limit breaks, No.297 + CE 400 with all limit breaks, No.269 + CE 67
-  Putting the chosen party into party 15: No.205, No.357, No.5, No.297, No.269
-party 15 has No.205 Lv.90 + CE 412 full, No.357 Lv.50 + CE 67 full, No.5 Lv.90, No.43 Lv.90, No.1 Lv.20
+  프렌드: 알트리아 캐스터 Lv.90. 예상 승률 100%, 점수 95.4점(승률, 턴 수, 생존). 점수가 거의 같아서 서포터를 먼저 고름. 다른 후보: 레이디 아발론 94.3점, 보이저 93.9점
+  파티: 바꿈. 지금 파티는 99%에 78.4점, 새로 짜면 100%에 95.4점. 방금 키운 스카사하=스카디 출전
+friend of all 22: No.284 Lv.90
+  The friend who was chosen is not in the list any more, so the party of before goes
+fixed: party 15, win ?
+  Party 15 goes as it is
 the battle starts
 == random 23
 -- 94005002/1, limit null and 100, raised [], Shown
@@ -806,29 +799,28 @@ the battle starts
 == random 25
 -- 91600802/1, limit null and 75, raised [], Ai
   Next battle: 마음의 소재 1/4 (91600802/1)
-  찾는 프렌드: 쿠온지 아리스, 수수께끼의 대행자 C.I.E.L, 멜뤼진 등 72.6점에 가까운 서번트
+  찾는 프렌드: 멜뤼진, 비의 마녀 토네리코, 여교황 요한나 등 81.8점에 가까운 서번트
 tabs: All, Extra, Berserker
-  프렌드: 잔 다르크(얼터) Lv.90. 예상 승률 67%, 점수 65.3점(승률, 턴 수, 생존)으로 14명 중 가장 높음. 다음 후보: 완지나 60.2점, 셋쇼인 키아라 59.4점
+  프렌드: 완지나 Lv.90. 예상 승률 98%, 점수 72.3점(승률, 턴 수, 생존)으로 14명 중 가장 높음. 다음 후보: 히미코 71.5점, 잔 다르크(얼터) 65.6점
   파티: 이 전투에 맞춰 새로 짬
-friend of all 15: No.106 Lv.90
-changed: party 15, win 0.667, now ?
-  The party in the game is another one: missing: No.103
+friend of all 15: No.393 Lv.90
+changed: party 15, win 0.979, now ?
+  The party in the game is another one: place 2 has No.1; missing: No.103, No.1
   Somebody has changed party 15, so that one counts as the party of now
-  파티: 바꿈. 지금 파티는 11%에 16.4점, 새로 짜면 67%에 65.3점
-changed: party 15, win 0.667, now 0.114
-  Putting the chosen party into party 15: No.1, No.306, No.103
-party 15 has No.1 Lv.26, No.306 Lv.5, No.103 Lv.37
+  파티: 바꿈. 지금 파티는 83%에 57.0점, 새로 짜면 98%에 72.3점
+changed: party 15, win 0.979, now 0.831
+  Putting the chosen party into party 15: No.103, No.306, No.1
+party 15 has No.103 Lv.37, No.306 Lv.5, No.1 Lv.26
 the battle starts
 == random 26
 -- 94040506/1, limit 75 and 75, raised [200], Ai
   Next battle: 강화 퀘스트 알렉산더 2 1/3 (94040506/1)
-  찾는 프렌드: 스카사하=스카디, 사마의(라이네스), 여교황 요한나 등 89.5점에 가까운 서번트
-tabs: All, Extra, Rider
-  Found somebody as good as that
-  프렌드: 빛의 코얀스카야 Lv.90. 예상 승률 99%, 점수 88.8점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 미나모토노 라이코/우시고젠 88.4점, 셋쇼인 키아라 88.0점
+  찾는 프렌드: 멀린, 레오나르도 다 빈치, 콘스탄티누스 11세 등 96.9점에 가까운 서번트
+tabs: All, Caster, Extra
+  프렌드: 아오자키 아오코 Lv.90. 예상 승률 100%, 점수 96.3점(승률, 턴 수, 생존)으로 8명 중 가장 높음. 다음 후보: 빛의 코얀스카야 94.2점, 미나모토노 라이코/우시고젠 95.1점
   파티: 이 전투에 맞춰 새로 짬
-friend at once: No.314 Lv.90
-changed: party 15, win 0.986, now ?
+friend of all 8: No.413 Lv.90
+changed: party 15, win 1.000, now ?
   The party in the game is another one: place 1 has No.417 + CE 62; place 2 has No.295 + CE 683; place 4 has No.283 + CE 28; place 5 has No.2 + CE 34; place 6 has No.65; missing: No.65 + CE 34 with all limit breaks, No.274 + CE 34, No.346, No.36, No.1
   Putting the chosen party into party 15: No.65, No.274, No.346, No.36, No.1
 party 15 has No.65 Lv.90 + CE 34 full, No.274 Lv.80 + CE 34, No.346 Lv.70, No.36 Lv.70, No.1 Lv.70
@@ -836,25 +828,25 @@ the battle starts
 == random 27
 -- 91502801/1, limit null and 50, raised [], Ai
   Next battle: 그 광채는 누구를 위하여 1/3 (91502801/1)
-  찾는 프렌드: 여교황 요한나, 우에스기 켄신, 멜뤼진 등 77.3점에 가까운 서번트
+  찾는 프렌드: 멜뤼진, 우에스기 켄신, 여교황 요한나 등 77.8점에 가까운 서번트
 tabs: All, Extra, Berserker
-  프렌드: 아키타입 : 어스 Lv.93. 예상 승률 85%, 점수 71.2점(승률, 턴 수, 생존)으로 28명 중 가장 높음. 다음 후보: 슈퍼 버니언 70.6점, 시토나이 67.3점
-  파티: 바꿈. 지금 파티는 8%에 16.6점, 새로 짜면 85%에 71.2점
-friend of all 29: No.351 Lv.93
-changed: party 15, win 0.853, now 0.076
-  The party in the game is another one: place 1 has No.212 + CE 40; place 2 has No.207; missing: No.212 + CE 412 with all limit breaks, No.268, No.58 + CE 40, No.1 + CE 40, No.207 + CE 40
-  Putting the chosen party into party 15: No.212, No.268, No.58, No.1, No.207
+  프렌드: 슈퍼 버니언 Lv.114. 예상 승률 92%, 점수 74.2점(승률, 턴 수, 생존)으로 28명 중 가장 높음. 다음 후보: 완지나 68.8점, 아마쿠사 시로 68.5점
+  파티: 바꿈. 지금 파티는 67%에 57.2점, 새로 짜면 92%에 74.2점
+friend of all 29: No.339 Lv.114
+changed: party 15, win 0.921, now 0.671
+  The party in the game is another one: place 2 has No.207; missing: No.268 + CE 412 with all limit breaks, No.207 + CE 40, No.58 + CE 40, No.1
+  Putting the chosen party into party 15: No.268, No.212, No.207, No.58, No.1
 party 15 has No.212 Lv.49 + CE 40, No.207 Lv.40
 the battle starts
 -- 1000522/1, limit 50 and 50, raised [], Ai
   Next quest: 실더, 마스터, 솔저, 너스 1
   Next battle: 실더, 마스터, 솔저, 너스 1/4 (1000522/1)
-  찾는 프렌드: 쿠쿨칸, 완지나, 자크 드 몰레 등 83.5점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 완지나, 비의 마녀 토네리코 등 84.9점에 가까운 서번트
 tabs: All, Extra, Saber
-  프렌드: 완지나 Lv.90. 예상 승률 89%, 점수 81.4점(승률, 턴 수, 생존)으로 28명 중 가장 높음. 다음 후보: 애비게일 윌리엄스(여름) 67.7점, 슈퍼 버니언 54.9점
-  파티: 그대로 둠. 지금 파티는 89%에 81.4점, 새로 짜면 89%에 81.4점
+  프렌드: 완지나 Lv.90. 예상 승률 100%, 점수 82.5점(승률, 턴 수, 생존)으로 28명 중 가장 높음. 다음 후보: 애비게일 윌리엄스(여름) 72.1점, 슈퍼 버니언 67.5점
+  파티: 그대로 둠. 지금 파티는 100%에 82.5점, 새로 짜면 100%에 82.5점
 friend of all 29: No.393 Lv.90
-kept: party 15, win 0.893
+kept: party 15, win 0.999
   The party in the game is another one: place 1 has No.212 + CE 412; place 2 has No.207 + CE 400; missing: No.212 + CE 40, No.207
   Somebody has changed party 15, so that one counts as the party of now
   No party was chosen for 실더, 마스터, 솔저, 너스 1/4: The account has too few servants for a party that costs at most 50
@@ -877,15 +869,15 @@ the battle starts
 -- 3000714/2, limit 200 and 200, raised [], Ai
   Next quest: 나찰왕・도쿠로에보시 아시야 도만
   Next battle: 나찰왕・도쿠로에보시 아시야 도만 3/4 (3000714/3)
-  찾는 프렌드: 오베론, 알트리아 캐스터, 판타즈문 등 78.3점에 가까운 서번트
-tabs: All, Archer, Lancer
-  프렌드: 오키타 소지(얼터) Lv.21. 예상 승률 75%, 점수 62.8점(승률, 턴 수, 생존)
+  찾는 프렌드: 판타즈문, 레이디 아발론, 프톨레마이오스 등 85.0점에 가까운 서번트
+tabs: All, Saber, Lancer
+  프렌드: 오키타 소지(얼터) Lv.21. 예상 승률 78%, 점수 63.3점(승률, 턴 수, 생존)
   파티: 이 전투에 맞춰 새로 짬
 friend of all 1: No.317 Lv.21
-changed: party 15, win 0.749, now ?
-  The party in the game is another one: place 1 has No.28 + CE 48; place 2 has No.124; place 4 has No.1 + CE 1474; place 5 has No.196; missing: No.196 + CE 48, No.371 + CE 40 with all limit breaks, No.12 + CE 48, No.114 + CE 48, No.90 + CE 40 with all limit breaks
-  Putting the chosen party into party 15: No.196, No.371, No.12, No.114, No.90
-party 15 has No.196 Lv.90 + CE 48, No.371 Lv.50 + CE 40 full, No.12 Lv.70 + CE 48, No.114 Lv.50 + CE 48, No.90 Lv.20 + CE 40 full
+changed: party 15, win 0.781, now ?
+  The party in the game is another one: place 1 has No.28 + CE 48; place 2 has No.124; place 4 has No.1 + CE 1474; place 5 has No.196; missing: No.196 + CE 48, No.12 + CE 48, No.114 + CE 48, No.278 + CE 40 with all limit breaks, No.302 + CE 40 with all limit breaks
+  Putting the chosen party into party 15: No.196, No.12, No.114, No.278, No.302
+party 15 has No.196 Lv.90 + CE 48, No.12 Lv.70 + CE 48, No.114 Lv.50 + CE 48, No.278 Lv.70 + CE 40 full, No.302 Lv.70 + CE 40 full
 the battle starts
 -- again
   Looking for a supporter for the QUICK Noble Phantasm of 알렉산더: 스카사하=스카디, 스카사하=스카디, 사마의(라이네스)
@@ -901,27 +893,27 @@ the battle starts
 -- 3000528/3, limit null and 200, raised [50], Ai
   Next quest: 괴물의 무녀, 강철의 군사, 암살의 천사 3
   Next battle: 괴물의 무녀, 강철의 군사, 암살의 천사 3/3 (3000528/3)
-  찾는 프렌드: 여교황 요한나, 테스카틀리포카, 스카사하=스카디 등 74.1점에 가까운 서번트
-tabs: All, Assassin, Berserker
-  프렌드: 아스톨포 Lv.90. 예상 승률 71%, 점수 67.1점(승률, 턴 수, 생존)으로 25명 중 가장 높음. 다음 후보: 멜트릴리스 67.1점, 암굴왕 몽테크리스토 64.6점
+  찾는 프렌드: 여교황 요한나, 아무르[카렌], 멜뤼진 등 76.8점에 가까운 서번트
+tabs: All, Extra, Assassin
+  프렌드: 마타 하리 Lv.90. 예상 승률 62%, 점수 65.0점(승률, 턴 수, 생존)으로 25명 중 가장 높음. 다음 후보: BB 두바이 64.5점, 암굴왕 몽테크리스토 62.7점
   파티: 이 전투에 맞춰 새로 짬
-friend of all 25: No.270 Lv.90
-changed: party 15, win 0.709, now ?
-  The party in the game is another one: place 1 has No.255; place 2 has No.175; place 4 has No.185 + CE 1126; place 5 has No.238 + CE 185; missing: No.47 + CE 1474 with all limit breaks, No.371 + CE 185, No.185 + CE 1474 with all limit breaks, No.175 + CE 1474 with all limit breaks, No.305 + CE 28 with all limit breaks
-  Putting the chosen party into party 15: No.47, No.371, No.185, No.175, No.305
-party 15 has No.47 Lv.90 + CE 1474 full, No.371 Lv.1 + CE 185, No.185 Lv.90 + CE 1474 full, No.175 Lv.90 + CE 1474 full, No.305 Lv.20 + CE 28 full
+friend of all 25: No.45 Lv.90
+changed: party 15, win 0.624, now ?
+  The party in the game is another one: place 1 has No.255; place 2 has No.175; place 4 has No.185 + CE 1126; place 5 has No.238 + CE 185; missing: No.175 + CE 1474 with all limit breaks, No.185 + CE 28 with all limit breaks, No.47 + CE 1474 with all limit breaks, No.388 + CE 1474 with all limit breaks, No.371 + CE 185
+  Putting the chosen party into party 15: No.175, No.185, No.47, No.388, No.371
+party 15 has No.175 Lv.90 + CE 1474 full, No.185 Lv.90 + CE 28 full, No.47 Lv.90 + CE 1474 full, No.388 Lv.90 + CE 1474 full, No.371 Lv.1 + CE 185
 the battle starts
 -- 3000528/3, limit 200 and 200, raised [50], Ai
   Next quest: 괴물의 무녀, 강철의 군사, 암살의 천사 3
   Next battle: 괴물의 무녀, 강철의 군사, 암살의 천사 3/3 (3000528/3)
-  찾는 프렌드: 여교황 요한나, 테스카틀리포카, 스카사하=스카디 등 74.1점에 가까운 서번트
+  찾는 프렌드: 여교황 요한나, 잔 다르크, 아무르[카렌] 등 76.8점에 가까운 서번트
 tabs: All, Extra, Assassin
-  프렌드: 잭 더 리퍼 Lv.90. 예상 승률 74%, 점수 66.7점(승률, 턴 수, 생존)으로 17명 중 가장 높음. 다음 후보: 암굴왕 몽테크리스토 61.2점, 쿠 훌린(얼터) 60.7점
-  파티: 그대로 둠. 지금 파티는 74%에 66.7점, 새로 짜면 74%에 66.7점
-friend of all 17: No.75 Lv.90
-kept: party 15, win 0.739
+  프렌드: 이부키도지 Lv.90. 예상 승률 60%, 점수 67.6점(승률, 턴 수, 생존)으로 17명 중 가장 높음. 다음 후보: 아키타입 : 어스 67.4점, 쿠 훌린(얼터) 64.2점
+  파티: 그대로 둠. 지금 파티는 60%에 67.6점, 새로 짜면 60%에 67.6점
+friend of all 17: No.355 Lv.90
+kept: party 15, win 0.602
   Party 15 is the right one already
-party 15 has No.47 Lv.90 + CE 1474 full, No.371 Lv.1 + CE 185, No.185 Lv.90 + CE 1474 full, No.175 Lv.90 + CE 1474 full, No.305 Lv.20 + CE 28 full
+party 15 has No.175 Lv.90 + CE 1474 full, No.185 Lv.90 + CE 28 full, No.47 Lv.90 + CE 1474 full, No.388 Lv.90 + CE 1474 full, No.371 Lv.1 + CE 185
 the battle starts
 == random 32
 -- 93040103/1, limit 15 and 15, raised [], Ai
@@ -934,46 +926,47 @@ looking at party null
 back to the friends
   No party was chosen for 한여름의 휴가: The account has too few servants for a party that costs at most 15
   Next battle: 한여름의 휴가 (93040103/1)
-  찾는 프렌드: 쿠쿨칸, 아무르[카렌], 이부키도지 등 14.4점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 멜뤼진, 이부키도지 등 59.7점에 가까운 서번트
 tabs: All, Extra, Saber
-  프렌드: 알트리아 펜드래곤 Lv.115. 예상 승률 8%, 점수 11.3점(승률, 턴 수, 생존)으로 24명 중 가장 높음. 다음 후보: 이부키도지 11.2점, 타마모노마에 7.0점
-  파티: 바꾸지 않고 출격. 8%에 11.3점
-friend of all 24: No.2 Lv.115
-fixed: party null, win 0.079
+  프렌드: 이부키도지 Lv.90. 예상 승률 55%, 점수 52.5점(승률, 턴 수, 생존)으로 24명 중 가장 높음. 다음 후보: 알트리아 펜드래곤 50.4점, 완지나 43.6점
+  파티: 바꾸지 않고 출격. 55%에 52.5점
+friend of all 24: No.299 Lv.90
+fixed: party null, win 0.545
   The party of the game goes as it is
 the battle starts
 == random 33
 -- 1000114/2, limit null and 200, raised [], Ai
   Next quest: 잔느 얼터를 쫓아라 2
   Next battle: 잔느 얼터를 쫓아라 2/4 (1000114/2)
-  찾는 프렌드: 세이 쇼나곤, 타카스기 신사쿠, 프톨레마이오스 등 91.6점에 가까운 서번트
+  찾는 프렌드: 프톨레마이오스, 타카스기 신사쿠, 세이 쇼나곤 등 94.0점에 가까운 서번트
 tabs: All, Archer, Extra
-  Found somebody as good as that
-  프렌드: 멜뤼진 Lv.90. 예상 승률 99%, 점수 90.8점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 수수께끼의 히로인 X(얼터) 90.3점
+  프렌드: 멜뤼진 Lv.90. 예상 승률 100%, 점수 92.1점(승률, 턴 수, 생존)으로 27명 중 가장 높음. 다음 후보: 아나스타샤 90.8점, 미나모토노 라이코 90.7점
   파티: 이 전투에 맞춰 새로 짬
-friend at once: No.390 Lv.90
-changed: party 15, win 0.987, now ?
+friend of all 27: No.390 Lv.90
+changed: party 15, win 1.000, now ?
   The party in the game is another one: place 1 has No.406; place 2 has No.173 + CE 28; place 4 has No.409 + CE 34; place 5 has No.327 + CE 67; missing: No.65 + CE 34 with all limit breaks, No.406 + CE 34 with all limit breaks, No.114 + CE 28, No.327 + CE 28, No.173 + CE 67
   Somebody has changed party 15, so that one counts as the party of now
-  파티: 그대로 둠. 지금 파티는 99%에 88.8점, 새로 짜면 99%에 90.8점
-kept: party 15, win 0.987
-party 15 has No.406 Lv.49, No.173 Lv.8 + CE 28, No.409 Lv.36 + CE 34 full, No.327 Lv.13 + CE 67
+  파티: 바꿈. 지금 파티는 100%에 76.1점, 새로 짜면 100%에 92.1점
+changed: party 15, win 1.000, now 1.000
+  Putting the chosen party into party 15: No.65, No.406, No.114, No.327, No.173
+party 15 has No.65 Lv.20 + CE 34 full, No.406 Lv.49 + CE 34 full, No.114 Lv.5 + CE 28, No.327 Lv.13 + CE 28, No.173 Lv.8 + CE 67
 the battle starts
 == random 34
 -- 94071502/1, limit null and 30, raised [], Ai
   Next battle: 강화 퀘스트 멜트릴리스 3 1/3 (94071502/1)
-  찾는 프렌드: 스카사하=스카디, 사마의(라이네스), 여교황 요한나 등 87.0점에 가까운 서번트
-tabs: All, Extra, Saber
-  프렌드: 비의 마녀 토네리코 Lv.90. 예상 승률 98%, 점수 87.1점(승률, 턴 수, 생존)으로 20명 중 가장 높음. 다음 후보: 우에스기 켄신 85.5점, 라바/티아마트 85.2점
+  찾는 프렌드: 비의 마녀 토네리코, 레오나르도 다 빈치, 타케다 하루노부 등 88.7점에 가까운 서번트
+tabs: All, Rider, Saber
+  Found somebody as good as that
+  프렌드: 비의 마녀 토네리코 Lv.90. 예상 승률 100%, 점수 88.7점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 알트리아 펜드래곤(얼터) 84.5점, 잔 다르크 81.7점
   파티: 이 전투에 맞춰 새로 짬
-friend of all 20: No.385 Lv.90
-changed: party 15, win 0.983, now ?
+friend at once: No.385 Lv.90
+changed: party 15, win 1.000, now ?
   The party in the game is another one: place 1 has No.100; missing: No.432, No.2, No.297, No.393
   Somebody has changed party 15, so that one counts as the party of now
-  파티: 바꿈. 지금 파티는 24%에 33.1점, 새로 짜면 98%에 87.1점
-changed: party 15, win 0.983, now 0.242
+  파티: 바꿈. 지금 파티는 98%에 80.4점, 새로 짜면 100%에 88.7점
+changed: party 15, win 1.000, now 0.984
   Putting the chosen party into party 15: No.432, No.355, No.2, No.297, No.393
-party 15 has No.432 Lv.90, No.25 Lv.50, No.259 Lv.50, No.53 Lv.80, No.1 Lv.50
+party 15 has No.100 Lv.90, No.355 Lv.90
 the battle starts
 it has lost 3002504/1
 -- 3002504/1, limit 30 and 30, raised [], Ai
@@ -986,12 +979,12 @@ the battle starts
   Next quest: 올 인 3
   No party was chosen for 올 인 3/4: The account has too few servants for a party that costs at most 30
   Next battle: 올 인 3/4 (1000313/3)
-  찾는 프렌드: 잔 다르크(얼터), 보이저, 판타즈문 등 89.3점에 가까운 서번트
+  찾는 프렌드: 판타즈문, 쿠쿨칸, 완지나 등 83.2점에 가까운 서번트
 tabs: All, Extra, Lancer
-  프렌드: 타이라노 카게키요 Lv.90. 예상 승률 97%, 점수 88.2점(승률, 턴 수, 생존)으로 9명 중 가장 높음. 다음 후보: 오지만디아스 87.9점, 길가메시 87.2점
-  파티: 바꾸지 않고 출격. 97%에 88.2점
-friend of all 9: No.303 Lv.90
-fixed: party 15, win 0.970
+  프렌드: 오지만디아스 Lv.90. 예상 승률 100%, 점수 76.1점(승률, 턴 수, 생존)으로 9명 중 가장 높음. 다음 후보: 타이라노 카게키요 75.5점, 길가메시 74.3점
+  파티: 바꾸지 않고 출격. 100%에 76.1점
+friend of all 9: No.118 Lv.90
+fixed: party 15, win 1.000
   Party 15 goes as it is
 the battle starts
 -- a name that nobody can read, limit 30 and 30, raised [], Ai
@@ -1009,15 +1002,15 @@ the battle starts
 == random 36
 -- 94061501/1, limit null and 50, raised [137], Ai
   Next battle: 강화 퀘스트 잔 다르크(얼터) 1/3 (94061501/1)
-  찾는 프렌드: 사마의(라이네스), 알트리아 캐스터, 쿠쿨칸 등 87.2점에 가까운 서번트
-tabs: All, Rider, Assassin
-  Found somebody as good as that
-  프렌드: 쿠쿨칸 Lv.90. 예상 승률 98%, 점수 88.9점(승률, 턴 수, 생존)
-  파티: 그대로 둠. 지금 파티는 98%에 88.9점, 새로 짜면 98%에 90.9점
-friend at once: No.373 Lv.90
-kept: party 15, win 0.982
-  Party 15 is the right one already
-party 15 has No.403 Lv.80, No.129 Lv.80, No.430 Lv.80, No.125 Lv.80
+  찾는 프렌드: 스카사하=스카디, 스카사하=스카디, 멀린 등 94.2점에 가까운 서번트
+tabs: All, Extra, Assassin
+  프렌드: 쿠쿨칸 Lv.90. 예상 승률 100%, 점수 93.9점(승률, 턴 수, 생존)
+  파티: 바꿈. 지금 파티는 100%에 88.8점, 새로 짜면 100%에 93.9점
+friend of all 1: No.373 Lv.90
+changed: party 15, win 1.000, now 1.000
+  The party in the game is another one: place 1 has No.403; place 2 has No.129; place 4 has No.430; place 5 has No.125; missing: No.403 + CE 1596 with all limit breaks, No.299 + CE 1474 with all limit breaks, No.147 + CE 1126 with all limit breaks, No.423 + CE 48 with all limit breaks, No.358 + CE 67 with all limit breaks
+  Putting the chosen party into party 15: No.403, No.299, No.147, No.423, No.358
+party 15 has No.403 Lv.80 + CE 1596 full, No.423 Lv.70, No.125 Lv.80, No.257 Lv.70, No.1 Lv.1
 the battle starts
 == random 37
 -- 94059001/1, limit 200 and 200, raised [], Own(number=3)
@@ -1039,68 +1032,65 @@ looking at party null
   The party of the game was seen: 야마나미 케이스케, 스루드
 back to the friends
   Next battle: 엘론드 회의 1/3 (1000516/1)
-  찾는 프렌드: 멜뤼진, 이부키도지, 여교황 요한나 등 79.7점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 빛의 코얀스카야 등 88.9점에 가까운 서번트
 tabs: All, Extra, Archer
-  프렌드: 보이저 Lv.90. 예상 승률 53%, 점수 58.9점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 이리야스필 폰 아인츠베른 40.4점
-  파티: 바꾸지 않고 출격. 53%에 58.9점
+  프렌드: 보이저 Lv.90. 예상 승률 100%, 점수 84.3점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 이리야스필 폰 아인츠베른 78.2점
+  파티: 바꾸지 않고 출격. 100%에 84.3점
 friend of all 2: No.281 Lv.90
-fixed: party null, win 0.532
+fixed: party null, win 1.000
   The party of the game goes as it is
 the battle starts
 it has lost 1000516/1
 -- 1000516/1, limit 50 and 50, raised [], Shown
   Next quest: 엘론드 회의 1
   Next battle: 엘론드 회의 1/3 (1000516/1)
-  찾는 프렌드: 멜뤼진, 이부키도지, 여교황 요한나 등 79.7점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 빛의 코얀스카야 등 88.9점에 가까운 서번트
 tabs: All, Extra, Archer
-  프렌드: 보이저 Lv.90. 예상 승률 53%, 점수 58.9점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 이리야스필 폰 아인츠베른 40.4점
-  파티: 바꾸지 않고 출격. 53%에 58.9점
+  프렌드: 보이저 Lv.90. 예상 승률 100%, 점수 84.3점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 이리야스필 폰 아인츠베른 78.2점
+  파티: 바꾸지 않고 출격. 100%에 84.3점
 friend of all 2: No.281 Lv.90
-fixed: party null, win 0.532
+fixed: party null, win 1.000
   The party in the game is another one: place 1 has No.432; place 2 has No.365; missing: No.363, No.359
   The party of the game was seen: 리처드 1세, 호연작
 back to the friends
   Next battle: 엘론드 회의 1/3 (1000516/1)
-  찾는 프렌드: 쿠쿨칸, 테스카틀리포카, 멜뤼진 등 86.3점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 스카사하=스카디, 비의 마녀 토네리코 등 90.8점에 가까운 서번트
 tabs: All, Extra, Archer
-  프렌드: 보이저 Lv.90. 예상 승률 67%, 점수 65.0점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 이리야스필 폰 아인츠베른 56.1점
-  파티: 바꾸지 않고 출격. 67%에 65.0점
+  프렌드: 보이저 Lv.90. 예상 승률 100%, 점수 83.9점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 이리야스필 폰 아인츠베른 76.8점
+  파티: 바꾸지 않고 출격. 100%에 83.9점
 friend of all 2: No.281 Lv.90
-fixed: party null, win 0.670
+fixed: party null, win 1.000
   The party of the game goes as it is
 the battle starts
 No.5 is raised
 -- 94040505/1, limit 50 and 50, raised [5], Shown
   Next battle: 강화 퀘스트 이스칸다르 1/3 (94040505/1)
-  찾는 프렌드: 타케다 하루노부, 네모, 오지만디아스 등 32.4점에 가까운 서번트
+  찾는 프렌드: 멜뤼진, 레오나르도 다 빈치, 스카사하=스카디 등 80.8점에 가까운 서번트
 tabs: All, Rider, Saber
-  Found somebody as good as that
-  프렌드: 이반 뇌제 Lv.101. 예상 승률 27%, 점수 33.9점(승률, 턴 수, 생존)
-  파티: 바꾸지 않고 출격. 27%에 33.9점
-friend at once: No.205 Lv.101
-fixed: party null, win 0.275
+  프렌드: 이반 뇌제 Lv.101. 예상 승률 100%, 점수 77.9점(승률, 턴 수, 생존)
+  파티: 바꾸지 않고 출격. 100%에 77.9점
+friend of all 1: No.205 Lv.101
+fixed: party null, win 0.995
   The party of the game goes as it is
 the battle starts
 -- again
   Next battle: 강화 퀘스트 이스칸다르 1/3 (94040505/1)
-  찾는 프렌드: 타케다 하루노부, 네모, 오지만디아스 등 32.4점에 가까운 서번트
+  찾는 프렌드: 멜뤼진, 레오나르도 다 빈치, 스카사하=스카디 등 80.8점에 가까운 서번트
 tabs: All, Rider, Extra
-  Found somebody as good as that
-  프렌드: 이반 뇌제 Lv.101. 예상 승률 27%, 점수 33.9점(승률, 턴 수, 생존)
-  파티: 바꾸지 않고 출격. 27%에 33.9점
-friend at once: No.205 Lv.101
+  프렌드: 이반 뇌제 Lv.101. 예상 승률 100%, 점수 77.9점(승률, 턴 수, 생존)
+  파티: 바꾸지 않고 출격. 100%에 77.9점
+friend of all 1: No.205 Lv.101
 == random 39
 -- 3000316/1, limit 15 and 15, raised [263, 236], Ai
   Next quest: 백대의 과객 1
   No party was chosen for 백대의 과객 1/2: The account has too few servants for a party that costs at most 15
   Next battle: 백대의 과객 1/2 (3000316/1)
-  찾는 프렌드: 비의 마녀 토네리코, 아무르[카렌], 알트리아 캐스터 등 4.4점에 가까운 서번트
-tabs: All, Caster, Berserker
-  Found somebody as good as that
-  프렌드: 이리야스필 폰 아인츠베른 Lv.90. 예상 승률 1%, 점수 3.9점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 멜트릴리스 3.6점, 제갈공명(엘멜로이 2세) 3.5점
-  파티: 바꾸지 않고 출격. 1%에 3.9점
-friend at once: No.136 Lv.90
-fixed: party 15, win 0.011
+  찾는 프렌드: 비의 마녀 토네리코, 쿠온지 아리스, 이즈모노 오쿠니 등 20.4점에 가까운 서번트
+tabs: All, Caster, Archer
+  프렌드: 스카사하=스카디 Lv.90. 예상 승률 0%, 점수 3.0점(승률, 턴 수, 생존)으로 14명 중 가장 높음. 다음 후보: 알트리아 펜드래곤 2.1점, 이리야스필 폰 아인츠베른 2.1점
+  파티: 바꾸지 않고 출격. 0%에 3.0점
+friend of all 14: No.357 Lv.90
+fixed: party 15, win 0.001
   Party 15 goes as it is
 the battle starts
 -- 3002508/1, limit 15 and 15, raised [263, 236], Ai
@@ -1117,53 +1107,51 @@ the battle starts
 -- 1000403/1, limit 50 and 50, raised [], Ai
   Next quest: 마무는 비웃는다 1
   Next battle: 마무는 비웃는다 1/4 (1000403/1)
-  찾는 프렌드: 쿠온지 아리스, 여교황 요한나, 멜뤼진 등 83.9점에 가까운 서번트
-tabs: All, Caster, Saber
-  Found somebody as good as that
-  프렌드: 료기 시키 Lv.90. 예상 승률 98%, 점수 87.2점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 셰에라자드 87.0점, 카츠시카 호쿠사이 85.1점
-  파티: 바꿈. 지금 파티는 86%에 78.7점, 새로 짜면 98%에 87.2점
-friend at once: No.91 Lv.90
-changed: party 15, win 0.981, now 0.857
-  The party in the game is another one: place 2 has No.87 + CE 1474; missing: No.104 + CE 1474 with all limit breaks, No.87
-  Putting the chosen party into party 15: No.104, No.303, No.1, No.87
-party 15 has No.104 Lv.15 + CE 1474 full, No.303 Lv.42, No.1 Lv.23, No.87 Lv.46
+  찾는 프렌드: 비의 마녀 토네리코, 쿠쿨칸, 쿠온지 아리스 등 89.8점에 가까운 서번트
+tabs: All, Extra, Berserker
+  프렌드: 판타즈문 Lv.90. 예상 승률 100%, 점수 83.2점(승률, 턴 수, 생존)으로 8명 중 가장 높음. 다음 후보: 료기 시키 81.3점, 아무르[카렌] 80.5점
+  파티: 그대로 둠. 지금 파티는 100%에 83.2점, 새로 짜면 100%에 83.2점
+friend of all 8: No.431 Lv.90
+  The friend who was chosen is not in the list any more, so the party of before goes
+fixed: party 15, win ?
+  Party 15 goes as it is
 the battle starts
 == random 41
 -- 91100601/1, limit 50 and 50, raised [428], Ai
   Next battle: 만남의 꽃다발 1/2 (91100601/1)
-  찾는 프렌드: 쿠 훌린(얼터), 알트리아 캐스터, 잔 다르크(얼터) 등 83.9점에 가까운 서번트
-tabs: All, Rider, Berserker
-  Found somebody as good as that
-  프렌드: 사마의(라이네스) Lv.90. 예상 승률 97%, 점수 83.3점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 블라드 3세 82.5점, 아시야 도만 80.5점
+  찾는 프렌드: 레오나르도 다 빈치, 우에스기 켄신, 수수께끼의 대행자 C.I.E.L 등 88.9점에 가까운 서번트
+tabs: All, Extra, Rider
+  프렌드: 아시야 도만 Lv.88. 예상 승률 99%, 점수 84.0점(승률, 턴 수, 생존)으로 11명 중 가장 높음. 다음 후보: 히비키&치카기 83.9점, 리처드 1세 83.4점
   파티: 이 전투에 맞춰 새로 짬
-friend at once: No.241 Lv.90
-changed: party 15, win 0.971, now ?
-  The party in the game is another one: place 2 has No.164 + CE 428; missing: No.164, No.80, No.43, No.1
-  Putting the chosen party into party 15: No.164, No.108, No.80, No.43, No.1
-party 15 has No.164 Lv.90, No.108 Lv.80, No.80 Lv.70, No.43 Lv.70, No.1 Lv.20
+friend of all 11: No.297 Lv.88
+changed: party 15, win 0.986, now ?
+  The party in the game is another one: place 2 has No.164 + CE 428; missing: No.385, No.80, No.43, No.1
+  Putting the chosen party into party 15: No.108, No.385, No.80, No.43, No.1
+party 15 has No.108 Lv.80, No.385 Lv.20, No.80 Lv.70, No.43 Lv.70, No.1 Lv.20
 the battle starts
 it has lost 91600901/1
 -- 91600901/1, limit 50 and 50, raised [428], Ai
   Next battle: 그래서 나는, 나로서 여기에서 죽는다 (91600901/1)
-  찾는 프렌드: 빛의 코얀스카야, 테스카틀리포카, 쿠쿨칸 등 87.3점에 가까운 서번트
+  찾는 프렌드: 빛의 코얀스카야, 스카사하=스카디, 테스카틀리포카 등 90.2점에 가까운 서번트
 tabs: All, Assassin, Archer
-  프렌드: 제임스 모리어티 Lv.112. 예상 승률 98%, 점수 85.4점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 현장 삼장 74.8점
+  프렌드: 제임스 모리어티 Lv.112. 예상 승률 100%, 점수 90.7점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 현장 삼장 77.8점
   파티: 이 전투에 맞춰 새로 짬
 friend of all 2: No.346 Lv.112
-changed: party 15, win 0.980, now ?
-  The party in the game is another one: place 1 has No.164; place 2 has No.108; missing: No.164 + CE 34 with all limit breaks, No.304
-  Putting the chosen party into party 15: No.164, No.304, No.80, No.43, No.1
-party 15 has No.164 Lv.90 + CE 34 full, No.304 Lv.70, No.80 Lv.70, No.43 Lv.70, No.1 Lv.20
+changed: party 15, win 0.999, now ?
+  The party in the game is another one: place 1 has No.108; missing: No.304
+  Putting the chosen party into party 15: No.304, No.385, No.80, No.43, No.1
+party 15 has No.304 Lv.70, No.385 Lv.20, No.80 Lv.70, No.43 Lv.70, No.1 Lv.20
 the battle starts
 -- 91600901/1, limit 50 and 50, raised [428], Ai
   Next battle: 그래서 나는, 나로서 여기에서 죽는다 (91600901/1)
-  찾는 프렌드: 빛의 코얀스카야, 테스카틀리포카, 쿠쿨칸 등 87.3점에 가까운 서번트
+  찾는 프렌드: 빛의 코얀스카야, 스카사하=스카디, 테스카틀리포카 등 90.2점에 가까운 서번트
 tabs: All, Assassin, Archer
-  프렌드: 모드레드 Lv.90. 예상 승률 98%, 점수 83.7점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 미나모토노 라이코 81.7점
+  프렌드: 모드레드 Lv.90. 예상 승률 100%, 점수 86.0점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 미나모토노 라이코 84.9점
   파티: 이 전투에 맞춰 새로 짬
 friend of all 2: No.76 Lv.90
-changed: party 15, win 0.977, now ?
-  Party 15 is the right one already
+changed: party 15, win 0.998, now ?
+  The party in the game is another one: place 2 has No.385; missing: No.164 + CE 34 with all limit breaks
+  Putting the chosen party into party 15: No.164, No.304, No.80, No.43, No.1
 party 15 has No.164 Lv.90 + CE 34 full, No.304 Lv.70, No.80 Lv.70, No.43 Lv.70, No.1 Lv.20
 the battle starts
 == random 42
@@ -1179,12 +1167,12 @@ it has lost 1000715/5
 -- 1000715/5, limit null and 200, raised [175, 31, 228], Own(number=3)
   Next quest: 결전
   Next battle: 결전 5/6 (1000715/5)
-  찾는 프렌드: 수수께끼의 대행자 C.I.E.L, 셋쇼인 키아라, 아키타입 : 어스 등 56.0점에 가까운 서번트
+  찾는 프렌드: 수수께끼의 대행자 C.I.E.L, BB, 셋쇼인 키아라 등 91.0점에 가까운 서번트
 tabs: All, Extra, Berserker
-  프렌드: 요정기사 트리스탄 Lv.77. 예상 승률 27%, 점수 34.5점(승률, 턴 수, 생존)으로 23명 중 가장 높음. 다음 후보: 위대한 석상신 27.5점, 쿠쿨칸 23.9점
-  파티: 바꾸지 않고 출격. 27%에 34.5점
-friend of all 23: No.311 Lv.77
-fixed: party 3, win 0.267
+  프렌드: 위대한 석상신 Lv.90. 예상 승률 89%, 점수 79.0점(승률, 턴 수, 생존)으로 23명 중 가장 높음. 다음 후보: 쿠쿨칸 71.6점, 카즈라드롭 68.2점
+  파티: 바꾸지 않고 출격. 89%에 79.0점
+friend of all 23: No.244 Lv.90
+fixed: party 3, win 0.893
   Party 3 goes as it is
 the battle starts
 -- again
@@ -1203,34 +1191,33 @@ it has lost 3000118/2
 -- 3000118/2, limit 50 and 50, raised [], Own(number=3)
   Next quest: 벌목과 채굴과 건축과 2
   Next battle: 벌목과 채굴과 건축과 2/2 (3000118/2)
-  찾는 프렌드: 이즈모노 오쿠니, 쿠온지 아리스, 비의 마녀 토네리코 등 9.7점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 쿠온지 아리스, 이즈모노 오쿠니 등 50.8점에 가까운 서번트
 tabs: All, Caster, Extra
-  Found somebody as good as that
-  프렌드: 이즈모노 오쿠니 Lv.94. 예상 승률 7%, 점수 10.4점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 알트리아 펜드래곤 5.4점, 양귀비 4.4점
-  파티: 바꾸지 않고 출격. 7%에 10.4점
-friend at once: No.327 Lv.94
-fixed: party 3, win 0.072
+  프렌드: 이즈모노 오쿠니 Lv.94. 예상 승률 43%, 점수 49.0점(승률, 턴 수, 생존)으로 30명 중 가장 높음. 다음 후보: 카즈라드롭 19.3점, 이리야스필 폰 아인츠베른 17.9점
+  파티: 바꾸지 않고 출격. 43%에 49.0점
+friend of all 30: No.327 Lv.94
+fixed: party 3, win 0.427
   Party 3 goes as it is
 the battle starts
 -- 91602701/1, limit 50 and 50, raised [], Own(number=3)
   Next battle: 여제 VS 1/5 (91602701/1)
-  찾는 프렌드: 멜트릴리스, 슈퍼 버니언, 카즈라드롭 등 26.2점에 가까운 서번트
+  찾는 프렌드: 카즈라드롭, 쿠쿨칸, 멜트릴리스 등 49.1점에 가까운 서번트
 tabs: All, Extra, Assassin
   Found somebody as good as that
-  프렌드: 멜트릴리스 Lv.90. 예상 승률 21%, 점수 26.2점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 테스카틀리포카 5.6점, 이리야스필 폰 아인츠베른 5.1점
-  파티: 바꾸지 않고 출격. 21%에 26.2점
-friend at once: No.163 Lv.90
-fixed: party 3, win 0.206
+  프렌드: 카즈라드롭 Lv.90. 예상 승률 37%, 점수 49.1점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 쿠쿨칸 46.8점, 무라사키 시키부 8.1점
+  파티: 바꾸지 않고 출격. 37%에 49.1점
+friend at once: No.426 Lv.90
+fixed: party 3, win 0.373
   Party 3 goes as it is
 the battle starts
 -- again
   Next battle: 여제 VS 1/5 (91602701/1)
-  찾는 프렌드: 멜트릴리스, 슈퍼 버니언, 카즈라드롭 등 26.2점에 가까운 서번트
+  찾는 프렌드: 카즈라드롭, 쿠쿨칸, 멜트릴리스 등 49.1점에 가까운 서번트
 tabs: All, Extra, Saber
   Found somebody as good as that
-  프렌드: 멜트릴리스 Lv.90. 예상 승률 21%, 점수 26.2점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 테스카틀리포카 5.6점, 이리야스필 폰 아인츠베른 5.1점
-  파티: 바꾸지 않고 출격. 21%에 26.2점
-friend at once: No.163 Lv.90
+  프렌드: 카즈라드롭 Lv.90. 예상 승률 37%, 점수 49.1점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 쿠쿨칸 46.8점, 무라사키 시키부 8.1점
+  파티: 바꾸지 않고 출격. 37%에 49.1점
+friend at once: No.426 Lv.90
 == random 44
 -- a name that nobody can read, limit 100 and 50, raised [346], Own(number=3)
   The next quest is not one of those that are known, so no party is chosen for it
@@ -1267,55 +1254,55 @@ the battle starts
 -- 1000108/1, limit null and 75, raised [177, 278], Ai
   Next quest: 거룡 습격 1
   Next battle: 거룡 습격 1/4 (1000108/1)
-  찾는 프렌드: 아시야 도만, 스카사하=스카디, 빛의 코얀스카야 등 91.7점에 가까운 서번트
-tabs: All, Extra, Berserker
+  찾는 프렌드: 테스카틀리포카, 카즈라드롭, 아시야 도만 등 89.0점에 가까운 서번트
+tabs: All, Extra, Assassin
   Found somebody as good as that
-  프렌드: 테스카틀리포카 Lv.40. 예상 승률 99%, 점수 91.2점(승률, 턴 수, 생존). 점수가 거의 같아서 서포터를 먼저 고름. 다른 후보: 암굴왕 몽테크리스토 90.7점, 완지나 90.6점
-  파티: 바꿈. 지금 파티는 99%에 91.5점, 새로 짜면 99%에 91.2점. 방금 키운 니토크리스 출전
-friend at once: No.371 Lv.40
-changed: party 15, win 0.987, now 0.987
-  The party in the game is another one: place 1 has No.244; place 2 has No.401; place 4 has No.364; place 5 has No.1; missing: No.364, No.361, No.304, No.177, No.37
-  Putting the chosen party into party 15: No.364, No.361, No.304, No.177, No.37
-party 15 has No.364 Lv.90, No.361 Lv.50, No.304 Lv.50, No.177 Lv.50, No.37 Lv.50
+  프렌드: 카즈라드롭 Lv.90. 예상 승률 100%, 점수 90.8점(승률, 턴 수, 생존)으로 4명 중 가장 높음. 다음 후보: 쿠온지 아리스 87.6점, 시토나이 85.0점
+  파티: 바꿈. 지금 파티는 100%에 88.7점, 새로 짜면 100%에 90.8점. 방금 키운 니토크리스 출전
+friend at once: No.426 Lv.90
+changed: party 15, win 1.000, now 1.000
+  The party in the game is another one: place 1 has No.244; place 2 has No.401; place 4 has No.364; place 5 has No.1; missing: No.364, No.304, No.177, No.285, No.37
+  Putting the chosen party into party 15: No.364, No.304, No.177, No.285, No.37
+party 15 has No.364 Lv.90, No.304 Lv.50, No.177 Lv.50, No.285 Lv.90, No.37 Lv.50
 the battle starts
 == random 46
 -- 93000106/1, limit null and 75, raised [221, 11], Ai
   Next battle: 칼날의 거리 1/3 (93000106/1)
-  찾는 프렌드: 스카사하=스카디, 빛의 코얀스카야, 쿠쿨칸 등 91.5점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 빛의 코얀스카야, 쿠쿨칸 등 91.6점에 가까운 서번트
 tabs: All, Extra, Assassin
   Found somebody as good as that
-  프렌드: 알트리아 캐스터 Lv.100. 예상 승률 99%, 점수 91.5점(승률, 턴 수, 생존). 점수가 거의 같아서 서포터를 먼저 고름. 다른 후보: 레오나르도 다 빈치 91.8점, 킹프로테아 91.5점
-  파티: 바꿈. 지금 파티는 97%에 89.2점, 새로 짜면 99%에 91.5점
-friend at once: No.284 Lv.100
-changed: party 15, win 0.986, now 0.973
-  The party in the game is another one: place 1 has No.233; place 2 has No.63; missing: No.218 + CE 261 with all limit breaks, No.402 + CE 1474 with all limit breaks, No.198 + CE 40 with all limit breaks, No.177 + CE 40 with all limit breaks, No.308 + CE 67 with all limit breaks
-  Putting the chosen party into party 15: No.218, No.402, No.198, No.177, No.308
-party 15 has No.218 Lv.90 + CE 261 full, No.389 Lv.50 + CE 40 full, No.402 Lv.90, No.53 Lv.80, No.1 Lv.1
+  프렌드: 레오나르도 다 빈치 Lv.90. 예상 승률 100%, 점수 91.3점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 알트리아 캐스터 88.2점, 킹프로테아 89.7점
+  파티: 바꿈. 지금 파티는 100%에 84.2점, 새로 짜면 100%에 91.3점
+friend at once: No.253 Lv.90
+changed: party 15, win 1.000, now 1.000
+  The party in the game is another one: place 1 has No.233; place 2 has No.63; missing: No.402 + CE 261 with all limit breaks, No.233 + CE 1474 with all limit breaks, No.198 + CE 40 with all limit breaks, No.177 + CE 40 with all limit breaks, No.389 + CE 67 with all limit breaks
+  Putting the chosen party into party 15: No.402, No.233, No.198, No.177, No.389
+party 15 has No.402 Lv.90 + CE 261 full, No.233 Lv.90 + CE 1474 full, No.198 Lv.70, No.53 Lv.80, No.1 Lv.1
 the battle starts
 == random 47
 -- 1000111/3, limit 100 and 100, raised [], Ai
   Next quest: 세례영창
   Next battle: 세례영창 3/4 (1000111/3)
-  찾는 프렌드: 프톨레마이오스, 세이 쇼나곤, 마리 앙투아네트(얼터) 등 89.6점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 멜뤼진, 이부키도지 등 84.2점에 가까운 서번트
 tabs: All, Extra, Archer
-  Found somebody as good as that
-  프렌드: 자크 드 몰레 Lv.105. 예상 승률 98%, 점수 89.0점(승률, 턴 수, 생존)으로 3명 중 가장 높음. 다음 후보: 로물루스=퀴리누스 87.4점, 디오스쿠로이 86.9점
+  프렌드: 자크 드 몰레 Lv.105. 예상 승률 100%, 점수 79.5점(승률, 턴 수, 생존)으로 3명 중 가장 높음. 다음 후보: 디오스쿠로이 73.0점, 로물루스=퀴리누스 72.5점
   파티: 이 전투에 맞춰 새로 짬
-friend at once: No.324 Lv.105
-changed: party 15, win 0.983, now ?
+friend of all 3: No.324 Lv.105
+changed: party 15, win 1.000, now ?
   The party in the game is another one: place 1 has No.10; place 2 has No.24; place 4 has No.327 + CE 62; place 5 has No.1; missing: No.327 + CE 34, No.10 + CE 67, No.1 + CE 62 with all limit breaks, No.24 + CE 683 with all limit breaks
   Somebody has changed party 15, so that one counts as the party of now
-  파티: 그대로 둠. 지금 파티는 98%에 84.6점, 새로 짜면 98%에 89.0점
-kept: party 15, win 0.978
-party 15 has No.10 Lv.47, No.24 Lv.34, No.327 Lv.7 + CE 62 full, No.1 Lv.2
+  파티: 바꿈. 지금 파티는 100%에 74.0점, 새로 짜면 100%에 79.5점
+changed: party 15, win 1.000, now 1.000
+  Putting the chosen party into party 15: No.327, No.10, No.1, No.24
+party 15 has No.327 Lv.7 + CE 34, No.10 Lv.47 + CE 67, No.1 Lv.2 + CE 62 full, No.24 Lv.34 + CE 683 full
 the battle starts
 No.327 is raised
 it has lost 93000306/1
 -- 93000306/1, limit 100 and 100, raised [327], Ai
   Next battle: 용들의 낙원 1/3 (93000306/1)
-  찾는 프렌드: 빛의 코얀스카야, 테스카틀리포카, 멜뤼진 등 85.9점에 가까운 서번트
+  찾는 프렌드: 테스카틀리포카, 카즈라드롭, 빛의 코얀스카야 등 85.6점에 가까운 서번트
 tabs: All, Assassin, Saber
-  프렌드: 자크 드 몰레 Lv.105. 예상 승률 94%, 점수 81.2점(승률, 턴 수, 생존)으로 3명 중 가장 높음. 다음 후보: 로물루스=퀴리누스 80.2점, 디오스쿠로이 76.6점
+  프렌드: 자크 드 몰레 Lv.105. 예상 승률 100%, 점수 78.3점(승률, 턴 수, 생존)으로 3명 중 가장 높음. 다음 후보: 로물루스=퀴리누스 72.2점, 디오스쿠로이 68.2점
   파티: 이 전투에 맞춰 새로 짬
 friend of all 3: No.324 Lv.105
   The friend who was chosen is not in the list any more, so the party of before goes
@@ -1326,7 +1313,9 @@ No.1 is raised
 it has lost nothing known
 -- nothing known, limit 100 and 100, raised [327, 1], Ai
   Nothing is known about the enemies of this quest, so no party is chosen for it
-tabs: nobody knows
+  Looking for a supporter for the QUICK Noble Phantasm of 이즈모노 오쿠니: 스카사하=스카디, 스카사하=스카디, 사마의(라이네스)
+tabs: Caster, Extra, All
+friend of all 14: nobody
 fixed: party 15, win ?
   Party 15 goes as it is
 the battle starts
@@ -1339,24 +1328,24 @@ party 3 is No.222 Lv.13, No.1 Lv.32, No.323 Lv.27, No.56 Lv.26
   Party 3 was seen: 수수께끼의 히로인 XX, 마슈 키리에라이트, 세이 쇼나곤, 키요히메
 back to the friends
   Next battle: 태양왕의 만찬(1/2) 2/2 (1000603/2)
-  찾는 프렌드: 네모, 오지만디아스, 케찰코아틀 등 42.5점에 가까운 서번트
+  찾는 프렌드: 오지만디아스, 케찰코아틀, 네모 등 68.0점에 가까운 서번트
 tabs: All, Rider, Archer
-  프렌드: 이반 뇌제 Lv.90. 예상 승률 10%, 점수 20.2점(승률, 턴 수, 생존)으로 22명 중 가장 높음. 다음 후보: 잔 다르크 14.0점, 셋쇼인 키아라 11.8점
-  파티: 바꾸지 않고 출격. 10%에 20.2점
+  프렌드: 이반 뇌제 Lv.90. 예상 승률 64%, 점수 53.1점(승률, 턴 수, 생존)으로 22명 중 가장 높음. 다음 후보: 마나난 막 리르[바제트] 33.7점, 브리트라 30.0점
+  파티: 바꾸지 않고 출격. 64%에 53.1점
 friend of all 22: No.205 Lv.90
-fixed: party 3, win 0.096
+fixed: party 3, win 0.642
   Party 3 goes as it is
 the battle starts
 No.38 is raised
 -- 1000603/2, limit 75 and 75, raised [38], Own(number=3)
   Next quest: 태양왕의 만찬(1/2) 2
   Next battle: 태양왕의 만찬(1/2) 2/2 (1000603/2)
-  찾는 프렌드: 네모, 오지만디아스, 케찰코아틀 등 42.5점에 가까운 서번트
+  찾는 프렌드: 오지만디아스, 케찰코아틀, 네모 등 68.0점에 가까운 서번트
 tabs: All, Rider, Extra
-  프렌드: 잔 다르크(얼터) Lv.90. 예상 승률 5%, 점수 12.7점(승률, 턴 수, 생존)으로 12명 중 가장 높음. 다음 후보: 타이라노 카게키요 11.0점, 사카타 킨토키 10.4점
-  파티: 바꾸지 않고 출격. 5%에 12.7점
-friend of all 12: No.106 Lv.90
-fixed: party 3, win 0.053
+  프렌드: 타이라노 카게키요 Lv.90. 예상 승률 30%, 점수 28.5점(승률, 턴 수, 생존)으로 12명 중 가장 높음. 다음 후보: 네로 클라우디우스 25.6점, 잔 다르크(얼터) 22.0점
+  파티: 바꾸지 않고 출격. 30%에 28.5점
+friend of all 12: No.303 Lv.90
+fixed: party 3, win 0.298
   Party 3 goes as it is
 the battle starts
 == random 49
@@ -1382,13 +1371,12 @@ the battle starts
 -- 94059780/1, limit 15 and 15, raised [], Ai
   No party was chosen for 강화 퀘스트 아사가미 후지노 1/3: The account has too few servants for a party that costs at most 15
   Next battle: 강화 퀘스트 아사가미 후지노 1/3 (94059780/1)
-  찾는 프렌드: 쿠쿨칸, 빛의 코얀스카야, 멀린 등 87.5점에 가까운 서번트
-tabs: All, Extra, Saber
-  Found somebody as good as that
-  프렌드: 사마의(라이네스) Lv.90. 예상 승률 98%, 점수 84.7점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 제갈공명(엘멜로이 2세) 82.4점, 애비게일 윌리엄스 83.6점
-  파티: 바꾸지 않고 출격. 98%에 84.7점
-friend at once: No.241 Lv.90
-fixed: party 15, win 0.983
+  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 자크 드 몰레 등 81.0점에 가까운 서번트
+tabs: All, Extra, Archer
+  프렌드: 스카사하=스카디 Lv.90. 예상 승률 100%, 점수 74.2점(승률, 턴 수, 생존)으로 14명 중 가장 높음. 다음 후보: 애비게일 윌리엄스 72.8점, 안드로메다 71.6점
+  파티: 바꾸지 않고 출격. 100%에 74.2점
+friend of all 14: No.357 Lv.90
+fixed: party 15, win 0.999
   Party 15 goes as it is
 the battle starts
 No.258 is raised
@@ -1396,23 +1384,21 @@ it has lost 94059780/1
 -- 94059780/1, limit 15 and 15, raised [258], Ai
   No party was chosen for 강화 퀘스트 아사가미 후지노 1/3: The account has too few servants for a party that costs at most 15
   Next battle: 강화 퀘스트 아사가미 후지노 1/3 (94059780/1)
-  찾는 프렌드: 쿠쿨칸, 빛의 코얀스카야, 멀린 등 87.5점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 자크 드 몰레 등 81.0점에 가까운 서번트
 tabs: All, Extra, Caster
-  Found somebody as good as that
-  프렌드: 사마의(라이네스) Lv.90. 예상 승률 98%, 점수 84.7점(승률, 턴 수, 생존). 점수가 거의 같아서 서포터를 먼저 고름. 다른 후보: 스페이스 이슈타르 85.0점, 알트리아 펜드래곤 84.2점
-  파티: 바꾸지 않고 출격. 98%에 84.7점
-friend at once: No.241 Lv.90
-fixed: party 15, win 0.983
+  프렌드: 이부키도지 Lv.112. 예상 승률 100%, 점수 77.2점(승률, 턴 수, 생존)으로 30명 중 가장 높음. 다음 후보: 암굴왕 76.1점, 테스카틀리포카 74.7점
+  파티: 바꾸지 않고 출격. 100%에 77.2점
+friend of all 30: No.355 Lv.112
+fixed: party 15, win 0.999
   Party 15 goes as it is
 the battle starts
 -- again
   Next battle: 강화 퀘스트 아사가미 후지노 1/3 (94059780/1)
-  찾는 프렌드: 쿠쿨칸, 빛의 코얀스카야, 멀린 등 87.5점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 자크 드 몰레 등 81.0점에 가까운 서번트
 tabs: All, Extra, Caster
-  Found somebody as good as that
-  프렌드: 사마의(라이네스) Lv.90. 예상 승률 98%, 점수 84.7점(승률, 턴 수, 생존). 점수가 거의 같아서 서포터를 먼저 고름. 다른 후보: 스페이스 이슈타르 85.0점, 알트리아 펜드래곤 84.2점
-  파티: 바꾸지 않고 출격. 98%에 84.7점
-friend at once: No.241 Lv.90
+  프렌드: 이부키도지 Lv.112. 예상 승률 100%, 점수 77.2점(승률, 턴 수, 생존)으로 30명 중 가장 높음. 다음 후보: 암굴왕 76.1점, 테스카틀리포카 74.7점
+  파티: 바꾸지 않고 출격. 100%에 77.2점
+friend of all 30: No.355 Lv.112
 == random 51
 -- 912300301/1, limit 50 and 50, raised [], Ai
   Watcher from far(near) side- 1/3 only allows certain servants, so the party of the game goes
@@ -1422,16 +1408,15 @@ it has lost 4000319/4
 -- 4000319/4, limit 50 and 50, raised [], Ai
   Next quest: 사람대왕・섬멸요수
   Next battle: 사람대왕・섬멸요수 4/8 (4000319/4)
-  찾는 프렌드: 아키타입 : 어스, 수수께끼의 대행자 C.I.E.L, 아무르[카렌] 등 3.6점에 가까운 서번트
-tabs: All, Extra, Archer
-  Found somebody as good as that
-  프렌드: 아오자키 아오코 Lv.90. 예상 승률 1%, 점수 3.3점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 쿠 훌린(얼터) 3.2점, 그레고리 라스푸틴 3.2점
+  찾는 프렌드: 수수께끼의 대행자 C.I.E.L, 아키타입 : 어스, BB 등 2.0점에 가까운 서번트
+tabs: All, Extra, Caster
+  프렌드: 위대한 석상신 Lv.90. 예상 승률 0%, 점수 0.3점(승률, 턴 수, 생존)으로 26명 중 가장 높음. 다음 후보: 비마 0.0점, 마나난 막 리르[바제트] 0.0점
   파티: 이 전투에 맞춰 새로 짬
-friend at once: No.413 Lv.90
-changed: party 15, win 0.011, now ?
-  The party in the game is another one: place 1 has No.25; place 2 has No.121 + CE 261; place 5 has No.112; missing: No.121, No.112, No.25, No.1
-  Putting the chosen party into party 15: No.121, No.112, No.140, No.25, No.1
-party 15 has No.121 Lv.23, No.112 Lv.21, No.140 Lv.8, No.25 Lv.24, No.1 Lv.32
+friend of all 26: No.244 Lv.90
+changed: party 15, win 0.000, now ?
+  The party in the game is another one: place 2 has No.121 + CE 261; place 5 has No.112; missing: No.112, No.121, No.1
+  Putting the chosen party into party 15: No.112, No.25, No.121, No.140, No.1
+party 15 has No.112 Lv.21, No.25 Lv.24, No.121 Lv.23, No.140 Lv.8, No.1 Lv.32
 the battle starts
 -- again
 tabs: nobody knows
@@ -1484,16 +1469,16 @@ the battle starts
 -- 1000704/2, limit null and 30, raised [], Ai
   Next quest: 일하는 우루크 백성 2
   Next battle: 일하는 우루크 백성 2/6 (1000704/2)
-  찾는 프렌드: 쿠쿨칸, 에레쉬키갈, 멜뤼진 등 77.7점에 가까운 서번트
-tabs: All, Extra, Berserker
-  프렌드: 이부키도지 Lv.106. 예상 승률 75%, 점수 66.3점(승률, 턴 수, 생존)으로 17명 중 가장 높음. 다음 후보: 카마 66.2점, 라바/티아마트 65.6점
+  찾는 프렌드: 쿠쿨칸, 자크 드 몰레, 에레쉬키갈 등 73.3점에 가까운 서번트
+tabs: All, Lancer, Berserker
+  프렌드: 이부키도지 Lv.106. 예상 승률 93%, 점수 64.9점(승률, 턴 수, 생존)으로 17명 중 가장 높음. 다음 후보: 카마 61.7점, 이슈타르 57.9점
   파티: 이 전투에 맞춰 새로 짬
 friend of all 17: No.299 Lv.106
-changed: party 15, win 0.752, now ?
+changed: party 15, win 0.935, now ?
   The party in the game is another one: place 1 has No.43; place 2 has No.1; place 5 has No.366; missing: No.14 + CE 185 with all limit breaks, No.43 + CE 185, No.366 + CE 185, No.1
   Somebody has changed party 15, so that one counts as the party of now
-  파티: 바꿈. 지금 파티는 19%에 27.7점, 새로 짜면 75%에 66.3점
-changed: party 15, win 0.752, now 0.189
+  파티: 바꿈. 지금 파티는 64%에 52.9점, 새로 짜면 93%에 64.9점
+changed: party 15, win 0.935, now 0.643
   Putting the chosen party into party 15: No.14, No.43, No.366, No.1, No.319
   The chosen party was not put in, so the one of before goes: TooExpensive
 fixed: party 15, win ?
@@ -1517,72 +1502,73 @@ party 3 is No.1 Lv.49, No.164 Lv.28, No.225 Lv.37
   Party 3 was seen: 마슈 키리에라이트, 패션립, 슈텐도지
 back to the friends
   Next battle: 강화 퀘스트 다리우스 3세 1/3 (94052287/1)
-  찾는 프렌드: 쿠쿨칸, 완지나, 멜뤼진 등 83.3점에 가까운 서번트
-tabs: All, Extra, Rider
+  찾는 프렌드: 쿠쿨칸, 완지나, 자크 드 몰레 등 83.8점에 가까운 서번트
+tabs: All, Extra, Caster
   Found somebody as good as that
-  프렌드: 쿠쿨칸 Lv.90. 예상 승률 93%, 점수 83.3점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 쿄쿠테이 바킨 56.0점, 양귀비 55.8점
-  파티: 바꾸지 않고 출격. 93%에 83.3점
+  프렌드: 쿠쿨칸 Lv.90. 예상 승률 100%, 점수 83.8점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 양귀비 61.3점, 쿄쿠테이 바킨 54.4점
+  파티: 바꾸지 않고 출격. 100%에 83.8점
 friend at once: No.373 Lv.90
-fixed: party 3, win 0.935
+fixed: party 3, win 0.996
   Party 3 goes as it is
 the battle starts
 -- again
   Next battle: 강화 퀘스트 다리우스 3세 1/3 (94052287/1)
-  찾는 프렌드: 쿠쿨칸, 완지나, 멜뤼진 등 83.3점에 가까운 서번트
-tabs: All, Extra, Lancer
+  찾는 프렌드: 쿠쿨칸, 완지나, 자크 드 몰레 등 83.8점에 가까운 서번트
+tabs: All, Extra, Caster
   Found somebody as good as that
-  프렌드: 쿠쿨칸 Lv.90. 예상 승률 93%, 점수 83.3점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 쿄쿠테이 바킨 56.0점, 양귀비 55.8점
-  파티: 바꾸지 않고 출격. 93%에 83.3점
+  프렌드: 쿠쿨칸 Lv.90. 예상 승률 100%, 점수 83.8점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 양귀비 61.3점, 쿄쿠테이 바킨 54.4점
+  파티: 바꾸지 않고 출격. 100%에 83.8점
 friend at once: No.373 Lv.90
 == random 56
 -- 1000110/2, limit 100 and 100, raised [252, 108], Ai
   Next quest: 성스러운 자
   Next battle: 성스러운 자 4/5 (1000110/4)
-  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 자크 드 몰레 등 91.7점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 스카사하=스카디, 판타즈문 등 94.0점에 가까운 서번트
 tabs: All, Extra, Assassin
   Found somebody as good as that
-  프렌드: 레오나르도 다 빈치 Lv.90. 예상 승률 99%, 점수 90.9점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 완지나 90.7점, 이슈타르 90.2점
-  파티: 그대로 둠. 지금 파티는 99%에 90.9점, 새로 짜면 99%에 91.0점
-friend at once: No.127 Lv.90
-kept: party 15, win 0.987
+  프렌드: 니토크리스(얼터) Lv.119. 예상 승률 100%, 점수 94.9점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 히비키&치카기 91.8점, 리처드 1세 90.6점
+  파티: 그대로 둠. 지금 파티는 100%에 94.9점, 새로 짜면 100%에 95.6점
+friend at once: No.370 Lv.119
+kept: party 15, win 1.000
   Party 15 is the right one already
 party 15 has No.247 Lv.80, No.426 Lv.90, No.245 Lv.80, No.427 Lv.80, No.121 Lv.80
 the battle starts
 No.247 is raised
 -- 93020209/1, limit 100 and 100, raised [252, 108, 247], Ai
   Next battle: 정글 크루즈 1/3 (93020209/1)
-  찾는 프렌드: 스카사하=스카디, 여교황 요한나, 비의 마녀 토네리코 등 82.1점에 가까운 서번트
+  찾는 프렌드: 멜뤼진, 여교황 요한나, 아마쿠사 시로 등 87.9점에 가까운 서번트
 tabs: All, Extra, Caster
-  프렌드: 니토크리스(얼터) Lv.119. 예상 승률 97%, 점수 80.5점(승률, 턴 수, 생존)으로 19명 중 가장 높음. 다음 후보: 쿠온지 아리스 80.4점, 리처드 1세 80.0점
-  파티: 바꿈. 지금 파티는 94%에 78.0점, 새로 짜면 97%에 80.5점. 방금 키운 아르주나(얼터), 나가오 카게토라 출전
+  프렌드: 니토크리스(얼터) Lv.119. 예상 승률 100%, 점수 85.2점(승률, 턴 수, 생존)으로 19명 중 가장 높음. 다음 후보: 아마쿠사 시로 84.4점, 리처드 1세 83.2점
+  파티: 바꿈. 지금 파티는 97%에 80.4점, 새로 짜면 100%에 85.2점
 friend of all 20: No.370 Lv.119
-changed: party 15, win 0.968, now 0.939
-  The party in the game is another one: place 2 has No.426; place 5 has No.427; missing: No.428, No.252
-  Putting the chosen party into party 15: No.428, No.247, No.245, No.121, No.252
-party 15 has No.428 Lv.70, No.247 Lv.80, No.245 Lv.80, No.121 Lv.80, No.252 Lv.70
+changed: party 15, win 0.996, now 0.973
+  The party in the game is another one: place 1 has No.247; place 2 has No.426; place 5 has No.427; place 6 has No.121; missing: No.428, No.59, No.133, No.413
+  Putting the chosen party into party 15: No.428, No.59, No.133, No.245, No.413
+party 15 has No.428 Lv.70, No.59 Lv.20, No.133 Lv.90, No.245 Lv.80, No.413 Lv.80
 the battle starts
--- 1000203/1, limit 100 and 100, raised [252, 108], Ai
+-- 1000203/1, limit 100 and 100, raised [252, 108, 247], Ai
   Next quest: 영원한 도시 1
   Next battle: 영원한 도시 1/4 (1000203/1)
-  찾는 프렌드: 스카사하=스카디, 쿠쿨칸, 비의 마녀 토네리코 등 92.4점에 가까운 서번트
-tabs: All, Extra, Lancer
+  찾는 프렌드: 비의 마녀 토네리코, 오베론, 카즈라드롭 등 87.9점에 가까운 서번트
+tabs: All, Extra, Saber
   Found somebody as good as that
-  프렌드: 레오나르도 다 빈치 Lv.90. 예상 승률 99%, 점수 91.7점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 이슈타르 91.6점, 완지나 91.6점
-  파티: 그대로 둠. 지금 파티는 99%에 91.7점, 새로 짜면 99%에 92.6점. 방금 키운 나가오 카게토라 출전
+  프렌드: 레오나르도 다 빈치 Lv.90. 예상 승률 100%, 점수 90.1점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 이슈타르 88.6점, 완지나 88.5점
+  파티: 바꿈. 지금 파티는 100%에 82.8점, 새로 짜면 100%에 90.1점
 friend at once: No.127 Lv.90
-kept: party 15, win 0.988
-  Party 15 is the right one already
-party 15 has No.428 Lv.70, No.247 Lv.80, No.245 Lv.80, No.121 Lv.80, No.252 Lv.70
+changed: party 15, win 1.000, now 1.000
+  The party in the game is another one: place 1 has No.428; place 2 has No.59; place 4 has No.133; place 6 has No.413; missing: No.426, No.133, No.354, No.59
+  Putting the chosen party into party 15: No.426, No.133, No.354, No.245, No.59
+party 15 has No.426 Lv.90, No.133 Lv.90, No.354 Lv.80, No.245 Lv.80, No.59 Lv.20
 the battle starts
 == random 57
 -- 94003402/1, limit null and 200, raised [], Ai
   Next battle: 강화 퀘스트 질 드 레 1/5 (94003402/1)
-  찾는 프렌드: 여교황 요한나, 쿠온지 아리스, 알트리아 캐스터 등 85.9점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 쿠온지 아리스, 여교황 요한나 등 94.1점에 가까운 서번트
 tabs: All, Lancer, Rider
-  프렌드: 자크 드 몰레 Lv.90. 예상 승률 94%, 점수 79.3점(승률, 턴 수, 생존)으로 3명 중 가장 높음. 다음 후보: 케찰코아틀 63.5점, 시구르드 60.9점
-  파티: 바꿈. 지금 파티는 23%에 29.6점, 새로 짜면 94%에 79.3점
+  프렌드: 자크 드 몰레 Lv.90. 예상 승률 100%, 점수 81.1점(승률, 턴 수, 생존)으로 3명 중 가장 높음. 다음 후보: 케찰코아틀 70.0점, 시구르드 64.8점
+  파티: 바꿈. 지금 파티는 93%에 63.1점, 새로 짜면 100%에 81.1점
 friend of all 3: No.324 Lv.90
-changed: party 15, win 0.937, now 0.227
+changed: party 15, win 0.996, now 0.928
   The party in the game is another one: place 1 has No.1; place 2 has No.374; missing: No.374 + CE 34 with all limit breaks, No.74 + CE 34, No.1 + CE 1596 with all limit breaks, No.135 + CE 34
   Putting the chosen party into party 15: No.374, No.74, No.1, No.135
 party 15 has No.374 Lv.31 + CE 34 full, No.74 Lv.6 + CE 34, No.1 Lv.41 + CE 1596 full, No.135 Lv.39 + CE 34
@@ -1604,28 +1590,28 @@ the battle starts
 == random 59
 -- 94088505/1, limit 100 and 30, raised [], Ai
   Next battle: 강화 퀘스트 안데르센 2 1/3 (94088505/1)
-  찾는 프렌드: 사마의(라이네스), 비의 마녀 토네리코, 쿠쿨칸 등 89.5점에 가까운 서번트
-tabs: All, Rider, Saber
+  찾는 프렌드: 스카사하=스카디, 사마의(라이네스), 비의 마녀 토네리코 등 94.4점에 가까운 서번트
+tabs: All, Extra, Saber
   Found somebody as good as that
-  프렌드: 제갈공명(엘멜로이 2세) Lv.90. 예상 승률 99%, 점수 88.7점(승률, 턴 수, 생존). 점수가 거의 같아서 서포터를 먼저 고름. 다른 후보: 프랜시스 드레이크 89.3점, 셋쇼인 키아라 89.0점
-  파티: 바꿈. 지금 파티는 76%에 69.3점, 새로 짜면 99%에 88.7점
+  프렌드: 제갈공명(엘멜로이 2세) Lv.90. 예상 승률 100%, 점수 94.6점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 프랜시스 드레이크 94.4점, 셋쇼인 키아라 93.6점
+  파티: 바꿈. 지금 파티는 100%에 85.0점, 새로 짜면 100%에 94.6점
 friend at once: No.37 Lv.90
-changed: party 15, win 0.988, now 0.761
+changed: party 15, win 1.000, now 1.000
   The party in the game is another one: place 1 has No.194; place 2 has No.400; missing: No.25 + CE 1474 with all limit breaks, No.253 + CE 400 with all limit breaks, No.206, No.289, No.334
   Putting the chosen party into party 15: No.25, No.253, No.206, No.289, No.334
-party 15 has No.25 Lv.80, No.210 Lv.50, No.17 Lv.50, No.43 Lv.20, No.1 Lv.90
+party 15 has No.194 Lv.80, No.400 Lv.80
 the battle starts
 No.191 is raised
 -- 2000204/3, limit 30 and 30, raised [191], Ai
   Next quest: 레지스탕스 3
   Next battle: 레지스탕스 3/3 (2000204/3)
-  찾는 프렌드: 쿠쿨칸, 세이 쇼나곤, 이슈타르 등 49.8점에 가까운 서번트
+  찾는 프렌드: 세이 쇼나곤, 프톨레마이오스, 완지나 등 77.3점에 가까운 서번트
 tabs: All, Archer, Extra
-  프렌드: 나폴레옹 Lv.96. 예상 승률 29%, 점수 38.9점(승률, 턴 수, 생존)으로 22명 중 가장 높음. 다음 후보: 우에스기 켄신 34.7점, 사이카 마고이치 32.7점
-  파티: 바꿈. 지금 파티는 4%에 9.6점, 새로 짜면 29%에 38.9점
+  프렌드: 나폴레옹 Lv.96. 예상 승률 87%, 점수 71.8점(승률, 턴 수, 생존)으로 22명 중 가장 높음. 다음 후보: 우에스기 켄신 62.1점, 사이카 마고이치 60.9점
+  파티: 바꿈. 지금 파티는 83%에 66.1점, 새로 짜면 87%에 71.8점
 friend of all 22: No.212 Lv.96
-changed: party 15, win 0.292, now 0.041
-  The party in the game is another one: place 1 has No.25; place 2 has No.210; place 4 has No.17; missing: No.131, No.17, No.25
+changed: party 15, win 0.871, now 0.832
+  The party in the game is another one: place 1 has No.194; place 2 has No.400; missing: No.131, No.17, No.43, No.25, No.1
   Putting the chosen party into party 15: No.131, No.17, No.43, No.25, No.1
 party 15 has No.131 Lv.80, No.17 Lv.50, No.43 Lv.20, No.25 Lv.80, No.1 Lv.90
 the battle starts
@@ -1685,24 +1671,24 @@ looking at party null
 back to the friends
   No party was chosen for 고르곤의 신부 1/2: The account has too few servants for a party that costs at most 15
   Next battle: 고르곤의 신부 1/2 (91400101/1)
-  찾는 프렌드: 스카사하=스카디, 멀린, 쿠온지 아리스 등 90.0점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 카즈라드롭, 오베론 등 85.7점에 가까운 서번트
 tabs: All, Extra, Archer
-  프렌드: 스페이스 이슈타르 Lv.90. 예상 승률 99%, 점수 89.8점(승률, 턴 수, 생존)으로 15명 중 가장 높음. 다음 후보: 센노 리큐 89.7점, 스카사하=스카디 87.6점
-  파티: 바꾸지 않고 출격. 99%에 89.8점
+  프렌드: 스페이스 이슈타르 Lv.90. 예상 승률 100%, 점수 79.2점(승률, 턴 수, 생존)으로 15명 중 가장 높음. 다음 후보: 알트리아 펜드래곤 78.4점, 나폴레옹 78.0점
+  파티: 바꾸지 않고 출격. 100%에 79.2점
 friend of all 15: No.268 Lv.90
-fixed: party null, win 0.986
+fixed: party null, win 1.000
   The party of the game goes as it is
 the battle starts
 No.431 is raised
 -- 91400101/1, limit 15 and 15, raised [431], Ai
   No party was chosen for 고르곤의 신부 1/2: The account has too few servants for a party that costs at most 15
   Next battle: 고르곤의 신부 1/2 (91400101/1)
-  찾는 프렌드: 스카사하=스카디, 멀린, 오베론 등 90.8점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 카즈라드롭, 멜뤼진 등 87.4점에 가까운 서번트
 tabs: All, Extra, Archer
-  프렌드: 스카사하=스카디 Lv.69. 예상 승률 99%, 점수 88.7점(승률, 턴 수, 생존). 점수가 거의 같아서 서포터를 먼저 고름. 다른 후보: 스페이스 이슈타르 90.5점, 센노 리큐 90.5점
-  파티: 바꾸지 않고 출격. 99%에 88.7점
-friend of all 15: No.215 Lv.69
-fixed: party null, win 0.986
+  프렌드: 스페이스 이슈타르 Lv.90. 예상 승률 100%, 점수 81.7점(승률, 턴 수, 생존)으로 15명 중 가장 높음. 다음 후보: 알트리아 펜드래곤 80.8점, 나폴레옹 80.6점
+  파티: 바꾸지 않고 출격. 100%에 81.7점
+friend of all 15: No.268 Lv.90
+fixed: party null, win 1.000
   The party of the game goes as it is
 the battle starts
 No.126 is raised
@@ -1710,33 +1696,33 @@ it has lost 91400101/1
 -- 91400101/1, limit 15 and 15, raised [431, 126], Ai
   No party was chosen for 고르곤의 신부 1/2: The account has too few servants for a party that costs at most 15
   Next battle: 고르곤의 신부 1/2 (91400101/1)
-  찾는 프렌드: 스카사하=스카디, 멀린, 오베론 등 90.8점에 가까운 서번트
-tabs: All, Extra, Caster
-  프렌드: 아킬레우스 Lv.90. 예상 승률 99%, 점수 90.3점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 갈라테아 89.6점
-  파티: 바꾸지 않고 출격. 99%에 90.3점
+  찾는 프렌드: 비의 마녀 토네리코, 카즈라드롭, 오베론 등 86.3점에 가까운 서번트
+tabs: All, Extra, Archer
+  프렌드: 아킬레우스 Lv.90. 예상 승률 100%, 점수 76.9점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 갈라테아 74.0점
+  파티: 바꾸지 않고 출격. 100%에 76.9점
 friend of all 2: No.206 Lv.90
-fixed: party null, win 0.987
+fixed: party null, win 1.000
   The party of the game goes as it is
 the battle starts
 -- again
   Next battle: 고르곤의 신부 1/2 (91400101/1)
-  찾는 프렌드: 스카사하=스카디, 멀린, 오베론 등 90.8점에 가까운 서번트
-tabs: All, Extra, Caster
-  프렌드: 아킬레우스 Lv.90. 예상 승률 99%, 점수 90.3점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 갈라테아 89.6점
-  파티: 바꾸지 않고 출격. 99%에 90.3점
+  찾는 프렌드: 비의 마녀 토네리코, 카즈라드롭, 오베론 등 86.3점에 가까운 서번트
+tabs: All, Extra, Archer
+  프렌드: 아킬레우스 Lv.90. 예상 승률 100%, 점수 76.9점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 갈라테아 74.0점
+  파티: 바꾸지 않고 출격. 100%에 76.9점
 friend of all 2: No.206 Lv.90
 == random 64
 -- 91501902/1, limit null and 100, raised [169], Ai
   Next battle: 보지 못했던 바다 (91501902/1)
-  찾는 프렌드: 스카사하=스카디, 멀린, 사마의(라이네스) 등 89.8점에 가까운 서번트
+  찾는 프렌드: 스카사하=스카디, 멜뤼진, 쿠쿨칸 등 92.0점에 가까운 서번트
 tabs: All, Extra, Saber
-  프렌드: 타케다 하루노부 Lv.90. 예상 승률 99%, 점수 88.7점(승률, 턴 수, 생존)
-  파티: 바꿈. 지금 파티는 80%에 71.7점, 새로 짜면 99%에 88.7점
+  프렌드: 타케다 하루노부 Lv.90. 예상 승률 100%, 점수 89.2점(승률, 턴 수, 생존)
+  파티: 바꿈. 지금 파티는 100%에 75.7점, 새로 짜면 100%에 89.2점
 friend of all 1: No.397 Lv.90
-changed: party 15, win 0.988, now 0.795
-  The party in the game is another one: place 1 has No.174; place 2 has No.419; place 4 has No.213; place 5 has No.161 + CE 48; missing: No.305 + CE 683 with all limit breaks, No.59 + CE 28, No.93 + CE 428 with all limit breaks, No.354 + CE 428 with all limit breaks, No.202 + CE 28
-  Putting the chosen party into party 15: No.305, No.59, No.93, No.354, No.202
-party 15 has No.305 Lv.70 + CE 683 full, No.59 Lv.90 + CE 28, No.93 Lv.70, No.354 Lv.50, No.202 Lv.1
+changed: party 15, win 1.000, now 0.996
+  The party in the game is another one: place 1 has No.174; place 2 has No.419; place 4 has No.213; place 5 has No.161 + CE 48; missing: No.93 + CE 683 with all limit breaks, No.59 + CE 28, No.375 + CE 428 with all limit breaks, No.354 + CE 428 with all limit breaks, No.202 + CE 28
+  Putting the chosen party into party 15: No.93, No.59, No.375, No.354, No.202
+party 15 has No.93 Lv.70 + CE 683 full, No.59 Lv.90 + CE 28, No.375 Lv.90, No.354 Lv.50, No.202 Lv.1
 the battle starts
 == random 65
 -- 3000207/4, limit null and 75, raised [], Ai
@@ -1757,14 +1743,14 @@ tabs: nobody knows
 -- 1000631/1, limit null and 15, raised [176], Ai
   Next quest: 레플리카(4/5) 1
   Next battle: 레플리카(4/5) 1/3 (1000631/1)
-  찾는 프렌드: 비의 마녀 토네리코, 여교황 요한나, 스카사하=스카디 등 86.5점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 스카사하=스카디, 빛의 코얀스카야 등 93.4점에 가까운 서번트
 tabs: All, Extra, Archer
   Found somebody as good as that
-  프렌드: 비의 마녀 토네리코 Lv.90. 예상 승률 98%, 점수 86.5점(승률, 턴 수, 생존)
-  파티: 바꿈. 지금 파티는 3%에 11.0점, 새로 짜면 98%에 86.5점
+  프렌드: 비의 마녀 토네리코 Lv.90. 예상 승률 100%, 점수 93.4점(승률, 턴 수, 생존)
+  파티: 바꿈. 지금 파티는 95%에 76.3점, 새로 짜면 100%에 93.4점
 friend at once: No.385 Lv.90
-changed: party 15, win 0.981, now 0.033
-  The party in the game is another one: place 1 has No.290; place 2 has No.90; missing: No.415 + CE 1596 with all limit breaks, No.421 + CE 428 with all limit breaks, No.90 + CE 1596 with all limit breaks, No.15 + CE 1596 with all limit breaks, No.295 + CE 1474 with all limit breaks
+changed: party 15, win 0.999, now 0.946
+  The party in the game is another one: place 1 has No.290; place 2 has No.90; missing: No.415 + CE 48 with all limit breaks, No.421 + CE 428 with all limit breaks, No.90 + CE 48 with all limit breaks, No.15 + CE 48, No.295 + CE 1474 with all limit breaks
   Putting the chosen party into party 15: No.415, No.421, No.90, No.15, No.295
   The chosen party was not put in, so the one of before goes: TooExpensive
 fixed: party 15, win ?
@@ -1776,26 +1762,25 @@ looking at party null
   The party of the game was seen: 엘리자베트 바토리(할로윈), 여왕 메이브
 back to the friends
   Next battle: 강화 퀘스트 헥토르 2 1/3 (94136551/1)
-  찾는 프렌드: 쿠쿨칸, 완지나, 멜뤼진 등 79.9점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 완지나, 비의 마녀 토네리코 등 89.5점에 가까운 서번트
 tabs: All, Extra, Caster
-  프렌드: 암굴왕 몽테크리스토 Lv.90. 예상 승률 28%, 점수 40.9점(승률, 턴 수, 생존)으로 16명 중 가장 높음. 다음 후보: 알트리아 펜드래곤 26.2점, 현장 삼장 22.3점
-  파티: 바꾸지 않고 출격. 28%에 40.9점
+  프렌드: 암굴왕 몽테크리스토 Lv.90. 예상 승률 98%, 점수 75.1점(승률, 턴 수, 생존)으로 16명 중 가장 높음. 다음 후보: 카마 71.5점, 알트리아 펜드래곤 71.0점
+  파티: 바꾸지 않고 출격. 98%에 75.1점
 friend of all 16: No.409 Lv.90
-fixed: party null, win 0.284
+fixed: party null, win 0.979
   The party of the game goes as it is
 the battle starts
 == random 68
 -- 91201601/1, limit 30 and 30, raised [], Ai
   Next battle: 로스트 불릿 1/3 (91201601/1)
-  찾는 프렌드: 빛의 코얀스카야, 쿠쿨칸, 스카사하=스카디 등 81.5점에 가까운 서번트
-tabs: All, Assassin, Extra
-  프렌드: 에레쉬키갈 Lv.90. 예상 승률 96%, 점수 78.8점(승률, 턴 수, 생존)으로 8명 중 가장 높음. 다음 후보: 스카사하=스카디 74.2점, 알트리아 펜드래곤 73.9점
-  파티: 바꿈. 지금 파티는 80%에 68.8점, 새로 짜면 96%에 78.8점
+  찾는 프렌드: 스카사하=스카디, 비의 마녀 토네리코, 멜뤼진 등 85.0점에 가까운 서번트
+tabs: All, Extra, Lancer
+  프렌드: 에레쉬키갈 Lv.90. 예상 승률 100%, 점수 82.6점(승률, 턴 수, 생존)으로 8명 중 가장 높음. 다음 후보: 알트리아 펜드래곤 78.9점, 아오자키 아오코 74.0점
+  파티: 그대로 둠. 지금 파티는 100%에 82.6점, 새로 짜면 100%에 82.6점
 friend of all 8: No.196 Lv.90
-changed: party 15, win 0.956, now 0.795
-  The party in the game is another one: place 1 has No.276; missing: No.87, No.56, No.39, No.1
-  Putting the chosen party into party 15: No.87, No.20, No.56, No.39, No.1
-party 15 has No.87 Lv.90, No.20 Lv.80, No.56 Lv.90, No.39 Lv.1, No.1 Lv.80
+kept: party 15, win 0.998
+  Party 15 is the right one already
+party 15 has No.276 Lv.90, No.20 Lv.80
 the battle starts
 -- 3002708/1, limit 30 and 30, raised [], Ai
   Next quest: 공상수해 결전/침략형 이동 생명체 ORT 1
@@ -1806,14 +1791,14 @@ the battle starts
 -- 4000211/3, limit null and 50, raised [387], Ai
   Next quest: 요람유언/whoever 3
   Next battle: 요람유언/whoever 3/4 (4000211/3)
-  찾는 프렌드: 여교황 요한나, 쿠쿨칸, 비의 마녀 토네리코 등 88.7점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 로우히, 쿠쿨칸 등 92.8점에 가까운 서번트
 tabs: All, Extra, Caster
-  프렌드: 미나모토노 타메토모 Lv.90. 예상 승률 98%, 점수 85.7점(승률, 턴 수, 생존)
-  파티: 바꿈. 지금 파티는 8%에 14.0점, 새로 짜면 98%에 85.7점. 방금 키운 스즈카고젠[서머베케] 출전
+  프렌드: 미나모토노 타메토모 Lv.90. 예상 승률 100%, 점수 82.0점(승률, 턴 수, 생존)
+  파티: 바꿈. 지금 파티는 91%에 64.0점, 새로 짜면 100%에 82.0점
 friend of all 1: No.350 Lv.90
-changed: party 15, win 0.983, now 0.079
-  The party in the game is another one: place 1 has No.296; place 2 has No.299; missing: No.299 + CE 412 with all limit breaks, No.296 + CE 28 with all limit breaks, No.194 + CE 28 with all limit breaks, No.139 + CE 400 with all limit breaks, No.387 + CE 40 with all limit breaks
-  Putting the chosen party into party 15: No.299, No.296, No.194, No.139, No.387
+changed: party 15, win 1.000, now 0.907
+  The party in the game is another one: place 1 has No.296; place 2 has No.299; missing: No.299 + CE 412 with all limit breaks, No.194 + CE 28 with all limit breaks, No.296 + CE 40 with all limit breaks, No.47 + CE 400 with all limit breaks, No.366 + CE 28 with all limit breaks
+  Putting the chosen party into party 15: No.299, No.194, No.296, No.47, No.366
 party 15 has No.299 Lv.80, No.194 Lv.50, No.387 Lv.20, No.148 Lv.1, No.1 Lv.20
 the battle starts
 No.307 is raised
@@ -1828,12 +1813,12 @@ the battle starts
 No.387 is raised
 -- 91103501/1, limit 50 and 50, raised [387, 307], Ai
   Next battle: 쌍검, 오다 1/4 (91103501/1)
-  찾는 프렌드: 알트리아 캐스터, 쿠쿨칸, 멀린 등 84.5점에 가까운 서번트
-tabs: All, Caster, Extra
-  프렌드: 락슈미 바이 Lv.90. 예상 승률 98%, 점수 83.8점(승률, 턴 수, 생존)으로 8명 중 가장 높음. 다음 후보: 야마토타케루 81.3점, 미야모토 무사시 81.1점
-  파티: 그대로 둠. 지금 파티는 98%에 83.8점, 새로 짜면 98%에 83.8점. 방금 키운 스즈카고젠[서머베케] 출전
-friend of all 8: No.245 Lv.90
-kept: party 15, win 0.980
+  찾는 프렌드: 비의 마녀 토네리코, 쿠쿨칸, 완지나 등 88.8점에 가까운 서번트
+tabs: All, Extra, Caster
+  프렌드: 타마모노마에 Lv.90. 예상 승률 97%, 점수 79.4점(승률, 턴 수, 생존)으로 8명 중 가장 높음. 다음 후보: 락슈미 바이 77.9점, 야마토타케루 77.3점
+  파티: 그대로 둠. 지금 파티는 97%에 79.4점, 새로 짜면 97%에 79.4점. 방금 키운 스즈카고젠[서머베케] 출전
+friend of all 8: No.62 Lv.90
+kept: party 15, win 0.965
   Party 15 is the right one already
 party 15 has No.299 Lv.80, No.194 Lv.50, No.387 Lv.80, No.148 Lv.1, No.1 Lv.20
 the battle starts
@@ -1858,23 +1843,23 @@ looking at party null
   The party of the game was seen: 셰에라자드, 슈발리에 데옹, 아사가미 후지노, 마슈 키리에라이트, BB 두바이
 back to the friends
   Next battle: 결전【전야】 (1000627/1)
-  찾는 프렌드: 비의 마녀 토네리코, 알트리아 캐스터, 쿠온지 아리스 등 70.0점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 쿠온지 아리스, 알트리아 캐스터 등 83.9점에 가까운 서번트
 tabs: All, Caster, Extra
-  프렌드: 스카사하=스카디 Lv.90. 예상 승률 9%, 점수 18.1점(승률, 턴 수, 생존)으로 9명 중 가장 높음. 다음 후보: 알트리아 캐스터 15.0점, 암굴왕 9.0점
-  파티: 바꾸지 않고 출격. 9%에 18.1점
+  프렌드: 스카사하=스카디 Lv.90. 예상 승률 35%, 점수 41.6점(승률, 턴 수, 생존)으로 9명 중 가장 높음. 다음 후보: 알트리아 캐스터 24.1점, 시토나이 22.9점
+  파티: 바꾸지 않고 출격. 35%에 41.6점
 friend of all 9: No.215 Lv.90
-fixed: party null, win 0.090
+fixed: party null, win 0.347
   The party of the game goes as it is
 the battle starts
 -- 1000627/1, limit 200 and 75, raised [200], Shown
   Next quest: 결전【전야】 1
   Next battle: 결전【전야】 (1000627/1)
-  찾는 프렌드: 비의 마녀 토네리코, 알트리아 캐스터, 쿠온지 아리스 등 70.0점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 쿠온지 아리스, 알트리아 캐스터 등 83.9점에 가까운 서번트
 tabs: All, Caster, Extra
-  프렌드: 스카사하=스카디 Lv.90. 예상 승률 9%, 점수 18.1점(승률, 턴 수, 생존)으로 9명 중 가장 높음. 다음 후보: 알트리아 캐스터 15.0점, 암굴왕 9.0점
-  파티: 바꾸지 않고 출격. 9%에 18.1점
+  프렌드: 스카사하=스카디 Lv.90. 예상 승률 35%, 점수 41.6점(승률, 턴 수, 생존)으로 9명 중 가장 높음. 다음 후보: 알트리아 캐스터 24.1점, 시토나이 22.9점
+  파티: 바꾸지 않고 출격. 35%에 41.6점
 friend of all 9: No.215 Lv.90
-fixed: party null, win 0.090
+fixed: party null, win 0.347
   The party of the game goes as it is
 the battle starts
 -- again
@@ -1882,26 +1867,26 @@ tabs: nobody knows
 == random 72
 -- 94099430/1, limit 100 and 100, raised [5, 110], Ai
   Next battle: 강화 퀘스트 모리어티 1/3 (94099430/1)
-  찾는 프렌드: 빛의 코얀스카야, 스카사하=스카디, 테스카틀리포카 등 88.6점에 가까운 서번트
-tabs: All, Assassin, Berserker
-  프렌드: 멜뤼진 Lv.90. 예상 승률 99%, 점수 87.8점(승률, 턴 수, 생존)으로 27명 중 가장 높음. 다음 후보: 브리토마트 87.4점, 프톨레마이오스 87.2점
-  파티: 바꿈. 지금 파티는 54%에 60.1점, 새로 짜면 99%에 87.8점
+  찾는 프렌드: 빛의 코얀스카야, 스카사하=스카디, 쿠쿨칸 등 88.7점에 가까운 서번트
+tabs: All, Assassin, Rider
+  프렌드: 멜뤼진 Lv.90. 예상 승률 100%, 점수 86.7점(승률, 턴 수, 생존)으로 27명 중 가장 높음. 다음 후보: 프톨레마이오스 86.1점, 타케다 하루노부 83.3점
+  파티: 바꿈. 지금 파티는 98%에 79.0점, 새로 짜면 100%에 86.7점
 friend of all 27: No.390 Lv.90
-changed: party 15, win 0.989, now 0.542
-  The party in the game is another one: place 1 has No.255; place 2 has No.229; place 4 has No.379; missing: No.314, No.401, No.96, No.279, No.116
-  Putting the chosen party into party 15: No.314, No.401, No.96, No.279, No.116
-party 15 has No.314 Lv.70, No.401 Lv.50, No.96 Lv.80, No.279 Lv.80, No.116 Lv.80
+changed: party 15, win 1.000, now 0.982
+  The party in the game is another one: place 1 has No.255; place 2 has No.229; place 4 has No.379; missing: No.314, No.339, No.96, No.279, No.145
+  Putting the chosen party into party 15: No.314, No.339, No.96, No.279, No.145
+party 15 has No.314 Lv.70, No.339 Lv.90, No.96 Lv.80, No.279 Lv.80, No.145 Lv.1
 the battle starts
 No.41 is raised
 it has lost 94099430/1
 -- 94099430/1, limit 100 and 100, raised [5, 110, 41], Ai
   Next battle: 강화 퀘스트 모리어티 1/3 (94099430/1)
-  찾는 프렌드: 빛의 코얀스카야, 스카사하=스카디, 테스카틀리포카 등 88.6점에 가까운 서번트
+  찾는 프렌드: 빛의 코얀스카야, 쿠쿨칸, 테스카틀리포카 등 88.7점에 가까운 서번트
 tabs: All, Assassin, Saber
-  프렌드: 사마의(라이네스) Lv.90. 예상 승률 99%, 점수 87.3점(승률, 턴 수, 생존)
+  프렌드: 사마의(라이네스) Lv.90. 예상 승률 100%, 점수 82.7점(승률, 턴 수, 생존)
   파티: 이 전투에 맞춰 새로 짬
 friend of all 1: No.241 Lv.90
-changed: party 15, win 0.985, now ?
+changed: party 15, win 0.999, now ?
   The party in the game is another one: place 1 has No.236; place 4 has No.286; place 5 has No.256; missing: No.314, No.96, No.145
   Putting the chosen party into party 15: No.314, No.339, No.96, No.279, No.145
 party 15 has No.314 Lv.70, No.339 Lv.90, No.96 Lv.80, No.279 Lv.80, No.145 Lv.1
@@ -1909,27 +1894,27 @@ the battle starts
 == random 73
 -- 91502301/1, limit 100 and 100, raised [], Ai
   Next battle: 그녀가 보는 세계 (91502301/1)
-  찾는 프렌드: 쿠쿨칸, 여교황 요한나, 비의 마녀 토네리코 등 82.1점에 가까운 서번트
+  찾는 프렌드: 멜뤼진, 타케다 하루노부, 쿠쿨칸 등 84.1점에 가까운 서번트
 tabs: All, Extra, Assassin
-  프렌드: 사마의(라이네스) Lv.90. 예상 승률 95%, 점수 78.9점(승률, 턴 수, 생존)으로 13명 중 가장 높음. 다음 후보: 스페이스 이슈타르 76.1점, 토머스 에디슨 73.7점
+  프렌드: 세이 쇼나곤 Lv.90. 예상 승률 96%, 점수 76.7점(승률, 턴 수, 생존)으로 13명 중 가장 높음. 다음 후보: 사마의(라이네스) 74.6점, 스페이스 이슈타르 75.6점
   파티: 이 전투에 맞춰 새로 짬
-friend of all 13: No.241 Lv.90
-changed: party 15, win 0.949, now ?
+friend of all 13: No.276 Lv.90
+changed: party 15, win 0.965, now ?
   The party in the game is another one: place 1 has No.81; place 2 has No.126; place 4 has No.246; missing: No.232, No.28, No.160, No.113, No.350
   Somebody has changed party 15, so that one counts as the party of now
-  파티: 바꿈. 지금 파티는 3%에 8.4점, 새로 짜면 95%에 78.9점
-changed: party 15, win 0.949, now 0.032
+  파티: 바꿈. 지금 파티는 38%에 36.2점, 새로 짜면 96%에 76.7점
+changed: party 15, win 0.965, now 0.383
   Putting the chosen party into party 15: No.232, No.28, No.160, No.113, No.350
 party 15 has No.232 Lv.90, No.28 Lv.50, No.160 Lv.80, No.113 Lv.90, No.350 Lv.80
 the battle starts
 -- 91502301/1, limit 100 and 100, raised [], Ai
   Next battle: 그녀가 보는 세계 (91502301/1)
-  찾는 프렌드: 쿠쿨칸, 여교황 요한나, 사마의(라이네스) 등 82.1점에 가까운 서번트
+  찾는 프렌드: 레오나르도 다 빈치, 타케다 하루노부, 멜뤼진 등 81.1점에 가까운 서번트
 tabs: All, Extra, Caster
-  프렌드: 알트리아 캐스터 Lv.117. 예상 승률 96%, 점수 79.0점(승률, 턴 수, 생존)으로 23명 중 가장 높음. 다음 후보: 자크 드 몰레 76.0점, 이부키도지 75.8점
-  파티: 그대로 둠. 지금 파티는 96%에 79.0점, 새로 짜면 96%에 79.0점
-friend of all 23: No.284 Lv.117
-kept: party 15, win 0.963
+  프렌드: 자크 드 몰레 Lv.90. 예상 승률 98%, 점수 77.5점(승률, 턴 수, 생존)으로 23명 중 가장 높음. 다음 후보: 킹프로테아 76.4점, 오다 노부나가 75.3점
+  파티: 그대로 둠. 지금 파티는 98%에 77.5점, 새로 짜면 95%에 79.0점
+friend of all 23: No.324 Lv.90
+kept: party 15, win 0.978
   Party 15 is the right one already
 party 15 has No.232 Lv.90, No.28 Lv.50, No.160 Lv.80, No.113 Lv.90, No.350 Lv.80
 the battle starts
@@ -1949,12 +1934,12 @@ party 3 is No.232 Lv.80, No.245 Lv.80, No.300 Lv.80, No.154 Lv.80
   Party 3 was seen: 브라다만테, 락슈미 바이, 브리트라, “산의 노인”
 back to the friends
   Next battle: 격전 1/3 (1000308/1)
-  찾는 프렌드: 빛의 코얀스카야, “산의 노인”, 테스카틀리포카 등 86.2점에 가까운 서번트
+  찾는 프렌드: 멜뤼진, “산의 노인”, 빛의 코얀스카야 등 85.8점에 가까운 서번트
 tabs: All, Assassin, Extra
-  프렌드: 알트리아 캐스터 Lv.90. 예상 승률 98%, 점수 85.1점(승률, 턴 수, 생존)으로 22명 중 가장 높음. 다음 후보: 아스트라이아 84.9점, 쿠 훌린(얼터) 83.8점
-  파티: 바꾸지 않고 출격. 98%에 85.1점
+  프렌드: 알트리아 캐스터 Lv.90. 예상 승률 100%, 점수 81.8점(승률, 턴 수, 생존)으로 22명 중 가장 높음. 다음 후보: 완지나 79.6점, 아스트라이아 79.5점
+  파티: 바꾸지 않고 출격. 100%에 81.8점
 friend of all 22: No.386 Lv.90
-fixed: party 3, win 0.979
+fixed: party 3, win 0.999
   Party 3 goes as it is
 the battle starts
 -- again
@@ -1970,35 +1955,34 @@ the battle starts
 == random 76
 -- 93000409/1, limit null and 100, raised [1], Ai
   Next battle: 수정궁의 잔영 1/3 (93000409/1)
-  찾는 프렌드: 타케다 하루노부, 이스칸다르, 이반 뇌제 등 73.4점에 가까운 서번트
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 이반 뇌제 등 83.4점에 가까운 서번트
 tabs: All, Rider, Extra
-  프렌드: 태공망 Lv.112. 예상 승률 84%, 점수 72.3점(승률, 턴 수, 생존)으로 12명 중 가장 높음. 다음 후보: 사마의(라이네스) 49.9점, 여왕 메이브 45.2점
-  파티: 바꿈. 지금 파티는 36%에 39.9점, 새로 짜면 84%에 72.3점. 방금 키운 마슈 키리에라이트 출전
+  프렌드: 태공망 Lv.112. 예상 승률 100%, 점수 81.8점(승률, 턴 수, 생존)으로 12명 중 가장 높음. 다음 후보: 사마의(라이네스) 74.7점, 여왕 메이브 74.1점
+  파티: 바꿈. 지금 파티는 99%에 79.4점, 새로 짜면 100%에 81.8점. 방금 키운 마슈 키리에라이트 출전
 friend of all 12: No.331 Lv.112
-changed: party 15, win 0.838, now 0.363
-  The party in the game is another one: place 1 has No.264; place 2 has No.311; place 4 has No.1; missing: No.311 + CE 683 with all limit breaks, No.1 + CE 62, No.264 + CE 1596 with all limit breaks
-  Putting the chosen party into party 15: No.311, No.1, No.264
-party 15 has No.311 Lv.49 + CE 683 full, No.1 Lv.27 + CE 62, No.264 Lv.43 + CE 1596 full
+changed: party 15, win 0.998, now 0.989
+  The party in the game is another one: place 1 has No.264; place 2 has No.311; place 4 has No.1; missing: No.311 + CE 1596 with all limit breaks, No.264 + CE 62, No.1 + CE 62
+  Putting the chosen party into party 15: No.311, No.264, No.1
+party 15 has No.311 Lv.49 + CE 1596 full, No.264 Lv.43 + CE 62, No.1 Lv.27 + CE 62
 the battle starts
 it has lost 93000409/1
--- 93000409/1, limit 100 and 100, raised [], Ai
+-- 93000409/1, limit 100 and 100, raised [1], Ai
   Next battle: 수정궁의 잔영 1/3 (93000409/1)
-  찾는 프렌드: 타케다 하루노부, 이스칸다르, 이반 뇌제 등 73.4점에 가까운 서번트
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 안드로메다 등 83.6점에 가까운 서번트
 tabs: All, Rider, Assassin
-  프렌드: 멜뤼진 Lv.95. 예상 승률 59%, 점수 60.4점(승률, 턴 수, 생존)으로 26명 중 가장 높음. 다음 후보: 콘스탄티누스 11세 53.8점, 알트리아 펜드래곤 47.8점
+  프렌드: 멜뤼진 Lv.95. 예상 승률 99%, 점수 79.0점(승률, 턴 수, 생존)으로 26명 중 가장 높음. 다음 후보: 콘스탄티누스 11세 75.9점, 알트리아 펜드래곤 74.2점
   파티: 이 전투에 맞춰 새로 짬
 friend of all 26: No.390 Lv.95
-changed: party 15, win 0.591, now ?
-  The party in the game is another one: place 1 has No.311 + CE 683; place 4 has No.264 + CE 1596; missing: No.264 + CE 62, No.311 + CE 1596 with all limit breaks
-  Putting the chosen party into party 15: No.1, No.264, No.311
-party 15 has No.1 Lv.27 + CE 62, No.264 Lv.43 + CE 62, No.311 Lv.49 + CE 1596 full
+changed: party 15, win 0.995, now ?
+  Party 15 is the right one already
+party 15 has No.311 Lv.49 + CE 1596 full, No.264 Lv.43 + CE 62, No.1 Lv.27 + CE 62
 the battle starts
 -- again
   Next battle: 수정궁의 잔영 1/3 (93000409/1)
-  찾는 프렌드: 타케다 하루노부, 이반 뇌제, 이스칸다르 등 73.1점에 가까운 서번트
+  찾는 프렌드: 타케다 하루노부, 레오나르도 다 빈치, 안드로메다 등 83.6점에 가까운 서번트
 tabs: All, Rider, Extra
-  프렌드: 멜뤼진 Lv.95. 예상 승률 59%, 점수 60.4점(승률, 턴 수, 생존)으로 26명 중 가장 높음. 다음 후보: 콘스탄티누스 11세 53.8점, 알트리아 펜드래곤 40.1점
-  파티: 바꾸지 않고 출격. 59%에 60.4점
+  프렌드: 멜뤼진 Lv.95. 예상 승률 99%, 점수 79.0점(승률, 턴 수, 생존)으로 26명 중 가장 높음. 다음 후보: 콘스탄티누스 11세 75.9점, 알트리아 펜드래곤 74.2점
+  파티: 바꾸지 않고 출격. 99%에 79.0점
 friend of all 26: No.390 Lv.95
 == random 77
 -- 1000312/3, limit 100 and 100, raised [261, 393], Own(number=3)
@@ -2009,12 +1993,12 @@ party 3 is No.73 Lv.34, No.300 Lv.21 + CE 390 full
   Party 3 was seen: 알트리아 펜드래곤(산타 얼터), 브리트라
 back to the friends
   Next battle: 헤라클레스를 쓰러뜨려라 3/3 (1000312/3)
-  찾는 프렌드: 쿠쿨칸, 완지나, 자크 드 몰레 등 88.6점에 가까운 서번트
+  찾는 프렌드: 쿠쿨칸, 완지나, 자크 드 몰레 등 93.4점에 가까운 서번트
 tabs: All, Extra, Archer
-  프렌드: 브륀힐드 Lv.90. 예상 승률 91%, 점수 80.2점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 슈텐도지 78.8점
-  파티: 바꾸지 않고 출격. 91%에 80.2점
-friend of all 2: No.88 Lv.90
-fixed: party 3, win 0.908
+  프렌드: 슈텐도지 Lv.90. 예상 승률 96%, 점수 74.9점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 브륀힐드 73.5점
+  파티: 바꾸지 않고 출격. 96%에 74.9점
+friend of all 2: No.112 Lv.90
+fixed: party 3, win 0.962
   Party 3 goes as it is
 the battle starts
 == random 78
@@ -2028,62 +2012,62 @@ looking at party null
 the battle starts
 -- again
   Next battle: 백모 씨가 찾는 것 1/3 (91600301/1)
-  찾는 프렌드: 빛의 코얀스카야, 테스카틀리포카, 여교황 요한나 등 84.9점에 가까운 서번트
+  찾는 프렌드: 빛의 코얀스카야, 비의 마녀 토네리코, 스카사하=스카디 등 90.6점에 가까운 서번트
 tabs: All, Assassin, Extra
-  프렌드: 세미라미스 Lv.114. 예상 승률 96%, 점수 81.6점(승률, 턴 수, 생존)으로 13명 중 가장 높음. 다음 후보: 그레고리 라스푸틴 79.2점, 네로 클라우디우스(브라이드) 78.0점
-  파티: 바꾸지 않고 출격. 96%에 81.6점
+  프렌드: 세미라미스 Lv.114. 예상 승률 99%, 점수 83.9점(승률, 턴 수, 생존)으로 13명 중 가장 높음. 다음 후보: 그레고리 라스푸틴 78.5점, 네로 클라우디우스(브라이드) 77.3점
+  파티: 바꾸지 않고 출격. 99%에 83.9점
 friend of all 13: No.199 Lv.114
 == random 79
 -- 91900102/1, limit 100 and 100, raised [221], Ai
   Next battle: 나의 신은 여기에 있나니 II 1/2 (91900102/1)
-  찾는 프렌드: 스카사하=스카디, 멀린, 알트리아 캐스터 등 89.0점에 가까운 서번트
-tabs: All, Extra, Caster
-  프렌드: 세이 쇼나곤 Lv.86. 예상 승률 99%, 점수 89.1점(승률, 턴 수, 생존)으로 24명 중 가장 높음. 다음 후보: 쿠온지 아리스 88.9점, 잔 다르크 88.6점
-  파티: 바꿈. 지금 파티는 97%에 84.2점, 새로 짜면 99%에 89.1점
+  찾는 프렌드: 멜뤼진, 세이 쇼나곤, 비의 마녀 토네리코 등 90.9점에 가까운 서번트
+tabs: All, Extra, Archer
+  프렌드: 세이 쇼나곤 Lv.86. 예상 승률 100%, 점수 88.9점(승률, 턴 수, 생존)으로 24명 중 가장 높음. 다음 후보: 프톨레마이오스 87.7점, 잔 다르크 86.8점
+  파티: 바꿈. 지금 파티는 100%에 73.3점, 새로 짜면 100%에 88.9점
 friend of all 24: No.276 Lv.86
-changed: party 15, win 0.987, now 0.968
-  The party in the game is another one: place 1 has No.370; place 2 has No.1; place 4 has No.244; place 5 has No.280 + CE 412; missing: No.383 + CE 412 with all limit breaks, No.357 + CE 67, No.370, No.332, No.349
-  Putting the chosen party into party 15: No.383, No.357, No.370, No.332, No.349
-party 15 has No.383 Lv.80 + CE 412 full, No.357 Lv.80 + CE 67, No.370 Lv.80, No.332 Lv.80, No.349 Lv.80
+changed: party 15, win 1.000, now 1.000
+  The party in the game is another one: place 1 has No.370; place 2 has No.1; place 4 has No.244; place 5 has No.280 + CE 412; missing: No.370 + CE 412 with all limit breaks, No.357 + CE 67, No.332, No.349, No.189
+  Putting the chosen party into party 15: No.370, No.357, No.332, No.349, No.189
+party 15 has No.370 Lv.80 + CE 412 full, No.357 Lv.80 + CE 67, No.332 Lv.80, No.349 Lv.80, No.189 Lv.90
 the battle starts
 == random 80
 -- 91700701/1, limit 30 and 30, raised [1, 132], Ai
   Next battle: 레전드 오브 드라큘리아 Ⅰ (91700701/1)
-  찾는 프렌드: 오지만디아스, 알트리아 캐스터, 사카타 킨토키 등 79.1점에 가까운 서번트
-tabs: All, Rider, Caster
-  프렌드: 슈퍼 버니언 Lv.82. 예상 승률 82%, 점수 70.1점(승률, 턴 수, 생존)으로 14명 중 가장 높음. 다음 후보: 네로 클라우디우스(브라이드) 66.1점, 타마모노마에 65.2점
+  찾는 프렌드: 비의 마녀 토네리코, 아마쿠사 시로, 멜뤼진 등 82.1점에 가까운 서번트
+tabs: All, Extra, Rider
+  프렌드: 리처드 1세 Lv.90. 예상 승률 100%, 점수 78.0점(승률, 턴 수, 생존)으로 14명 중 가장 높음. 다음 후보: 쿠온지 아리스 76.4점, 에레쉬키갈 74.9점
   파티: 이 전투에 맞춰 새로 짬
-friend of all 14: No.339 Lv.82
-changed: party 15, win 0.821, now ?
-  The party in the game is another one: place 1 has No.214; place 2 has No.52; place 4 has No.291; missing: No.361, No.222, No.341, No.16
-  Putting the chosen party into party 15: No.361, No.222, No.341, No.16, No.1
-party 15 has No.361 Lv.80, No.222 Lv.90, No.341 Lv.1, No.16 Lv.70, No.1 Lv.80
+friend of all 14: No.432 Lv.90
+changed: party 15, win 0.996, now ?
+  The party in the game is another one: place 1 has No.214; place 2 has No.52; place 4 has No.291; missing: No.222, No.422, No.341, No.16
+  Putting the chosen party into party 15: No.222, No.422, No.341, No.16, No.1
+party 15 has No.222 Lv.90, No.422 Lv.70, No.341 Lv.1, No.16 Lv.70, No.1 Lv.80
 the battle starts
 -- 91700701/1, limit 30 and 30, raised [1, 132], Ai
   Next battle: 레전드 오브 드라큘리아 Ⅰ (91700701/1)
-  찾는 프렌드: 오지만디아스, 비의 마녀 토네리코, 알트리아 캐스터 등 79.1점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 아마쿠사 시로, 멜뤼진 등 81.6점에 가까운 서번트
 tabs: All, Extra, Berserker
-  프렌드: 슈퍼 버니언 Lv.82. 예상 승률 82%, 점수 70.1점(승률, 턴 수, 생존)으로 14명 중 가장 높음. 다음 후보: 네로 클라우디우스(브라이드) 66.1점, 타마모노마에 65.2점
-  파티: 그대로 둠. 지금 파티는 82%에 70.1점, 새로 짜면 82%에 70.1점. 방금 키운 마슈 키리에라이트 출전
-friend of all 14: No.339 Lv.82
-kept: party 15, win 0.821
+  프렌드: 리처드 1세 Lv.90. 예상 승률 100%, 점수 78.0점(승률, 턴 수, 생존)으로 14명 중 가장 높음. 다음 후보: 쿠온지 아리스 75.8점, 에레쉬키갈 74.9점
+  파티: 그대로 둠. 지금 파티는 100%에 78.0점, 새로 짜면 100%에 78.0점. 방금 키운 마슈 키리에라이트 출전
+friend of all 14: No.432 Lv.90
+kept: party 15, win 0.996
   Party 15 is the right one already
-party 15 has No.361 Lv.80, No.222 Lv.90, No.341 Lv.1, No.16 Lv.70, No.1 Lv.80
+party 15 has No.222 Lv.90, No.422 Lv.70, No.341 Lv.1, No.16 Lv.70, No.1 Lv.80
 the battle starts
 -- 91101803/1, limit 30 and 30, raised [1, 132], Ai
   Next battle: 나의 군신의 검 1/2 (91101803/1)
-  찾는 프렌드: 료기 시키, 네로 클라우디우스(브라이드), 미야모토 무사시 등 59.2점에 가까운 서번트
+  찾는 프렌드: 이부키도지, 리처드 1세, 료기 시키 등 86.4점에 가까운 서번트
 tabs: All, Saber, Archer
-  프렌드: 스카사하=스카디 Lv.37. 예상 승률 1%, 점수 4.5점(승률, 턴 수, 생존). 점수가 거의 같아서 서포터를 먼저 고름. 다른 후보: 호연작 5.1점
-  파티: 그대로 둠. 지금 파티는 1%에 4.5점, 새로 짜면 2%에 8.0점. 방금 키운 마슈 키리에라이트 출전
+  프렌드: 스카사하=스카디 Lv.37. 예상 승률 45%, 점수 42.9점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 호연작 42.3점
+  파티: 바꿈. 지금 파티는 13%에 14.6점, 새로 짜면 45%에 42.9점. 방금 키운 마슈 키리에라이트 출전
 friend of all 2: No.215 Lv.37
-kept: party 15, win 0.013
-  The party in the game is another one: place 1 has No.1; place 2 has No.46 + CE 412; place 4 has No.214; place 5 has No.361; missing: No.361, No.222, No.341, No.16, No.1
+changed: party 15, win 0.449, now 0.131
+  The party in the game is another one: place 1 has No.1; place 2 has No.46 + CE 412; place 4 has No.214; place 5 has No.361; missing: No.52, No.396, No.341, No.16, No.1
   Somebody has changed party 15, so that one counts as the party of now
   파티: 이 전투에 맞춰 새로 짬
-changed: party 15, win 0.024, now ?
-  Putting the chosen party into party 15: No.396, No.52, No.341, No.16, No.1
-party 15 has No.396 Lv.70, No.52 Lv.90, No.341 Lv.1, No.16 Lv.70, No.1 Lv.80
+changed: party 15, win 0.449, now ?
+  Putting the chosen party into party 15: No.52, No.396, No.341, No.16, No.1
+party 15 has No.52 Lv.90, No.396 Lv.70, No.341 Lv.1, No.16 Lv.70, No.1 Lv.80
 the battle starts
 == random 81
 -- 3001903/1, limit 75 and 200, raised [186], Ai
@@ -2094,15 +2078,15 @@ the battle starts
 -- 3000706/2, limit 75 and 200, raised [186], Ai
   Next quest: 친구와 아이(전편) 2
   Next battle: 친구와 아이(전편) 2/5 (3000706/2)
-  찾는 프렌드: 쿠쿨칸, 알트리아 캐스터, 비의 마녀 토네리코 등 85.1점에 가까운 서번트
-tabs: All, Extra, Assassin
-  프렌드: 슈텐도지 Lv.104. 예상 승률 93%, 점수 79.3점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 수수께끼의 얼터에고・Λ 75.9점
-  파티: 바꿈. 지금 파티는 4%에 12.2점, 새로 짜면 93%에 79.3점
+  찾는 프렌드: 쿠쿨칸, 완지나, 비의 마녀 토네리코 등 84.0점에 가까운 서번트
+tabs: All, Extra, Saber
+  프렌드: 슈텐도지 Lv.104. 예상 승률 82%, 점수 65.4점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 수수께끼의 얼터에고・Λ 55.0점
+  파티: 바꿈. 지금 파티는 61%에 54.1점, 새로 짜면 82%에 65.4점
 friend of all 2: No.112 Lv.104
-changed: party 15, win 0.933, now 0.042
-  The party in the game is another one: place 1 has No.136 + CE 62; place 2 has No.407 + CE 48; place 4 has No.109; missing: No.383 + CE 48 with all limit breaks, No.242 + CE 62, No.311, No.33, No.1
-  Putting the chosen party into party 15: No.383, No.242, No.311, No.33, No.1
-party 15 has No.383 Lv.80 + CE 48 full, No.242 Lv.80 + CE 62, No.311 Lv.90, No.140 Lv.80, No.307 Lv.1
+changed: party 15, win 0.818, now 0.606
+  The party in the game is another one: place 1 has No.136 + CE 62; place 2 has No.407 + CE 48; place 4 has No.109; missing: No.383 + CE 48 with all limit breaks, No.311 + CE 62, No.140, No.33, No.1
+  Putting the chosen party into party 15: No.383, No.311, No.140, No.33, No.1
+party 15 has No.383 Lv.80 + CE 48 full, No.311 Lv.90 + CE 62, No.140 Lv.80, No.147 Lv.70, No.407 Lv.90
 the battle starts
 == random 82
 -- 94070812/1, limit 15 and 15, raised [], Ai
@@ -2163,10 +2147,10 @@ looking at party null
   The party of the game was seen: 나가쿠라 신파치, 테노치티틀란, 크림힐트, 마슈 키리에라이트
 back to the friends
   Next battle: 강화 퀘스트 항우 (94143402/1)
-  찾는 프렌드: 우에스기 켄신, 알트리아 캐스터, 아무르[카렌] 등 18.8점에 가까운 서번트
-tabs: All, Extra, Lancer
-  프렌드: 타마모노마에 Lv.98. 예상 승률 8%, 점수 17.8점(승률, 턴 수, 생존)으로 23명 중 가장 높음. 다음 후보: 비의 마녀 토네리코 10.6점, 사마의(라이네스) 7.8점
-  파티: 바꾸지 않고 출격. 8%에 17.8점
+  찾는 프렌드: 멜뤼진, 우에스기 켄신, 아무르[카렌] 등 46.2점에 가까운 서번트
+tabs: All, Extra, Berserker
+  프렌드: 타마모노마에 Lv.98. 예상 승률 27%, 점수 32.9점(승률, 턴 수, 생존)으로 23명 중 가장 높음. 다음 후보: 킹프로테아 28.7점, 비의 마녀 토네리코 27.2점
+  파티: 바꾸지 않고 출격. 27%에 32.9점
 friend of all 23: No.128 Lv.98
   The friend who was chosen is not in the list any more, so the party of before goes
 fixed: party null, win ?
@@ -2183,43 +2167,41 @@ the battle starts
 == random 85
 -- 93030701/1, limit 100 and 100, raised [15, 263], Ai
   Next battle: 숨겨진 변경 1/3 (93030701/1)
-  찾는 프렌드: 알트리아 캐스터, 사마의(라이네스), 멀린 등 88.2점에 가까운 서번트
-tabs: All, Caster, Rider
+  찾는 프렌드: 스카사하=스카디, 비의 마녀 토네리코, 쿠쿨칸 등 88.0점에 가까운 서번트
+tabs: All, Extra, Rider
   Found somebody as good as that
-  프렌드: 스카사하=스카디 Lv.90. 예상 승률 98%, 점수 88.9점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 호연작 83.4점
-  파티: 바꿈. 지금 파티는 85%에 73.6점, 새로 짜면 98%에 88.9점
+  프렌드: 스카사하=스카디 Lv.90. 예상 승률 100%, 점수 88.0점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 호연작 76.5점
+  파티: 바꿈. 지금 파티는 99%에 70.1점, 새로 짜면 100%에 88.0점
 friend at once: No.357 Lv.90
-changed: party 15, win 0.981, now 0.851
-  The party in the game is another one: place 1 has No.109; place 2 has No.51; place 4 has No.206; place 5 has No.318; missing: No.206, No.369, No.277, No.115, No.226
-  Putting the chosen party into party 15: No.206, No.369, No.277, No.115, No.226
-party 15 has No.206 Lv.90, No.369 Lv.80, No.277 Lv.70, No.115 Lv.80, No.226 Lv.90
+changed: party 15, win 1.000, now 0.990
+  The party in the game is another one: place 1 has No.109; place 2 has No.51; place 4 has No.206; place 5 has No.318; missing: No.206, No.115, No.369, No.167, No.330
+  Putting the chosen party into party 15: No.206, No.115, No.369, No.167, No.330
+party 15 has No.206 Lv.90, No.115 Lv.80, No.369 Lv.80, No.167 Lv.80, No.330 Lv.50
 the battle starts
 -- 93030701/1, limit 100 and 100, raised [15, 263], Ai
   Next battle: 숨겨진 변경 1/3 (93030701/1)
-  찾는 프렌드: 스카사하=스카디, 알트리아 캐스터, 사마의(라이네스) 등 88.9점에 가까운 서번트
+  찾는 프렌드: 스카사하=스카디, 비의 마녀 토네리코, 쿠쿨칸 등 88.0점에 가까운 서번트
 tabs: All, Extra, Caster
-  프렌드: 마나난 막 리르[바제트] Lv.90. 예상 승률 95%, 점수 83.0점(승률, 턴 수, 생존)
-  파티: 그대로 둠. 지금 파티는 95%에 83.0점, 새로 짜면 95%에 83.7점
+  프렌드: 마나난 막 리르[바제트] Lv.90. 예상 승률 100%, 점수 81.5점(승률, 턴 수, 생존)
+  파티: 그대로 둠. 지금 파티는 100%에 81.5점, 새로 짜면 100%에 81.5점
 friend of all 1: No.336 Lv.90
-kept: party 15, win 0.949
-  The party in the game is another one: place 1 has No.318; place 4 has No.254; missing: No.206, No.277, No.115, No.226
+kept: party 15, win 0.999
+  The party in the game is another one: place 1 has No.318; place 2 has No.369; place 4 has No.254; missing: No.206, No.115, No.369, No.167, No.330
   Somebody has changed party 15, so that one counts as the party of now
-  파티: 바꿈. 지금 파티는 26%에 42.5점, 새로 짜면 95%에 83.7점
-changed: party 15, win 0.949, now 0.265
-  Putting the chosen party into party 15: No.206, No.369, No.277, No.115, No.330
-party 15 has No.206 Lv.90, No.369 Lv.80, No.277 Lv.70, No.115 Lv.80, No.330 Lv.50
+  파티: 그대로 둠. 지금 파티는 98%에 79.4점, 새로 짜면 100%에 81.5점
+kept: party 15, win 0.975
+party 15 has No.318 Lv.90, No.369 Lv.80, No.254 Lv.90
 the battle starts
 -- 93031012/1, limit 100 and 100, raised [15, 263], Ai
   Next battle: 스위츠 키친 1/3 (93031012/1)
-  찾는 프렌드: 알트리아 캐스터, 빛의 코얀스카야, 쿠쿨칸 등 86.9점에 가까운 서번트
-tabs: All, Caster, Archer
-  Found somebody as good as that
-  프렌드: 알트리아 캐스터 Lv.90. 예상 승률 98%, 점수 86.9점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 네로 클라우디우스 84.2점
-  파티: 그대로 둠. 지금 파티는 98%에 86.9점, 새로 짜면 99%에 88.2점
-friend at once: No.284 Lv.90
-kept: party 15, win 0.983
-  Party 15 is the right one already
-party 15 has No.206 Lv.90, No.369 Lv.80, No.277 Lv.70, No.115 Lv.80, No.330 Lv.50
+  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 완지나 등 87.7점에 가까운 서번트
+tabs: All, Extra, Archer
+  프렌드: 알트리아 캐스터 Lv.90. 예상 승률 98%, 점수 72.8점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 네로 클라우디우스 64.4점
+  파티: 그대로 둠. 지금 파티는 98%에 72.8점, 새로 짜면 100%에 75.7점
+friend of all 2: No.284 Lv.90
+  The friend who was chosen is not in the list any more, so the party of before goes
+fixed: party 15, win ?
+  Party 15 goes as it is
 the battle starts
 == random 86
 -- 9999999/1, limit null and 50, raised [], Shown
@@ -2237,61 +2219,61 @@ fixed: party null, win ?
 the battle starts
 -- 94089601/1, limit null and 50, raised [], Shown
   Next battle: 천하 비장군 (94089601/1)
-  찾는 프렌드: 비의 마녀 토네리코, 쿠온지 아리스, 쿠쿨칸 등 43.6점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 쿠쿨칸, 쿠온지 아리스 등 62.1점에 가까운 서번트
 tabs: All, Extra, Caster
-  프렌드: 빛의 코얀스카야 Lv.108. 예상 승률 15%, 점수 24.5점(승률, 턴 수, 생존). 점수가 거의 같아서 서포터를 먼저 고름. 다른 후보: 쿠온지 아리스 25.0점, 애비게일 윌리엄스 11.8점
-  파티: 바꾸지 않고 출격. 15%에 24.5점
+  프렌드: 빛의 코얀스카야 Lv.108. 예상 승률 52%, 점수 50.4점(승률, 턴 수, 생존). 점수가 거의 같아서 서포터를 먼저 고름. 다른 후보: 쿠온지 아리스 51.0점, 시황제 27.5점
+  파티: 바꾸지 않고 출격. 52%에 50.4점
 friend of all 9: No.314 Lv.108
-fixed: party null, win 0.148
+fixed: party null, win 0.522
   The party in the game is another one: place 1 has No.8; place 2 has No.77; missing: No.144, No.108, No.397, No.8
   The party of the game was seen: 알테라, 니콜라 테슬라
 back to the friends
   Next battle: 천하 비장군 (94089601/1)
-  찾는 프렌드: 쿠쿨칸, 알트리아 캐스터, 아무르[카렌] 등 7.4점에 가까운 서번트
-tabs: All, Caster, Extra
-  프렌드: 빛의 코얀스카야 Lv.108. 예상 승률 2%, 점수 4.3점(승률, 턴 수, 생존). 점수가 거의 같아서 서포터를 먼저 고름. 다른 후보: 쿠온지 아리스 5.4점, 알트리아 캐스터 4.3점
-  파티: 바꾸지 않고 출격. 2%에 4.3점
-friend of all 9: No.314 Lv.108
-fixed: party null, win 0.020
+  찾는 프렌드: 쿠쿨칸, 비의 마녀 토네리코, 쿠온지 아리스 등 54.1점에 가까운 서번트
+tabs: All, Extra, Caster
+  프렌드: 쿠온지 아리스 Lv.90. 예상 승률 47%, 점수 48.9점(승률, 턴 수, 생존)으로 9명 중 가장 높음. 다음 후보: 빛의 코얀스카야 30.9점, 셋쇼인 키아라 21.6점
+  파티: 바꾸지 않고 출격. 47%에 48.9점
+friend of all 9: No.415 Lv.90
+fixed: party null, win 0.466
   The party of the game goes as it is
 the battle starts
 -- 94006827/1, limit null and 50, raised [], Shown
   Next battle: 살의 수련장《상급》 (94006827/1)
-  찾는 프렌드: 비의 마녀 토네리코, 쿠온지 아리스, 알트리아 캐스터 등 76.0점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 멀린, 알트리아 캐스터 등 93.1점에 가까운 서번트
 tabs: All, Caster, Archer
-  프렌드: 초인 오리온 Lv.90. 예상 승률 7%, 점수 12.2점(승률, 턴 수, 생존)
-  파티: 바꾸지 않고 출격. 7%에 12.2점
+  프렌드: 초인 오리온 Lv.90. 예상 승률 97%, 점수 70.0점(승률, 턴 수, 생존)
+  파티: 바꾸지 않고 출격. 97%에 70.0점
 friend of all 1: No.272 Lv.90
-fixed: party null, win 0.071
+fixed: party null, win 0.967
   The party of the game goes as it is
 the battle starts
 == random 87
 -- 91702302/2, limit 75 and 75, raised [], Ai
   Next battle: 어머니가 되지 못하고, 여자가 되지 못하고, 그래도 나는 2/2 (91702302/2)
-  찾는 프렌드: 쿠온지 아리스, 비의 마녀 토네리코, 아무르[카렌] 등 62.2점에 가까운 서번트
+  찾는 프렌드: 쿠온지 아리스, 비의 마녀 토네리코, 멜뤼진 등 74.6점에 가까운 서번트
 tabs: All, Caster, Saber
-  프렌드: 쿠쿨칸 Lv.109. 예상 승률 37%, 점수 40.6점(승률, 턴 수, 생존)으로 26명 중 가장 높음. 다음 후보: 잔 다르크 23.6점, 자크 드 몰레 19.8점
+  프렌드: 쿠쿨칸 Lv.109. 예상 승률 72%, 점수 66.2점(승률, 턴 수, 생존)으로 26명 중 가장 높음. 다음 후보: 수수께끼의 대행자 C.I.E.L 52.2점, 리처드 1세 49.3점
   파티: 이 전투에 맞춰 새로 짬
 friend of all 26: No.373 Lv.109
-changed: party 15, win 0.368, now ?
-  The party in the game is another one: place 1 has No.217; place 2 has No.208 + CE 34; place 4 has No.90; place 5 has No.331; missing: No.90 + CE 34 with all limit breaks, No.331 + CE 400 with all limit breaks, No.208, No.19, No.1
+changed: party 15, win 0.718, now ?
+  The party in the game is another one: place 1 has No.217; place 2 has No.208 + CE 34; place 4 has No.90; place 5 has No.331; missing: No.208 + CE 1596 with all limit breaks, No.90 + CE 400 with all limit breaks, No.217, No.19, No.1
   Somebody has changed party 15, so that one counts as the party of now
-  파티: 바꿈. 지금 파티는 8%에 15.7점, 새로 짜면 37%에 40.6점
-changed: party 15, win 0.368, now 0.079
-  Putting the chosen party into party 15: No.90, No.331, No.208, No.19, No.1
-party 15 has No.90 Lv.44 + CE 34 full, No.331 Lv.27 + CE 400 full, No.208 Lv.47, No.19 Lv.26, No.1 Lv.14
+  파티: 그대로 둠. 지금 파티는 74%에 65.4점, 새로 짜면 72%에 66.2점
+kept: party 15, win 0.744
+party 15 has No.217 Lv.41, No.208 Lv.47 + CE 34 full, No.90 Lv.44, No.331 Lv.27
 the battle starts
 == random 88
 -- 3000706/3, limit 50 and 50, raised [150], Ai
   Next quest: 친구와 아이(전편) 3
   No party was chosen for 친구와 아이(전편) 3/5: The account has too few servants for a party that costs at most 50
   Next battle: 친구와 아이(전편) 3/5 (3000706/3)
-  찾는 프렌드: 쿠온지 아리스, 멜뤼진, 여교황 요한나 등 47.3점에 가까운 서번트
+  찾는 프렌드: 쿠온지 아리스, 아무르[카렌], 멜뤼진 등 55.9점에 가까운 서번트
 tabs: All, Extra, Lancer
-  프렌드: 비의 마녀 토네리코 Lv.90. 예상 승률 23%, 점수 30.8점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 로쿠스타 6.0점
-  파티: 바꾸지 않고 출격. 23%에 30.8점
-friend of all 2: No.385 Lv.90
-fixed: party 15, win 0.225
+  Found somebody as good as that
+  프렌드: 비의 마녀 토네리코 Lv.90. 예상 승률 60%, 점수 55.0점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 로쿠스타 7.9점
+  파티: 바꾸지 않고 출격. 60%에 55.0점
+friend at once: No.385 Lv.90
+fixed: party 15, win 0.595
   Party 15 goes as it is
 the battle starts
 No.150 is raised
@@ -2315,9 +2297,9 @@ the battle starts
 == random 90
 -- 94040514/1, limit 200 and 200, raised [221], Ai
   Next battle: 강화 퀘스트 가웨인 1/3 (94040514/1)
-  찾는 프렌드: 이부키도지, 료기 시키, 샤를마뉴 등 54.6점에 가까운 서번트
+  찾는 프렌드: 이부키도지, 베니엔마, 메두사 등 81.8점에 가까운 서번트
 tabs: All, Saber, Lancer
-  프렌드: 베니엔마 Lv.90. 예상 승률 39%, 점수 47.2점(승률, 턴 수, 생존)으로 8명 중 가장 높음. 다음 후보: 알테라 30.2점, 사마의(라이네스) 6.7점
+  프렌드: 베니엔마 Lv.90. 예상 승률 97%, 점수 77.0점(승률, 턴 수, 생존)으로 8명 중 가장 높음. 다음 후보: 알테라 68.2점, 사마의(라이네스) 35.9점
   파티: 이 전투에 맞춰 새로 짬
 friend of all 8: No.234 Lv.90
   The friend who was chosen is not in the list any more, so the party of before goes
@@ -2327,9 +2309,9 @@ the battle starts
 No.1 is raised
 -- 94040514/1, limit 200 and 200, raised [221, 1], Ai
   Next battle: 강화 퀘스트 가웨인 1/3 (94040514/1)
-  찾는 프렌드: 료기 시키, 이부키도지, 샤를마뉴 등 62.9점에 가까운 서번트
+  찾는 프렌드: 이부키도지, 메두사, 베니엔마 등 84.7점에 가까운 서번트
 tabs: All, Saber, Rider
-  프렌드: 베니엔마 Lv.90. 예상 승률 49%, 점수 54.4점(승률, 턴 수, 생존)으로 8명 중 가장 높음. 다음 후보: 알테라 39.1점, 사마의(라이네스) 9.1점
+  프렌드: 베니엔마 Lv.90. 예상 승률 99%, 점수 80.5점(승률, 턴 수, 생존)으로 8명 중 가장 높음. 다음 후보: 알테라 72.8점, 사마의(라이네스) 49.0점
   파티: 이 전투에 맞춰 새로 짬
 friend of all 8: No.234 Lv.90
   The friend who was chosen is not in the list any more, so the party of before goes
@@ -2339,31 +2321,31 @@ the battle starts
 == random 91
 -- 93000504/1, limit null and 50, raised [440, 424], Ai
   Next battle: 뉴 시카고 1/3 (93000504/1)
-  찾는 프렌드: 빛의 코얀스카야, 테스카틀리포카, 쿠쿨칸 등 89.3점에 가까운 서번트
-tabs: All, Assassin, Lancer
-  프렌드: 알트리아 캐스터 Lv.106. 예상 승률 98%, 점수 87.2점(승률, 턴 수, 생존). 점수가 거의 같아서 서포터를 먼저 고름. 다른 후보: 쿠쿨칸 88.9점, 니토크리스(얼터) 87.4점
-  파티: 바꿈. 지금 파티는 96%에 81.6점, 새로 짜면 98%에 87.2점. 방금 키운 키시나미 하쿠노 출전
-friend of all 18: No.284 Lv.106
-changed: party 15, win 0.981, now 0.958
-  The party in the game is another one: place 1 has No.1; place 2 has No.404; place 4 has No.265; place 5 has No.389; missing: No.164, No.389, No.406, No.424, No.150
-  Putting the chosen party into party 15: No.164, No.389, No.406, No.424, No.150
-party 15 has No.164 Lv.80, No.389 Lv.90, No.406 Lv.90, No.186 Lv.20, No.1 Lv.90
+  찾는 프렌드: 빛의 코얀스카야, 클레오파트라, 카즈라드롭 등 88.5점에 가까운 서번트
+tabs: All, Assassin, Archer
+  프렌드: 세미라미스 Lv.90. 예상 승률 100%, 점수 86.1점(승률, 턴 수, 생존)으로 18명 중 가장 높음. 다음 후보: 니토크리스(얼터) 85.5점, 쿠쿨칸 84.6점
+  파티: 바꿈. 지금 파티는 100%에 77.1점, 새로 짜면 100%에 86.1점
+friend of all 18: No.199 Lv.90
+changed: party 15, win 1.000, now 0.999
+  The party in the game is another one: place 1 has No.1; place 2 has No.404; place 5 has No.389; missing: No.389, No.150, No.406, No.404
+  Putting the chosen party into party 15: No.389, No.150, No.265, No.406, No.404
+party 15 has No.265 Lv.80, No.389 Lv.90, No.117 Lv.20, No.186 Lv.20, No.1 Lv.90
 the battle starts
 == random 92
 -- 94066106/1, limit 50 and 50, raised [], Ai
   Next battle: 살의 수련장《극급》 (94066106/1)
-  찾는 프렌드: 알트리아 캐스터, 비의 마녀 토네리코, 쿠온지 아리스 등 82.2점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 여교황 요한나, 쿠온지 아리스 등 95.4점에 가까운 서번트
 tabs: All, Caster, Archer
-  프렌드: 쿠온지 아리스 Lv.78. 예상 승률 97%, 점수 81.5점(승률, 턴 수, 생존)으로 25명 중 가장 높음. 다음 후보: 쿠쿨칸 77.9점, 아나스타샤 77.0점
+  프렌드: 쿠온지 아리스 Lv.78. 예상 승률 99%, 점수 92.8점(승률, 턴 수, 생존)으로 25명 중 가장 높음. 다음 후보: 아나스타샤 91.5점, 모르간 91.3점
   파티: 이 전투에 맞춰 새로 짬
 friend of all 25: No.415 Lv.78
-changed: party 15, win 0.968, now ?
-  The party in the game is another one: place 1 has No.127 + CE 390; place 2 has No.145 + CE 1474; place 4 has No.187; missing: No.145 + CE 28 with all limit breaks, No.215, No.49, No.294, No.1
+changed: party 15, win 0.989, now ?
+  The party in the game is another one: place 1 has No.127 + CE 390; place 2 has No.145 + CE 1474; place 4 has No.187; missing: No.127 + CE 28 with all limit breaks, No.145, No.49, No.294, No.1
   Somebody has changed party 15, so that one counts as the party of now
   파티: 이 전투에 맞춰 새로 짬
-changed: party 15, win 0.968, now ?
-  Putting the chosen party into party 15: No.145, No.215, No.49, No.294, No.1
-party 15 has No.145 Lv.90 + CE 28 full, No.215 Lv.1, No.49 Lv.50, No.294 Lv.20, No.1 Lv.1
+changed: party 15, win 0.989, now ?
+  Putting the chosen party into party 15: No.127, No.145, No.49, No.294, No.1
+party 15 has No.127 Lv.90 + CE 28 full, No.145 Lv.90, No.49 Lv.50, No.294 Lv.20, No.1 Lv.1
 the battle starts
 == random 93
 -- 3000116/1, limit null and 75, raised [], Shown
@@ -2373,23 +2355,23 @@ looking at party null
   The party of the game was seen: 유이 쇼세츠, 료기 시키
 back to the friends
   Next battle: 이문의 띠 1/2 (3000116/1)
-  찾는 프렌드: 쿠온지 아리스, 비의 마녀 토네리코, 네로 클라우디우스 등 60.5점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 쿠온지 아리스, 네로 클라우디우스 등 90.0점에 가까운 서번트
 tabs: All, Caster, Saber
-  프렌드: 미야모토 무사시 Lv.90. 예상 승률 4%, 점수 7.8점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 타카스기 신사쿠 7.4점
-  파티: 바꾸지 않고 출격. 4%에 7.8점
-friend of all 2: No.153 Lv.90
-fixed: party null, win 0.043
+  프렌드: 타카스기 신사쿠 Lv.90. 예상 승률 82%, 점수 57.0점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 미야모토 무사시 41.1점
+  파티: 바꾸지 않고 출격. 82%에 57.0점
+friend of all 2: No.375 Lv.90
+fixed: party null, win 0.816
   The party of the game goes as it is
 the battle starts
 == random 94
 -- 3000418/5, limit 30 and 30, raised [186], Ai
   Next quest: ‘존재한다’ 라는 하자 5
   Next battle: ‘존재한다’ 라는 하자 5/6 (3000418/5)
-  찾는 프렌드: 료기 시키, 이부키도지, 네로 클라우디우스(브라이드) 등 48.0점에 가까운 서번트
+  찾는 프렌드: 이부키도지, 리처드 1세, 쿠쿨칸 등 78.7점에 가까운 서번트
 tabs: All, Saber, Archer
-  프렌드: 알트리아 캐스터 Lv.90. 예상 승률 22%, 점수 32.8점(승률, 턴 수, 생존)으로 22명 중 가장 높음. 다음 후보: 모르간 28.5점, 오지만디아스 27.9점
+  프렌드: 완지나 Lv.75. 예상 승률 70%, 점수 63.4점(승률, 턴 수, 생존)으로 22명 중 가장 높음. 다음 후보: 니토크리스(얼터) 54.2점, 콘스탄티누스 11세 53.7점
   파티: 이 전투에 맞춰 새로 짬
-friend of all 22: No.284 Lv.90
+friend of all 22: No.393 Lv.75
   The friend who was chosen is not in the list any more, so the party of before goes
 fixed: party 15, win ?
   Party 15 goes as it is
@@ -2398,12 +2380,12 @@ No.299 is raised
 -- 3000418/5, limit 30 and 30, raised [186, 299], Ai
   Next quest: ‘존재한다’ 라는 하자 5
   Next battle: ‘존재한다’ 라는 하자 5/6 (3000418/5)
-  찾는 프렌드: 네로 클라우디우스(브라이드), 료기 시키, 이부키도지 등 50.6점에 가까운 서번트
+  찾는 프렌드: 이부키도지, 리처드 1세, 쿠쿨칸 등 78.7점에 가까운 서번트
 tabs: All, Saber, Lancer
-  프렌드: 알트리아 캐스터 Lv.90. 예상 승률 22%, 점수 34.1점(승률, 턴 수, 생존)으로 22명 중 가장 높음. 다음 후보: 콘스탄티누스 11세 30.3점, 모르간 28.5점
+  프렌드: 완지나 Lv.75. 예상 승률 76%, 점수 66.1점(승률, 턴 수, 생존)으로 22명 중 가장 높음. 다음 후보: 콘스탄티누스 11세 59.8점, 니토크리스(얼터) 56.4점
   파티: 이 전투에 맞춰 새로 짬
-friend of all 22: No.284 Lv.90
-changed: party 15, win 0.218, now ?
+friend of all 22: No.393 Lv.75
+changed: party 15, win 0.762, now ?
   The party in the game is another one: place 1 has No.112 + CE 185; place 2 has No.431; place 4 has No.163 + CE 62; missing: No.299, No.21, No.174, No.341, No.1
   Putting the chosen party into party 15: No.299, No.21, No.174, No.341, No.1
 party 15 has No.299 Lv.80, No.21 Lv.20, No.174 Lv.70, No.341 Lv.90, No.1 Lv.1
@@ -2411,15 +2393,15 @@ the battle starts
 it has lost 91700602/1
 -- 91700602/1, limit 30 and 30, raised [186], Ai
   Next battle: 오에산, 킨토키의 오니 퇴치 1/2 (91700602/1)
-  찾는 프렌드: 비의 마녀 토네리코, 아무르[카렌], 스카사하=스카디 등 37.3점에 가까운 서번트
+  찾는 프렌드: 멜뤼진, 아무르[카렌], 여교황 요한나 등 61.8점에 가까운 서번트
 tabs: All, Extra, Saber
-  프렌드: 알트리아 캐스터 Lv.90. 예상 승률 3%, 점수 10.2점(승률, 턴 수, 생존). 점수가 거의 같아서 서포터를 먼저 고름. 다른 후보: 오지만디아스 10.6점, 애비게일 윌리엄스(여름) 10.3점
+  프렌드: 완지나 Lv.75. 예상 승률 21%, 점수 27.7점(승률, 턴 수, 생존)으로 22명 중 가장 높음. 다음 후보: 알트리아 캐스터 19.6점, 타카스기 신사쿠 20.9점
   파티: 이 전투에 맞춰 새로 짬
-friend of all 22: No.284 Lv.90
-changed: party 15, win 0.032, now ?
-  The party in the game is another one: place 1 has No.186; place 2 has No.156; place 4 has No.192; place 5 has No.299 + CE 185; place 6 has No.211; missing: No.163, No.21, No.174, No.341, No.1
-  Putting the chosen party into party 15: No.163, No.21, No.174, No.341, No.1
-party 15 has No.163 Lv.80, No.21 Lv.20, No.174 Lv.70, No.341 Lv.90, No.1 Lv.1
+friend of all 22: No.393 Lv.75
+changed: party 15, win 0.214, now ?
+  The party in the game is another one: place 1 has No.186; place 2 has No.156; place 4 has No.192; place 5 has No.299 + CE 185; place 6 has No.211; missing: No.211, No.192, No.174, No.341, No.1
+  Putting the chosen party into party 15: No.211, No.192, No.174, No.341, No.1
+party 15 has No.211 Lv.80, No.192 Lv.90, No.174 Lv.70, No.341 Lv.90, No.1 Lv.1
 the battle starts
 == random 95
 -- a name that nobody can read, limit 200 and 15, raised [231, 46], Ai
@@ -2495,34 +2477,36 @@ friend of all 25: nobody
 == random 98
 -- 93040211/1, limit 100 and 100, raised [], Ai
   Next battle: 빅 스토리지 1/3 (93040211/1)
-  찾는 프렌드: 스카사하=스카디, 멜뤼진, 쿠쿨칸 등 81.2점에 가까운 서번트
+  찾는 프렌드: 멜뤼진, 아무르[카렌], 여교황 요한나 등 80.2점에 가까운 서번트
 tabs: All, Extra, Caster
-  프렌드: 타이라노 카게키요 Lv.90. 예상 승률 75%, 점수 69.6점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 레오나르도 다 빈치 61.6점
-  파티: 바꿈. 지금 파티는 2%에 4.4점, 새로 짜면 75%에 69.6점
+  프렌드: 타이라노 카게키요 Lv.90. 예상 승률 90%, 점수 64.6점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 레오나르도 다 빈치 56.0점
+  파티: 바꿈. 지금 파티는 42%에 36.1점, 새로 짜면 90%에 64.6점
 friend of all 2: No.303 Lv.90
-changed: party 15, win 0.747, now 0.018
+changed: party 15, win 0.899, now 0.418
   The party in the game is another one: place 1 has No.192; place 2 has No.426; missing: No.426 + CE 1126 with all limit breaks, No.1, No.346 + CE 1126 with all limit breaks, No.247 + CE 1126 with all limit breaks, No.274
   Putting the chosen party into party 15: No.426, No.1, No.346, No.247, No.274
 party 15 has No.426 Lv.25 + CE 1126 full, No.1 Lv.23, No.346 Lv.34 + CE 1126 full, No.247 Lv.21 + CE 1126 full, No.274 Lv.5
 the battle starts
 -- 93000307/1, limit 100 and 100, raised [], Ai
   Next battle: 방황하는 유령선 1/3 (93000307/1)
-  찾는 프렌드: 멀린, 스카사하=스카디, 쿠온지 아리스 등 86.6점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 네로 클라우디우스, 쿠온지 아리스 등 88.1점에 가까운 서번트
 tabs: All, Caster, Saber
-  프렌드: 그레고리 라스푸틴 Lv.90. 예상 승률 97%, 점수 85.7점(승률, 턴 수, 생존)으로 8명 중 가장 높음. 다음 후보: 현장 삼장 85.3점, 샤를마뉴 85.3점
-  파티: 그대로 둠. 지금 파티는 97%에 85.7점, 새로 짜면 98%에 88.7점
-friend of all 8: No.369 Lv.90
-kept: party 15, win 0.974
-  Party 15 is the right one already
-party 15 has No.426 Lv.25 + CE 1126 full, No.1 Lv.23, No.346 Lv.34 + CE 1126 full, No.247 Lv.21 + CE 1126 full, No.274 Lv.5
+  Found somebody as good as that
+  프렌드: 현장 삼장 Lv.90. 예상 승률 100%, 점수 88.2점(승률, 턴 수, 생존)으로 3명 중 가장 높음. 다음 후보: 어둠의 코얀스카야 80.8점, 엘키두 79.7점
+  파티: 바꿈. 지금 파티는 100%에 79.5점, 새로 짜면 100%에 88.2점
+friend at once: No.113 Lv.90
+changed: party 15, win 1.000, now 1.000
+  The party in the game is another one: place 2 has No.1; place 4 has No.346 + CE 1126; missing: No.192 + CE 1126 with all limit breaks, No.1
+  Putting the chosen party into party 15: No.426, No.192, No.247, No.274, No.1
+party 15 has No.426 Lv.25 + CE 1126 full, No.192 Lv.33 + CE 1126 full, No.247 Lv.21 + CE 1126 full, No.274 Lv.5, No.1 Lv.23
 the battle starts
 -- 93000307/1, limit 100 and 100, raised [], Ai
   Next battle: 방황하는 유령선 1/3 (93000307/1)
-  찾는 프렌드: 멀린, 스카사하=스카디, 쿠온지 아리스 등 86.6점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 네로 클라우디우스, 쿠온지 아리스 등 92.6점에 가까운 서번트
 tabs: All, Caster, Archer
-  프렌드: 그레고리 라스푸틴 Lv.90. 예상 승률 97%, 점수 85.7점(승률, 턴 수, 생존)으로 8명 중 가장 높음. 다음 후보: 현장 삼장 85.3점, 샤를마뉴 85.3점
-  파티: 그대로 둠. 지금 파티는 97%에 85.7점, 새로 짜면 98%에 88.7점
-friend of all 8: No.369 Lv.90
+  프렌드: 현장 삼장 Lv.90. 예상 승률 100%, 점수 88.2점(승률, 턴 수, 생존)으로 8명 중 가장 높음. 다음 후보: 샤를마뉴 84.2점, 그레고리 라스푸틴 80.5점
+  파티: 그대로 둠. 지금 파티는 100%에 88.2점, 새로 짜면 100%에 88.2점
+friend of all 8: No.113 Lv.90
   The friend who was chosen is not in the list any more, so the party of before goes
 fixed: party 15, win ?
   Party 15 goes as it is
@@ -2530,13 +2514,12 @@ the battle starts
 == random 99
 -- 91500101/1, limit null and 200, raised [], Ai
   Next battle: 마녀의 모형 정원 1/3 (91500101/1)
-  찾는 프렌드: 투탕카멘, 타카스기 신사쿠, 세이 쇼나곤 등 85.9점에 가까운 서번트
+  찾는 프렌드: 비의 마녀 토네리코, 아르주나, 프톨레마이오스 등 90.8점에 가까운 서번트
 tabs: All, Archer, Extra
-  Found somebody as good as that
-  프렌드: 이슈타르 Lv.73. 예상 승률 99%, 점수 88.9점(승률, 턴 수, 생존)으로 5명 중 가장 높음. 다음 후보: 항우 88.2점, 오사카베히메 87.9점
-  파티: 바꿈. 지금 파티는 95%에 82.0점, 새로 짜면 99%에 88.9점
-friend at once: No.142 Lv.73
-changed: party 15, win 0.989, now 0.949
+  프렌드: 투탕카멘 Lv.90. 예상 승률 100%, 점수 87.7점(승률, 턴 수, 생존)으로 27명 중 가장 높음. 다음 후보: 반 고흐 86.5점, 아마쿠사 시로 86.4점
+  파티: 바꿈. 지금 파티는 100%에 79.2점, 새로 짜면 100%에 87.7점
+friend of all 27: No.427 Lv.90
+changed: party 15, win 1.000, now 1.000
   The party in the game is another one: place 1 has No.252; place 2 has No.103 + CE 261; place 4 has No.322; missing: No.402 + CE 261 with all limit breaks, No.309, No.198, No.226, No.287
   Putting the chosen party into party 15: No.402, No.309, No.198, No.226, No.287
 party 15 has No.402 Lv.90 + CE 261 full, No.309 Lv.80, No.198 Lv.80, No.226 Lv.90, No.287 Lv.20
@@ -2544,29 +2527,40 @@ the battle starts
 it has lost 93040502/1
 -- 93040502/1, limit 200 and 200, raised [], Ai
   Next battle: 색정에 물드는 거리 1/3 (93040502/1)
-  찾는 프렌드: 스카사하=스카디, 빛의 코얀스카야, 알트리아 캐스터 등 86.8점에 가까운 서번트
-tabs: All, Extra, Assassin
-  Found somebody as good as that
-  프렌드: 반 고흐 Lv.96. 예상 승률 99%, 점수 87.8점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 레오나르도 다 빈치 86.5점
+  찾는 프렌드: 비의 마녀 토네리코, 프톨레마이오스, 판타즈문 등 89.9점에 가까운 서번트
+tabs: All, Archer, Extra
+  프렌드: 반 고흐 Lv.96. 예상 승률 100%, 점수 88.6점(승률, 턴 수, 생존)으로 27명 중 가장 높음. 다음 후보: 레오나르도 다 빈치 88.4점, 아마쿠사 시로 87.7점
   파티: 이 전투에 맞춰 새로 짬
-friend at once: No.295 Lv.96
-changed: party 15, win 0.987, now ?
-  The party in the game is another one: place 1 has No.29; place 2 has No.402; missing: No.198 + CE 261 with all limit breaks, No.309, No.127, No.26
-  Putting the chosen party into party 15: No.198, No.309, No.127, No.226, No.26
-party 15 has No.198 Lv.80 + CE 261 full, No.309 Lv.80, No.127 Lv.50, No.226 Lv.90, No.26 Lv.70
+friend of all 27: No.295 Lv.96
+  The friend who was chosen is not in the list any more, so the party of before goes
+fixed: party 15, win ?
+  The party in the game is another one: place 1 has No.29; place 2 has No.402; missing: No.402 + CE 261 with all limit breaks, No.309, No.198, No.287
+party 15 is No.29 Lv.80, No.402 Lv.90, No.226 Lv.90
+  Party 15 was seen: 마리 앙투아네트, 야마토타케루, 항우
+back to the friends
+  Next battle: 색정에 물드는 거리 1/3 (93040502/1)
+  찾는 프렌드: 비의 마녀 토네리코, 프톨레마이오스, 판타즈문 등 89.9점에 가까운 서번트
+tabs: All, Archer, Extra
+  프렌드: 반 고흐 Lv.96. 예상 승률 100%, 점수 88.6점(승률, 턴 수, 생존)으로 27명 중 가장 높음. 다음 후보: 레오나르도 다 빈치 88.4점, 아마쿠사 시로 87.7점
+  파티: 이 전투에 맞춰 새로 짬
+friend of all 27: No.295 Lv.96
+  The friend who was chosen is not in the list any more, so the party of before goes
+fixed: party 15, win ?
+  Party 15 goes as it is
 the battle starts
 No.95 is raised
 -- 93040502/1, limit 200 and 200, raised [95], Ai
   Next battle: 색정에 물드는 거리 1/3 (93040502/1)
-  찾는 프렌드: 빛의 코얀스카야, 스카사하=스카디, 멀린 등 86.4점에 가까운 서번트
-tabs: All, Assassin, Rider
-  프렌드: 반 고흐 Lv.96. 예상 승률 99%, 점수 87.1점(승률, 턴 수, 생존)으로 27명 중 가장 높음. 다음 후보: 투탕카멘 86.2점, 레오나르도 다 빈치 85.9점
+  찾는 프렌드: 비의 마녀 토네리코, 완지나, 프톨레마이오스 등 88.1점에 가까운 서번트
+tabs: All, Archer, Rider
+  Found somebody as good as that
+  프렌드: 반 고흐 Lv.96. 예상 승률 100%, 점수 88.0점(승률, 턴 수, 생존)으로 2명 중 가장 높음. 다음 후보: 레오나르도 다 빈치 87.1점
   파티: 이 전투에 맞춰 새로 짬
-friend of all 27: No.295 Lv.96
-changed: party 15, win 0.990, now ?
-  The party in the game is another one: place 2 has No.309; place 4 has No.127; place 5 has No.226; place 6 has No.26; missing: No.402, No.309, No.95, No.287
-  Putting the chosen party into party 15: No.198, No.402, No.309, No.95, No.287
-party 15 has No.198 Lv.80 + CE 261 full, No.402 Lv.90, No.309 Lv.80, No.95 Lv.80, No.287 Lv.20
+friend at once: No.295 Lv.96
+changed: party 15, win 1.000, now ?
+  The party in the game is another one: place 1 has No.29; place 2 has No.402; place 4 has No.226; missing: No.402 + CE 261 with all limit breaks, No.309, No.95, No.127, No.26
+  Putting the chosen party into party 15: No.402, No.309, No.95, No.127, No.26
+party 15 has No.402 Lv.90 + CE 261 full, No.309 Lv.80, No.95 Lv.80, No.127 Lv.50, No.26 Lv.70
 the battle starts
 == random 100
 -- 1000410/1, limit 15 and 15, raised [21, 276], Ai

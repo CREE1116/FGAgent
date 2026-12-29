@@ -10,6 +10,12 @@ interface Swiper {
      * @param end the [Location] where the swipe should end
      */
     operator fun invoke(start: Location, end: Location)
+
+    /** @see GestureService.slide */
+    fun slide(start: Location, end: Location) = invoke(start, end)
+
+    /** @see GestureService.hold */
+    fun hold(location: Location)
 }
 
 class RealSwiper @Inject constructor(
@@ -40,6 +46,12 @@ class RealSwiper @Inject constructor(
             transform.toScreen(endOf(start, end)),
         )
     }
+
+    /** All the way, because it isn't made shorter for lists that go on by themselves */
+    override fun slide(start: Location, end: Location) =
+        gestureService.slide(transform.toScreen(start), transform.toScreen(end))
+
+    override fun hold(location: Location) = gestureService.hold(transform.toScreen(location))
 
     /**
      * linear interpolation

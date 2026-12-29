@@ -152,13 +152,27 @@ class FencedSwiper @Inject constructor(
     private val exitManager: ExitManager,
 ) : Swiper {
     override fun invoke(start: Location, end: Location) {
+        check(start, real.endOf(start, end))
+        real(start, end)
+    }
+
+    override fun slide(start: Location, end: Location) {
+        check(start, end)
+        real.slide(start, end)
+    }
+
+    override fun hold(location: Location) {
         exitManager.checkExitRequested()
-        val stop = real.endOf(start, end)
+        fence.check(location)
+        real.hold(location)
+    }
+
+    private fun check(start: Location, stop: Location) {
+        exitManager.checkExitRequested()
         // The game takes it for a tap
         if (abs(stop.x - start.x) + abs(stop.y - start.y) < SHORT) {
             fence.check(start, stop)
         }
-        real(start, end)
     }
 
     private companion object {

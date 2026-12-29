@@ -7,8 +7,9 @@ The app reads the missions from the screen, so nothing has to be done from week 
 quests have to be known, and for missions with a word or a sentence that was not there before: `update` tells about both.
 
 `update` writes
-    quests/free_quests.json (also here in assets/story)   the free quests of all chapters: place on the map, AP, enemies
-    quests/missions.json          the sentences of the missions, what their words stand for, and the enemies of the daily quests
+    quests/free_quests.json (also here in assets/story)   the free quests of all chapters: place on the map, AP, enemies, materials
+    quests/missions.json          the sentences of the missions, what their words stand for, and the enemies and materials of the
+                                  daily quests
     quests/mission_letters.bin    small pictures of their letters
     Kr/banners                    the banners of the chapters on the Terminal
 Chapters and names come from the Korean server, enemies from NA. What was downloaded stays in `harness_cache/atlas`, and the
@@ -34,6 +35,7 @@ import cv2
 import numpy as np
 
 from . import quest_row
+from .materials import ITEM_KEYS
 
 API = "https://api.atlasacademy.io"
 AGENT = "atlas-quest-downloader/1.0"
@@ -137,6 +139,18 @@ def enemies(battle: dict[str, Any], ids: set[int]) -> tuple[dict[str, int], dict
     return dict(sorted(Counter(e["svt"]["className"] for e in foes).items())), dict(sorted(traits.items(), key=lambda t: int(t[0])))
 
 
+MIN_RUNS = 100  # how many players have to have counted what they got
+
+
+def drops(battle: dict[str, Any]) -> dict[str, float]:
+    """How many of each material one clear brings on average, by its picture in `assets/items`. Players of NA have counted that."""
+    found: Counter[str] = Counter()
+    for drop in battle.get("drops") or ():
+        if drop["type"] == "item" and drop["runs"] >= MIN_RUNS and (key := ITEM_KEYS.get(drop["objectId"])):
+            found[key] += drop["num"] * drop["dropCount"] / drop["runs"]
+    return {key: rate for key, count in sorted(found.items()) if (rate := round(count, 3))}
+
+
 GATE = 1002  # the daily quests of the Chaldea Gate
 TRAINING = {"검": "saber", "궁": "archer", "창": "lancer", "기": "rider", "술": "caster", "살": "assassin", "광": "berserker"}
 DAILY = re.compile(r"^(?:(\S)의 수련장|보물창고의 문을 열어라)《")
@@ -164,7 +178,8 @@ def summary(wars: list[dict[str, Any]], battles: dict[int, dict[str, Any]], ids:
         place = entry["places"].setdefault(spot["id"], {"name": spot["name"], "map": spot["mapId"], "x": round(spot["x"]),
                                                         "y": round(spot["y"]), "quests": []})
         place["quests"].append({"id": quest["id"], "name": quest["name"], "ap": quest["consume"],
-                                "level": int(re.match(r"\d*", str(quest["recommendLv"]))[0] or 0), "classes": classes, "traits": traits})
+                                "level": int(re.match(r"\d*", str(quest["recommendLv"]))[0] or 0), "classes": classes, "traits": traits,
+                                "drops": drops(battles[quest["id"]])})
     return [entry | {"places": list(entry["places"].values())} for _, entry in sorted(out.items())]
 
 
@@ -266,7 +281,8 @@ def update(assets: Path, everything: bool = False) -> None:
     for (kind, class_name, level, quest), file in zip(daily, gate):
         if file and any(stage["enemies"] for stage in _json(file).get("stages", ())):
             classes, found = enemies(_json(file), set(traits.values()))
-            grounds.append({"kind": kind, "className": class_name, "level": level, "ap": quest["consume"], "classes": classes, "traits": found})
+            grounds.append({"kind": kind, "className": class_name, "level": level, "ap": quest["consume"], "classes": classes, "traits": found,
+                            "drops": drops(_json(file))})
     print(f"{len(grounds)} of {len(daily)} daily quests")
     write_json(table, {"source": now, "sentences": [{"kind": kind, "text": text} for kind, text in SENTENCES],
                        "classes": CLASSES, "traits": traits, "daily": grounds})

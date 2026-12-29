@@ -12,6 +12,8 @@ import io.github.fate_grand_automata.scripts.models.CommandCard
 /**
  * Plays the turns of one battle: looks at the [game], asks the model and does what it says.
  *
+ * @param isGimmick if the player says so. Battles of the [story] are known.
+ *
  * The model decides everything. This class only knows when to look, and what to do if something doesn't work. It does
  * the same as `BattleLoop` in `harness/loop.py` in FGAgent.
  */
@@ -20,10 +22,12 @@ class TurnPlayer(
     private val models: CheckedModels,
     private val game: BattleGame,
     story: List<StoryBattle> = emptyList(),
+    private val isGimmick: Boolean = false,
     private val log: (String) -> Unit = {},
 ) {
     private val memory = BattleMemory(plan, StoryFinder(story))
     private val buffs = SimpleBuffTracker()
+    private val watch = BuffWatch(game, buffs, { isGimmick || storyBattle?.isGimmick == true }, log)
 
     /** What is known about the hand of this turn */
     private var hand: SeenHand? = null
@@ -52,13 +56,16 @@ class TurnPlayer(
     private fun useSkills() {
         var isTargetPicked = false
         var refusals = 0
+        var areBuffsKnown = false
 
         while (refusals < MAX_REFUSALS) {
             see(game.look())
             val state = memory.state(hand ?: peek()).copy(targetSwitched = isTargetPicked)
-            log(state.toText())
             forgetFallenEnemies(state)
+            if (!areBuffsKnown) watch.turnBegins(state, memory::slotOfEnemy)
+            areBuffsKnown = true
             val withBuffs = buffs.addTo(state)
+            log(withBuffs.toText())
             val legal = withBuffs.legalActions()
             if (legal.isEmpty()) return
             val answer = try {
@@ -191,6 +198,7 @@ class TurnPlayer(
 
     /** The cards are decided once the real hand is on the screen: a skill may have changed it, or it was misread. */
     private fun attack() {
+        watch.turnEnds(memory.state(hand ?: peek()), memory::slotOfEnemy)
         val real = game.openCards().withOwnersFrom(hand)
         val nps = game.readyNps()
         log("Cards: $real, NPs: $nps")
@@ -259,6 +267,7 @@ class TurnPlayer(
         for ((i, enemy) in enemies.withIndex()) {
             append(if (i == target) " | *" else " | ")
             append(enemy?.run { "$className $hp/$maxHp $charge/$maxCharge" } ?: "-")
+            enemy?.buffs?.map { it.kind }?.distinct()?.forEach { append(" $it") }
         }
     }
 

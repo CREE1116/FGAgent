@@ -32,8 +32,13 @@ class AccountReaders(
     val lists: OriginListReader,
     val items: ItemListReader,
     val craftEssences: CardBook,
+    val details: DetailReader,
+    loadCodes: () -> CodeReader,
 ) {
     internal val enhance = EnhancePlaces(menus)
+
+    /** The icons are many, and only needed for the details */
+    val codes by lazy(loadCodes)
 
     /** The QP on one of the screens of the Enhance menu */
     fun qp(picture: MenuPicture) = enhance.qp(picture)?.let { items.count(picture, it.x, it.y, QP_SIZE) }
@@ -76,6 +81,7 @@ class AccountReaders(
         /**
          * @param pictures all in a folder for the Korean server, in gray
          * @param itemPictures by their keys in the catalog, in colour
+         * @param codes the icons of the command codes by their collection numbers, in colour
          */
         fun of(
             catalog: Catalog,
@@ -84,14 +90,16 @@ class AccountReaders(
             materials: FaceBook,
             pictures: (folder: String) -> Map<String, Pixels>,
             itemPictures: Map<String, Pixels>,
+            codes: () -> Map<String, Pixels>,
         ): AccountReaders {
             // These have no collection numbers of their own, or too large ones, so the file has their places in the catalog
             val essences = catalog.craftEssences.values.toList()
             val menus = pictures("account")
+            val finder = MenuFinder(menus)
 
             return AccountReaders(
                 catalog,
-                MenuFinder(menus),
+                finder,
                 OriginListReader(
                     CardBook(servants, catalog.servants::get),
                     CardBook(materials) { catalog.materials.getOrNull(it - 1) },
@@ -100,6 +108,8 @@ class AccountReaders(
                 ),
                 ItemListReader(itemPictures, menus.getValue("item_label"), pictures("item_digits")),
                 CardBook(craftEssences) { essences.getOrNull(it - 1) },
+                DetailReader(finder, menus.getValue("detail_skill"), pictures("detail_digits")),
+                loadCodes = { CodeReader(finder, codes()) },
             )
         }
     }
@@ -116,6 +126,7 @@ class AccountReaders(
  * @param saved the account that will be updated
  * @param report hears what is being read now
  * @param memory has the lists of servants that were read by a scan that was stopped
+ * @param values what is read at all. A list that is only for others is not opened
  */
 open class AccountWalk(
     screen: MenuScreen,
@@ -123,6 +134,7 @@ open class AccountWalk(
     private val saved: Account,
     private val report: ScanReport,
     private val memory: ScanMemory = ScanMemory(),
+    private val values: Set<AccountValue> = AccountValue.ALL,
 ) : MenuWalk(screen, readers.menus) {
     override val closesDialogs = true
 
@@ -365,17 +377,22 @@ open class AccountWalk(
      * @throws ScanException if it was another number twice, for example because the player has set a filter
      */
     private fun wholeTab(tab: Point, cards: CardBook? = null): Cards {
-        var size = 0
-        var total = 0
         repeat(TAB_READS) {
             val seen = collect(pages(ListLayout.Origins, cards), ListLayout.Origins)
-            size = seen.size
-            total = steady { readers.total(it, tab) } ?: return seen.also { report.note("게임에 적힌 카드 수를 읽지 못했습니다") }
-            if (size == total) return seen
-            report.note("${size}장을 읽었는데 게임에는 ${total}장이 있습니다")
+            if (isWhole(seen.size, tab) != false) return seen
         }
 
-        throw ScanException("$size cards were read, but the game has $total. Is a filter on?")
+        throw ScanException("The game has another number of cards than were read. Is a filter on?")
+    }
+
+    /** Whether the game has as many cards on the open [tab]. `null` if that can't be read */
+    private fun isWhole(size: Int, tab: Point): Boolean? {
+        val total = steady { readers.total(it, tab) }
+        if (total == null) report.note("게임에 적힌 카드 수를 읽지 못했습니다")
+        if (total == null || total == size) return total?.let { true }
+        report.note("${size}장을 읽었는데 게임에는 ${total}장이 있습니다")
+
+        return false
     }
 
     /**
@@ -432,25 +449,24 @@ open class AccountWalk(
      * list isn't looked at.
      */
     fun changes(): Account {
-        toMenu(TitleEnhance, ENHANCE)
-        enter(EntrySkills, TitleSkills)
-        openServants(TitleSkills, ListLayout.Skills)
-        report.begin("서번트 레벨과 스킬")
+        openSkills()
+        report.begin(if (AccountValue.Skills in values) "서번트 레벨과 스킬" else "서번트 레벨")
         val bySkill = top(TitleSkills, BY_LEVEL, ListLayout.Skills)
         check(bySkill)
         report.begin("새로 생긴 서번트")
         val newest = newest(saved.newest)
-        toMenu(TitleEnhance, ENHANCE)
-        enter(EntryAppends, TitleAppends)
-        openServants(TitleAppends, ListLayout.Appends)
-        report.begin("서번트 어펜드 스킬")
-        val byAppend = top(TitleAppends, BY_LEVEL, ListLayout.Appends, bySkill.size)
-        toOrigins()
-        openTab(SERVANT_TAB)
-        report.begin("서번트 보구 단계")
-        val byNp = top(TitleOrigins, BY_NP, ListLayout.Origins)
+        val byAppend = ifRead(AccountValue.AppendSkills) {
+            openAppends()
+            report.begin("서번트 어펜드 스킬")
+            top(TitleAppends, BY_LEVEL, ListLayout.Appends, bySkill.size)
+        }
+        val byNp = ifRead(AccountValue.NpLevels) {
+            openServantTab()
+            report.begin("서번트 보구 단계")
+            top(TitleOrigins, BY_NP, ListLayout.Origins)
+        }
 
-        return saved.with(ServantChanges(newest, bySkill, byAppend, byNp))
+        return saved.with(ServantChanges(newest, bySkill, byAppend, byNp), values)
     }
 
     /** All servants. A list that a stopped scan has read is not even opened. */
@@ -463,38 +479,52 @@ open class AccountWalk(
             }
         }
         check(byLevel)
-        val byNp = once("서번트 보구 단계") { name ->
-            openServantTab()
-            originsSorted(BY_NP, SortedByNp) {
-                report.begin(name)
-                val servants = byLevel.values.count { !it.isMaterial }
-                val pages = pages(ListLayout.Origins, expected = servants, servants = servants) {
-                    it.last().tiles.all { tile -> tile.isMaterial || tile.card == null }
+        val byNp = ifRead(AccountValue.NpLevels) {
+            once("서번트 보구 단계") { name ->
+                openServantTab()
+                originsSorted(BY_NP, SortedByNp) {
+                    report.begin(name)
+                    val servants = byLevel.values.count { !it.isMaterial }
+                    val pages = pages(ListLayout.Origins, expected = servants, servants = servants) {
+                        it.last().tiles.all { tile -> tile.isMaterial || tile.card == null }
+                    }
+                    collect(pages, ListLayout.Origins, servantsOnly = true).answered()
                 }
-                collect(pages, ListLayout.Origins, servantsOnly = true).answered()
             }
         }
 
-        // Two orders of one list. They are read again together.
+        // Two orders of one list. They are read again together. The next scan needs the newest cards even without the skills
         var newest = memory.list(NEWEST_LIST).orEmpty()
-        val bySkill = once("서번트 스킬") { name ->
-            toMenu(TitleEnhance, ENHANCE)
-            enter(EntrySkills, TitleSkills)
-            openServants(TitleSkills, ListLayout.Skills)
+        val bySkill = once(if (AccountValue.Skills in values) "서번트 스킬" else "새로 생긴 서번트") { name ->
+            openSkills()
             report.begin(name)
             newest = newest(emptyList(), NEWEST).also { memory.add(NEWEST_LIST, it) }
-            all(TitleSkills, ListLayout.Skills)
+            ifRead(AccountValue.Skills) { all(TitleSkills, ListLayout.Skills) }
         }
-        val byAppend = once("서번트 어펜드 스킬") { name ->
-            toMenu(TitleEnhance, ENHANCE)
-            enter(EntryAppends, TitleAppends)
-            openServants(TitleAppends, ListLayout.Appends)
-            report.begin(name)
-            all(TitleAppends, ListLayout.Appends)
+        val byAppend = ifRead(AccountValue.AppendSkills) {
+            once("서번트 어펜드 스킬") { name ->
+                openAppends()
+                report.begin(name)
+                all(TitleAppends, ListLayout.Appends)
+            }
         }
         toMenu(TitleEnhance, ENHANCE)
 
-        return saved.with(ServantLists(byLevel, byNp, bySkill, byAppend, newest))
+        return saved.with(ServantLists(byLevel, byNp, bySkill, byAppend, newest), values)
+    }
+
+    private fun ifRead(value: AccountValue, read: () -> Cards): Cards = if (value in values) read() else emptyMap()
+
+    private fun openSkills() {
+        toMenu(TitleEnhance, ENHANCE)
+        enter(EntrySkills, TitleSkills)
+        openServants(TitleSkills, ListLayout.Skills)
+    }
+
+    private fun openAppends() {
+        toMenu(TitleEnhance, ENHANCE)
+        enter(EntryAppends, TitleAppends)
+        openServants(TitleAppends, ListLayout.Appends)
     }
 
     private fun openServantTab() {
@@ -533,6 +563,200 @@ open class AccountWalk(
             read()
         }
 
+    // -- the details of servants ------------------------------------------------------------------
+
+    /**
+     * Everything about the servants from the Spirit Origin List: opens each one above level 1. The lists of the Enhance menu
+     * would say nothing that isn't there as well. Nothing that was read is lost if it stops.
+     *
+     * shortcut: a servant at level 1 isn't opened, so a skill that was raised at level 1 counts as level 1.
+     *
+     * @param withCopies opens every card above level 1, and not only the first one of each servant, which is the best
+     * @param save gets the account after every servant. The next time goes on after the servants of [Account.opened]
+     */
+    fun details(withCopies: Boolean = false, save: (Account) -> Unit): Account {
+        val opened = saved.opened.toMutableSet()
+        val servants = saved.servants.associateByTo(mutableMapOf()) { it.number }
+        // Servants of whom something was not certain, for the user to look at
+        val open = mutableMapOf<Int, UnclearCard>()
+        val seen = mutableSetOf<Int>()
+        // Two pages have some rows in common
+        val places = mutableSetOf<Int>()
+        val copies = mutableMapOf<Int, List<OwnedServant>>()
+        val pages = mutableListOf<ListPage>()
+        fun account() = saved.copy(
+            servants = servants.values.toList(),
+            opened = opened.toList(),
+            unclear = saved.unclear.filter {
+                it.part != AccountPart.Servants || (it.guess !in open && !(it.isKnown && it.guess in opened))
+            } + open.values,
+        )
+
+        openServantTab()
+        originsSorted(BY_LEVEL, SortedByLevel) {
+            report.begin("서번트 상세 화면")
+            val early = EarlyReading { readers.lists.read(it, ListLayout.Origins) }
+            ListScroller(screen, readers.lists, ListLayout.Origins, ::uncover, early::begin).forEachPage {
+                    firstRow,
+                    picture,
+                ->
+                val tiles = early.of(picture)
+                if (pages.isEmpty()) checkFirst(tiles)
+                pages += ListPage(firstRow, tiles)
+                val share = ListLayout.Origins.shareSeen(picture)
+                val waiting = ArrayDeque<() -> Unit>()
+                for (tile in tiles) {
+                    val number = tile.card?.number?.takeIf { !tile.isMaterial } ?: continue
+                    val (level, maxLevel) = (tile.level ?: continue) to (tile.maxLevel ?: continue)
+                    if (level == 1 ||
+                        !places.add((firstRow + tile.row) * ListLayout.Origins.columns + tile.column)
+                    ) {
+                        continue
+                    }
+                    // The first card of a servant is the best one
+                    if (!seen.add(number)) {
+                        if (!withCopies) continue
+                        val reading = photograph(tile)
+                        waiting += {
+                            val copy = reading.get().servant(number, level, maxLevel, null, values)
+                                ?: open(tile).servant(number, level, maxLevel, null, values)
+                            if (copy == null) report.note("No.$number Lv.$level: 다른 장을 읽지 못했습니다")
+                            copies[number] = copies[number].orEmpty() + listOfNotNull(copy)
+                            servants[number]?.let { servants[number] = it.copy(others = copies.getValue(number)) }
+                            save(account())
+                            report.read(share, places.size, open.size)
+                        }
+                        if (waiting.size > 1) waiting.removeFirst()()
+                        continue
+                    }
+                    if (number in opened && servants[number]?.level == level) continue
+                    val before = servants[number]
+                    val reading = photograph(tile)
+                    waiting += {
+                        val servant = reading.get().servant(number, level, maxLevel, before, values)
+                            // Slower, but it looks twice at everything
+                            ?: open(tile).let { sheet ->
+                                sheet.servant(number, level, maxLevel, before, values).also {
+                                    if (it == null) open[number] = sheet.unclear(number, level, maxLevel)
+                                }
+                            }
+                        if (servant != null) {
+                            servants[number] =
+                                servant.copy(cards = before?.cards ?: 1, others = before?.others.orEmpty())
+                            opened += number
+                        }
+                        save(account())
+                        report.read(share, seen.size, open.size)
+                    }
+                    // This one is read while the next one is open
+                    if (waiting.size > 1) waiting.removeFirst()()
+                }
+                while (waiting.isNotEmpty()) waiting.removeFirst()()
+                // Nobody has to be opened on most pages
+                report.read(share, seen.size, open.size)
+
+                // Embers are at level 1 as well, so there are servants behind them
+                true
+            }
+            report.end()
+        }
+        val cards = collect(pages, ListLayout.Origins).answered()
+        // The number on the tab is only seen while the list is open
+        val isWhole = isWhole(cards.size, SERVANT_TAB) != false
+        val byNp = ifRead(AccountValue.NpLevels) {
+            report.begin("레벨 1 서번트의 보구 단계")
+            top(TitleOrigins, BY_NP, ListLayout.Origins)
+        }
+        // For [changes], the next time
+        openSkills()
+        report.begin("새로 생긴 서번트")
+        val newest = newest(emptyList(), NEWEST)
+        toMenu(TitleEnhance, ENHANCE)
+
+        return account().withOpened(cards, byNp, values, isWhole, newest).let {
+            if (isWhole) it.withMaterials(cards) else it
+        }
+    }
+
+    /** The list begins with the highest level, so whoever was above the last one of the first page has to be on it. */
+    private fun checkFirst(tiles: List<Tile>) {
+        val last = tiles.mapNotNull { it.level }.minOrNull() ?: return
+        val best = saved.copy(servants = saved.servants.filter { it.level > last })
+        if (isOtherAccount(best, tiles.withIndex().associate { (i, tile) -> i to tile })) throw OtherAccountException()
+    }
+
+    private val camera by lazy { SheetCamera(screen, readers.details, { readers.codes }, values) }
+
+    /** What the details of the servant on this card say, or an incomplete sheet. The list is open again afterwards. */
+    private fun photograph(tile: Tile) = inDetails(tile) { camera.shoot() }
+
+    /** The same, step by step */
+    private fun open(tile: Tile) = inDetails(tile) { readSheet() }
+
+    private fun <T> inDetails(tile: Tile, read: () -> T): T {
+        waitFor(TitleOrigins)
+        screen.tap(tile.x + CARD_MIDDLE, tile.y + CARD_MIDDLE)
+        // Windows aren't looked for here, because the screen would be taken for one
+        var picture = screen.look()
+        repeat(LOOKS) {
+            if (!picture.shows(TitleOrigins)) return@repeat
+            screen.wait(LOOK_WAIT)
+            picture = screen.look()
+        }
+        if (picture.shows(TitleOrigins)) throw ScreenLostException("The details of a servant did not open")
+        val result = read()
+        tap(CLOSE_DETAILS)
+
+        return result.also { waitFor(TitleOrigins) }
+    }
+
+    /** From the top to the cards, which are the last part that matters. How far down they are depends on the skills. */
+    private fun readSheet(): ServantSheet {
+        val sheet = ServantSheet()
+        sheet.head = still(readers.details::head) ?: run {
+            // It may still be where somebody else was left
+            repeat(DETAIL_SWIPES) { swipeDetails(isDown = false) }
+            still(readers.details::head)
+        }
+        repeat(SHEET_PAGES) {
+            still { picture -> readers.details.page(picture) to readers.codes.find(picture) }?.let { (page, cards) ->
+                sheet.add(page)
+                if (sheet.isComplete(values)) return sheet
+                if (cards != null) {
+                    if (AccountValue.CommandCodes !in values) return sheet
+                    sheet.codes = still { picture ->
+                        readers.codes.find(picture)?.let { readers.codes.read(picture, it) }
+                    }.orEmpty()
+
+                    return sheet
+                }
+            }
+            swipeDetails(isDown = true)
+        }
+
+        return sheet
+    }
+
+    /** What two looks in a row have in common, without looking for windows */
+    private fun <T : Any> still(read: (MenuPicture) -> T?): T? {
+        var before: T? = null
+        repeat(LOOKS) {
+            val now = read(screen.look())
+            if (now != null && now == before) return now
+            before = now
+            screen.wait(DETAIL_WAIT)
+        }
+
+        return null
+    }
+
+    private fun swipeDetails(isDown: Boolean) {
+        val (low, high) = DETAIL_ROWS.last to DETAIL_ROWS.first
+        val x = screen.stage.x(IN_DETAILS)
+        if (isDown) screen.swipe(x, low, high) else screen.swipe(x, high, low)
+        screen.wait(DETAIL_WAIT)
+    }
+
     private fun check(cards: Cards) {
         if (isOtherAccount(saved, cards)) throw OtherAccountException()
     }
@@ -568,8 +792,27 @@ open class AccountWalk(
     protected fun qp() = steady { readers.qp(it) } ?: throw ScanException("QP cannot be read")
 
     companion object {
-        /** How many lists [servants] and [changes] read */
-        const val SERVANT_LISTS = 4
+        /** How many lists [servants] and [changes] read: two always, for the levels and the newest */
+        fun servantLists(values: Set<AccountValue>) =
+            2 + listOf(AccountValue.NpLevels, AccountValue.AppendSkills).count { it in values }
+
+        /** The same for all servants: their details have what is in the lists as well, so either these or those are read */
+        fun wholeLists(values: Set<AccountValue>) = if (values.needDetails) 3 else servantLists(values)
+
+        /** The middle of a card in the Spirit Origin List, from its corner */
+        private const val CARD_MIDDLE = 85
+
+        // The details of a servant, which have the box with everything on the right
+
+        /** Narrower than on the lists. Right beside it is the picture of the servant, which opens on the whole screen */
+        private val CLOSE_DETAILS = Point(57, 63, Side.Left)
+        private val IN_DETAILS = Point(1300, 660, Side.Right)
+
+        /** As far as the name of a skill can go without being skipped */
+        private val DETAIL_ROWS = 380..1040
+        private const val DETAIL_SWIPES = 4
+        private const val SHEET_PAGES = 13
+        private val DETAIL_WAIT = 200.milliseconds
 
         /** Where the plus is, on a screen without a servant */
         val NO_SERVANT = Point(296, 610)

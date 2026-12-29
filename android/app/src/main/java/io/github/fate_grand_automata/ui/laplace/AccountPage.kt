@@ -3,8 +3,10 @@ package io.github.fate_grand_automata.ui.laplace
 import io.github.fate_grand_automata.scripts.fgagent.MysticCodeBook
 import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
+import io.github.fate_grand_automata.scripts.fgagent.account.AccountValue
 import io.github.fate_grand_automata.scripts.fgagent.account.CardInfo
 import io.github.fate_grand_automata.scripts.fgagent.account.Catalog
+import io.github.fate_grand_automata.scripts.fgagent.account.ServantDetails
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
@@ -16,7 +18,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /** The account as the pages show it. The names are those of `App.account` in `harness/app.py`. */
-class AccountPage(private val catalog: Catalog) {
+class AccountPage(private val catalog: Catalog, private val values: Set<AccountValue> = AccountValue.ALL) {
     fun toJson(account: Account): JsonObject = buildJsonObject {
         put("exists", account.readAt.isNotEmpty())
         putJsonArray("servants") {
@@ -30,6 +32,17 @@ class AccountPage(private val catalog: Catalog) {
                     putNumbers("locked_skills", servant.lockedSkills)
                     putNumbers("append_skills", servant.appends)
                     put("cards", servant.cards)
+                    putNames("unread", servant.unread)
+                    servant.details?.let { putDetails(it) }
+                    putJsonArray("others") {
+                        for (other in servant.others) {
+                            addJsonObject {
+                                put("level", other.level)
+                                put("np_level", other.np)
+                                putNumbers("skill_levels", other.skills)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -83,7 +96,8 @@ class AccountPage(private val catalog: Catalog) {
                 }
             }
         }
-        put("updatable", account.isComplete)
+        putNames("left_out", AccountValue.inLists - values)
+        put("updatable", account.isComplete(values))
         put("updated", account.readAt.values.maxOrNull())
     }
 
@@ -91,6 +105,33 @@ class AccountPage(private val catalog: Catalog) {
     fun everyCard(part: AccountPart) = buildJsonObject {
         putJsonArray("cards") {
             catalog.cards(part).forEach { (number, card) -> addJsonObject { putInfo(number, card) } }
+        }
+    }
+
+    private fun JsonObjectBuilder.putDetails(details: ServantDetails) {
+        if (AccountValue.Fous !in details.unread) {
+            put("fou_hp", details.fouHp)
+            put("fou_atk", details.fouAtk)
+        }
+        if (AccountValue.RankUps !in details.unread) {
+            putNumbers("skill_upgrades", details.skillUpgrades)
+            put("np_upgrades", details.npUpgrades)
+        }
+        if (AccountValue.CommandCodes in details.unread) return
+        putJsonArray("command_codes") {
+            details.codes.forEach { code ->
+                add(JsonPrimitive(if (code == 0) "" else catalog.commandCodes[code] ?: "No.$code"))
+            }
+        }
+    }
+
+    /** Those of the lists, as they are called above */
+    private fun JsonObjectBuilder.putNames(name: String, values: Set<AccountValue>) {
+        if (values.isEmpty()) return
+        putJsonArray(name) {
+            if (AccountValue.NpLevels in values) add(JsonPrimitive("np_level"))
+            if (AccountValue.Skills in values) add(JsonPrimitive("skill_levels"))
+            if (AccountValue.AppendSkills in values) add(JsonPrimitive("append_skills"))
         }
     }
 

@@ -38,6 +38,10 @@ class OverlayButton @Inject constructor() : RunButton {
     fun around(gestures: GestureService) = object : GestureService by gestures {
         override fun swipe(start: Location, end: Location) = letThrough(start) { gestures.swipe(start, end) }
 
+        override fun slide(start: Location, end: Location) = letThrough(start) { gestures.slide(start, end) }
+
+        override fun hold(location: Location) = letThrough(location) { gestures.hold(location) }
+
         override fun click(location: Location, times: Int) = letThrough(location) { gestures.click(location, times) }
     }
 

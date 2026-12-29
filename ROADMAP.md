@@ -23,6 +23,7 @@
 ## Phase 4: 시바(SHEBA) 편성·프렌드 모델 *(v3 보정 완료 → v4 어텐션 예정)*
 - [x] `sheba/deck_builder.py` + `sheba/deck_net.py`: 445차원 MLP 온디바이스 ONNX (`models/deck_net.onnx`)
 - [x] `sheba_mlp_v3` 승률 과대평가 보정 완료 (2부 선택 파티 오차 `+18.9%p → +2.2%p`, Spearman `0.903`, Pairwise `70.8%`)
+- [x] `sheba_mlp_v5`: 모델이 고른 파티를 `token_v1`으로 싸우게 해 두 번에 걸쳐 모은 7만 2천 덱으로 학습 (2부 고른 파티의 승률 69.7% → 72.7%)
 - [x] `strengthened_skills` / `strengthened_np` 강화퀘 전/후 상태 `deck_builder`·`orchestrator` 연결
 - [ ] **v4:** `sheba_token_v3` (9-토큰 Attention) 2부 프렌드 비교 쌍 학습 및 정식화
 

@@ -115,6 +115,7 @@ enum class LaplaceRun(
     Skills(R.string.laplace_skills, R.string.laplace_skills_about, LaplaceIcons.skills, isTool = true),
     Essences(R.string.laplace_essences, R.string.laplace_essences_about, LaplaceIcons.essences, isTool = true),
     Story(R.string.laplace_story, R.string.laplace_story_about, LaplaceIcons.story),
+    Raise(R.string.laplace_raise, R.string.laplace_raise_about, LaplaceIcons.levels),
     Quartz(R.string.laplace_quartz, R.string.laplace_quartz_about, LaplaceIcons.quartz),
     Interludes(R.string.laplace_interludes, R.string.laplace_interludes_about, LaplaceIcons.interludes),
     Daily(R.string.laplace_daily, R.string.laplace_daily_about, LaplaceIcons.daily),
@@ -126,7 +127,7 @@ enum class LaplaceRun(
 
     companion object {
         /** Those that look for quests outside the main story */
-        val quests = listOf(Quartz, Interludes, Daily)
+        val quests = listOf(Raise, Quartz, Interludes, Daily)
     }
 }
 

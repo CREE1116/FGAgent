@@ -24,6 +24,7 @@ import io.github.fate_grand_automata.scripts.contract.NoAnswerException
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
+import io.github.fate_grand_automata.scripts.fgagent.FarmQuest
 import io.github.fate_grand_automata.scripts.fgagent.QuestHelp
 import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.StoryBattle
@@ -279,6 +280,7 @@ class ComebackRecordingTest {
 
                 override fun ratePickups(question: NextQuestion, banners: List<List<Int>>) = rate(banners)
                 override fun isSlow(question: NextQuestion) = question.wonIn == SLOW
+                override fun isEasy(question: NextQuestion, quest: FarmQuest) = error("Nobody is raised ahead")
             },
         )
         private val comeback = Comeback(
@@ -662,7 +664,7 @@ class ComebackRecordingTest {
                 does("reads the servants")
                 known = known.copy(servants = real.servants)
             }
-            every { read(any(), any()) } answers {
+            every { read(any(), any(), any()) } answers {
                 val part = firstArg<AccountPart>()
                 does("reads $part")
                 known = if (part == AccountPart.Items) {

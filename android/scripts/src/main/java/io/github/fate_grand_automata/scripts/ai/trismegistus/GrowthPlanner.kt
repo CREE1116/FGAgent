@@ -51,6 +51,8 @@ data class GrowthFacts(
  * would be farmed. The model farms embers for a hard battle even if there are plenty, because nobody it could raise has levels
  * left
  * @param classes training grounds worth a visit, the best first. Not all are open every day
+ * @param missing what is still to be got for each ascension and skill that would help the party, the most helpful first.
+ * Trismegistus does not know about the materials that only free quests have
  */
 data class GrowthAdvice(
     val action: GrowthAction,
@@ -63,6 +65,7 @@ data class GrowthAdvice(
     val state: GrowthState,
     val skill: Int? = null,
     val classes: List<String> = emptyList(),
+    val missing: List<GrowthCost> = emptyList(),
 )
 
 /**
@@ -70,8 +73,14 @@ data class GrowthAdvice(
  *
  * @param skills of each candidate, the one that helps most of those that can be raised now
  * @param classes training grounds with something that is missing for the party
+ * @param missing see [GrowthAdvice]
  */
-internal class GrowthOutlook(val state: GrowthState, val skills: List<Int?>, val classes: List<String>)
+internal class GrowthOutlook(
+    val state: GrowthState,
+    val skills: List<Int?>,
+    val classes: List<String>,
+    val missing: List<GrowthCost>,
+)
 
 /**
  * Asks Trismegistus whether to fight, whom to raise or what to farm. This is `harness/growth.py` in FGAgent, and both have to
@@ -126,8 +135,13 @@ class GrowthPlanner(
             state = state,
             skill = who.takeIf { action == GrowthAction.SkillUp }?.let { outlook.skills[state.candidates.indexOf(it)] },
             classes = if (action == GrowthAction.FarmMaterials) outlook.classes else emptyList(),
+            missing = outlook.missing,
         )
     }
+
+    /** How often the best party of the account wins. It throws what [advise] throws. */
+    fun chance(account: Account, quest: DeckQuest, limit: DeckLimit?) =
+        Standing(account, quest, limit).now.win.toDouble()
 
     /** The best party of an account for a battle, as Sheba sees it. @param now how that one would do */
     private inner class Standing(account: Account, val quest: DeckQuest, val limit: DeckLimit?) {
@@ -283,7 +297,10 @@ class GrowthPlanner(
             candidates = candidates,
         )
 
-        return GrowthOutlook(state, skills, classes)
+        val toGet = missing.takeIf { facts.mayUseMaterials }.orEmpty().map(stock::missing)
+            .filter { it.qp > 0 || it.items.isNotEmpty() }
+
+        return GrowthOutlook(state, skills, classes, toGet)
     }
 
     private fun DeckGrowth.open() = openSkills(skills, lockedSkills)

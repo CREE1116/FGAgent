@@ -57,6 +57,8 @@ class ScriptLauncherResponseHandler @Inject constructor(
 
             ScriptLauncherResponse.AiFreeQuests -> ScriptModeEnum.AiFreeQuests
 
+            ScriptLauncherResponse.AiRaise -> ScriptModeEnum.AiRaise
+
             ScriptLauncherResponse.AiInterludes -> ScriptModeEnum.AiInterludes
 
             ScriptLauncherResponse.AiDaily -> ScriptModeEnum.AiDaily

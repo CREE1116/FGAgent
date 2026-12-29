@@ -33,6 +33,10 @@
     <string name="free_quests_apples">Apples used: %1$d</string>
     <string name="laplace_quartz">Saint Quartz</string>
     <string name="laplace_quartz_about">Finds free quests of the story that are not cleared yet, and clears them for the Saint Quartz of the first time.</string>
+    <string name="laplace_raise">Raise servants</string>
+    <string name="laplace_raise_about">The AI chooses whom to raise. It farms the embers, QP and materials that are missing, raises levels, ascensions and skills, and then goes on with free quests for Saint Quartz.</string>
+    <string name="laplace_raise_note">Uses embers, QP and materials, but never Holy Grails or Crystallized Lore. It uses the saved account, and reads it first if that was never done.</string>
+    <string name="raise_total">Servants raised: %1$d times, quests farmed: %2$d</string>
     <string name="laplace_interludes">Interludes</string>
     <string name="laplace_interludes_about">Clears the interludes and Rank Up Quests that are open now, one after the other, for Saint Quartz and better skills and Noble Phantasms.</string>
     <string name="interludes_none">All interludes and Rank Up Quests that are open now are cleared.</string>
@@ -79,6 +83,8 @@
     <string name="laplace_battle_times">Times</string>
     <string name="laplace_battle_no_end">Until AP runs out</string>
     <string name="laplace_battle_times_note">Starts the same quest again after each win. Stops after a defeat, or if the game does not offer the quest again.</string>
+    <string name="laplace_gimmick">Gimmick battle</string>
+    <string name="laplace_gimmick_note">Opens the buff windows and reads turns and uses. Takes longer, so leave it off for daily quests and farming.</string>
     <string name="laplace_battle_about">Plays the battle on the screen to its end.</string>
     <string name="laplace_farm_about">Repeats a quest with the skills in the order of a battle script of FGA. The AI does not play here yet.</string>
     <string name="laplace_account">Read the account</string>
@@ -87,10 +93,11 @@
     <string name="laplace_account_servants">%1$s · %2$d servants</string>
     <string name="laplace_account_unread">%1$s · not read yet</string>
     <string name="laplace_account_about">Goes through the lists of the game and notes what you have. It only looks and sorts, and changes nothing. Please do not touch the screen meanwhile.</string>
-    <string name="laplace_account_everything">Everything: servants, Craft Essences and items (4 minutes or more)</string>
+    <string name="laplace_account_everything">Everything: servants, Craft Essences and items (3 minutes, and 6 seconds for each servant above level 1. Goes on where it was stopped)</string>
     <string name="laplace_account_changes">Only servants that are new or were raised (1 minute or more)</string>
     <string name="laplace_account_ces">Only Craft Essences</string>
     <string name="laplace_account_items">Only items and QP</string>
+    <string name="laplace_account_copies">Only servants, with every raised copy of the same one (if you have raised several)</string>
     <string name="laplace_account_mystic_codes">Only Mystic Codes</string>
     <string name="laplace_party">Set a party</string>
     <string name="laplace_party_about">Puts the party that was recommended last into the game. The servants that are in that place now are taken out of it. Please do not touch the screen meanwhile.</string>
@@ -188,6 +195,7 @@
     <string name="run_next">Finding the next quest</string>
     <string name="run_growing">Raising servants</string>
     <string name="run_comeback">Getting ready to try again</string>
+    <string name="run_raising">Raising servants</string>
     <string name="run_rewards">Taking mission rewards</string>
     <string name="run_account">Reading the account</string>
     <string name="run_wins">%1$d won</string>

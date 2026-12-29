@@ -192,7 +192,9 @@ data class GrowthState(
         private const val FARM = SKILL_UP + SLOTS
         private const val FARMS = 3
         private const val FARM_AP = 10
-        private const val MAX_LOSSES = 3
+
+        /** After so many it only fights if nothing else helps */
+        internal const val MAX_LOSSES = 3
         private const val MIN_GAIN = .01
         private const val GROWN = .95
         private const val SAFE_WIN = .85

@@ -50,7 +50,7 @@ class QuestLetters(file: ByteArray) {
             },
         ) { "This is no file with letters" }
         val count = data.short.toInt()
-        val height = data.get().toInt()
+        val height = data.get().toInt() and 0xFF
         letters = (0 until count).associate {
             val char = data.char
             val (left, ink, advance) = List(3) { data.float.toDouble() }

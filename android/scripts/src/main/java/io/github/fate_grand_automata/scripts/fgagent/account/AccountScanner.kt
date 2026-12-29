@@ -40,9 +40,10 @@ class AccountScanner @Inject constructor(
 
     /** @param memory where the lists are kept until all of them are read */
     fun read(part: AccountPart, read: AccountWalk.() -> Account, memory: ScanMemory = ScanMemory()) {
+        if (!files.values.reads(part)) return say("$part: 이 빌드에서는 읽지 않습니다")
         val report = button.scan ?: return showing(lists = 0) { read(part, read, memory) }
         val before = files.account()
-        val account = AccountWalk(screen, readers, before, report, memory).read()
+        val account = AccountWalk(screen, readers, before, report, memory, files.values).read()
         val now = TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis())
 
         files.save(account.copy(readAt = account.readAt + (part to now)))
@@ -64,12 +65,30 @@ class AccountScanner @Inject constructor(
 
     /** Servants that are new or were raised, or all of them if they were never read */
     fun readChanges() {
-        if (button.scan == null) return showing(AccountWalk.SERVANT_LISTS) { readChanges() }
+        if (!files.account().isComplete(files.values)) return readServants()
+        if (button.scan == null) return showing(AccountWalk.servantLists(files.values)) { readChanges() }
 
-        read(
-            AccountPart.Servants,
-            if (files.account().isComplete) AccountWalk::changes else AccountWalk::servants,
-        )
+        read(AccountPart.Servants, AccountWalk::changes)
+    }
+
+    /**
+     * All servants. If something is needed that only their details have, each one has to be opened anyway, and nothing else is
+     * read. See [AccountWalk.details]
+     *
+     * @param withCopies each card of somebody who was raised several times, not only the best one
+     */
+    fun readServants(memory: ScanMemory = ScanMemory(), withCopies: Boolean = false) {
+        if (button.scan ==
+            null
+        ) {
+            return showing(AccountWalk.wholeLists(files.values)) { readServants(memory, withCopies) }
+        }
+
+        if (files.values.needDetails) {
+            read(AccountPart.Servants, { details(withCopies, files::save) }, memory)
+        } else {
+            read(AccountPart.Servants, AccountWalk::servants, memory)
+        }
     }
 
     /** Which Mystic Codes the account has. Those that the model doesn't know are only in the log. */

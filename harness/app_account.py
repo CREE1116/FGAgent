@@ -37,7 +37,9 @@ def to_roster(account: dict[str, Any], catalog: dict[str, Any]) -> dict[str, Any
     roster: dict[str, Any] = {"version": VERSION, "updated_at": "", "servants": [], "ces": [], "_unsupported_servants": []}
     for s in account["servants"]:
         locked = s.get("lockedSkills", [])
-        known, shown = _appends_entry(tuple(s.get("appends", [0] * 5)))
+        # An app that was built without them. The simulator then takes them for locked, and nobody takes that for something that was read
+        is_unread = "AppendSkills" in s.get("unread", [])
+        known, shown = ({}, {}) if is_unread else _appends_entry(tuple(s.get("appends", [0] * 5)))
         growth = {"level": s.get("level", 1), "np_level": s.get("np", 1), "skill_levels": s.get("skills", [1] * 3)} | known
         _put(roster, servants[s["number"]], growth, shown | {
             "_locked_skills": locked, "_max_level": s.get("maxLevel", 1), "_cards": s.get("cards", 1)})

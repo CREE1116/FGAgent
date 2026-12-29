@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.util
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.data.GameData
 import io.github.fate_grand_automata.data.GameParts
 import io.github.fate_grand_automata.prefs.core.AccountBook
@@ -11,6 +12,7 @@ import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountScan
+import io.github.fate_grand_automata.scripts.fgagent.account.AccountValue
 import io.github.fate_grand_automata.scripts.fgagent.account.ScanMemory
 import io.github.fate_grand_automata.scripts.fgagent.account.UnclearCard
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyMember
@@ -37,6 +39,8 @@ class AndroidAccountFiles @Inject constructor(
     // Large, and only needed while the account is read
     override val craftEssenceFaces get() = parts.craftEssenceFaces
     override val materialFaces get() = parts.materialFaces
+
+    override val values = AccountValue.allBut(BuildConfig.ACCOUNT_NOT_READ)
 
     @Volatile
     override var scan = AccountScan.Everything

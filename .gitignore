@@ -48,3 +48,6 @@ harness_cache/
 # Test pictures cut from screenshots of the game: new ones stay on this PC
 harness/assets/samples/*.png
 harness/assets/samples/*.jpg
+
+# Quests for the training with Chaldeas (python -m laplace.stages)
+data/chaldeas_pool*/

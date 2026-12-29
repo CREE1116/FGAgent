@@ -69,7 +69,21 @@ class FigureFinder(private val faces: FaceBook, private val window: Window) {
         return if (match.isSure || window.wider == null) match else find(screen, x, y, window.wider)
     }
 
-    private fun find(screen: Pixels, x: Double, y: Double, window: Window): Match {
+    /**
+     * Who of those with one of these collection [numbers] is on the card. As it has to be one of them, it only counts whether
+     * the others look less like it.
+     */
+    fun findAmong(screen: Pixels, x: Double, y: Double, numbers: Set<Int>): Match? {
+        val possible = (0 until faces.count).filter { faces.numbers[it] in numbers }.toIntArray()
+        if (possible.isEmpty()) return null
+        val window = window.wider ?: window
+        val match = find(screen, x, y, window, possible)
+
+        return Match(match.name, match.score, match.lead, isSure = match.lead >= window.minLead)
+    }
+
+    /** @param among indices of the faces that count, `null` = all */
+    private fun find(screen: Pixels, x: Double, y: Double, window: Window, among: IntArray? = null): Match {
         val views = mutableMapOf<Int, View>()
         fun view(scale: Double) = views.getOrPut((scale * 100).round()) {
             View(
@@ -81,7 +95,7 @@ class FigureFinder(private val faces: FaceBook, private val window: Window) {
             )
         }
 
-        val best = window.scales.flatMap { roughLook(view(it)) }
+        val best = window.scales.flatMap { roughLook(view(it), among) }
             .groupBy { faces.numbers[it.face] }
             .map { (_, candidates) -> candidates.maxBy { it.score } }
             .sortedByDescending { it.score }
@@ -93,7 +107,7 @@ class FigureFinder(private val faces: FaceBook, private val window: Window) {
         return Match(faces.name(first.face), score, lead, score >= window.minScore && lead >= window.minLead)
     }
 
-    private fun roughLook(view: View): List<Candidate> {
+    private fun roughLook(view: View, among: IntArray?): List<Candidate> {
         val places = (0 until view.rows step ROUGH_STEP)
             .flatMap { row -> (0 until view.columns step ROUGH_STEP).map { it to row } }
         val looks = places.map { (column, row) -> view.look(column, row, some) }
@@ -113,7 +127,9 @@ class FigureFinder(private val faces: FaceBook, private val window: Window) {
             scores[face] = best
         }
 
-        return scores.indices.sortedByDescending { scores[it] }.take(CANDIDATES * PER_SERVANT).map { face ->
+        return (among?.asIterable() ?: scores.indices).sortedByDescending {
+            scores[it]
+        }.take(CANDIDATES * PER_SERVANT).map { face ->
             val (column, row) = places[at[face]]
             Candidate(face, scores[face], view.scale, column * view.cell, row * view.cell)
         }
@@ -215,7 +231,11 @@ class FigureFinder(private val faces: FaceBook, private val window: Window) {
             ),
         )
 
-        /** From [BattleHudLayout.firstSkill]. The battlefield is behind the figure, so the sides don't count. */
+        /**
+         * From [BattleHudLayout.firstSkill]. The battlefield is behind the figure, so the sides don't count. Few figures, like the
+         * one of the younger Cú Chulainn, are outside of the usual window. In the wider one, wrong ones had up to 0.82 with a lead
+         * of 0.05, and right ones that were clear 0.87 with 0.13.
+         */
         val BATTLE =
             Window(
                 0.0..48.0,
@@ -223,8 +243,15 @@ class FigureFinder(private val faces: FaceBook, private val window: Window) {
                 listOf(1.05, 1.15, 1.25),
                 minScore = 0.65,
                 minLead = 0.08,
-                columns =
-                5..34,
+                columns = 5..34,
+                wider = Window(
+                    -20.0..70.0,
+                    -215.0..-120.0,
+                    (85..145 step 10).map { it / 100.0 },
+                    minScore = 0.85,
+                    minLead = 0.08,
+                    columns = 5..34,
+                ),
             )
 
         private fun normalize(values: FloatArray) {

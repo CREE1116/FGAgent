@@ -1,0 +1,3 @@
+[submodule "chaldeas"]
+	path = chaldeas
+	url = https://github.com/CREE1116/chaldeas.git

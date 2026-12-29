@@ -233,6 +233,29 @@ class LiveGameTest {
         println("It has " + listOf(walk::servants, walk::craftEssences, walk::embers, walk::items)[who.single()]())
     }
 
+    /** Only looks, and puts the sorting back. Stops after so many pages: `LIVE_WHO` */
+    @Test
+    fun `the details of servants`() {
+        val walk = AccountWalk(phone, AccountSamples.readers, Account(), ScanReport(say = ::println))
+        var pages = 0
+        val start = System.nanoTime()
+        fun show(account: Account) = account.servants.forEach {
+            println("${AccountSamples.catalog.servants[it.number]?.name}: $it")
+        }
+        try {
+            walk.details {
+                println(
+                    "Page ${++pages} after ${(System.nanoTime() - start) / 1_000_000_000} s, unclear: ${it.unclear}",
+                )
+                if (pages == who.single()) {
+                    show(it)
+                    throw InterruptedException()
+                }
+            }.let(::show)
+        } catch (_: InterruptedException) {
+        }
+    }
+
     /** Looks, and leaves the party with the one that it has */
     @Test
     fun `the Mystic Codes`() {

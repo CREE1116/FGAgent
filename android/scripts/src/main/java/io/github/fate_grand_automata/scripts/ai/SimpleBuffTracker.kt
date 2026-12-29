@@ -4,14 +4,29 @@ import io.github.fate_grand_automata.scripts.ai.SkillBuffEffect.Target
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
 
 /**
- * Remembers the buffs from skills that were used, because the screen only shows them as small icons. The tables know
+ * What the game shows of a buff. How strong it is doesn't show.
+ *
+ * @param kinds what its icon can stand for, the most frequent first
+ * @param turns and [times] as in [Buff]
+ * @param isIcon if only the icon was seen, so [turns] and [times] are not known. The buff is there for one turn at least.
+ */
+data class ShownBuff(val kinds: List<BuffKind>, val turns: Double, val times: Int?, val isIcon: Boolean = false) {
+    companion object {
+        fun icon(kinds: List<BuffKind>) = ShownBuff(kinds, turns = 1.0, times = null, isIcon = true)
+    }
+}
+
+/**
+ * Remembers the buffs from skills that were used, because the screen does not show how strong they are. The tables know
  * what each skill leaves on whom and for how long ([SkillInfo.appliedBuffs]).
  *
  * What nobody can see is a guess: effects with a chance to fail work if that is more likely than not, and enemies have
  * none of the traits that some effects ask for.
  *
- * Not tracked: what NPs, enemies and triggered effects do, buffs that skills remove, buffs that are used up by the
- * attacks of enemies, and what skills change about the battlefield ([AiBattleState.field]) or the NP
+ * What NPs, enemies and triggered effects do, buffs that are removed and those that attacks of enemies use up are only known
+ * once somebody has read them from the screen ([onAllyRead], [onEnemyRead]).
+ *
+ * Not tracked: what skills change about the battlefield ([AiBattleState.field]) or the NP
  * ([AllyState.npInUse]).
  */
 class SimpleBuffTracker {
@@ -28,7 +43,7 @@ class SimpleBuffTracker {
 
     private var front = emptyList<Carrier?>()
     private var reserve = emptyList<Carrier>()
-    private val enemies = mutableMapOf<Int, List<Buff>>()
+    private val enemies = mutableMapOf<Int, List<Remembered>>()
     private val attacks = mutableListOf<Attack>()
     private var wave = 0
 
@@ -79,6 +94,7 @@ class SimpleBuffTracker {
             is AiAction.CommandCard -> {
                 val card = state.hand.getOrNull(action.handIdx) ?: return
                 val attacker = card.slot?.let { front.getOrNull(it) } ?: return
+                if (state.front[card.slot]?.let(state::isStunned) == true) return
                 attacks += Attack(attacker, setOfNotNull(BuffKind.ATK_UP, cardBuff(card.card)))
             }
 
@@ -93,13 +109,80 @@ class SimpleBuffTracker {
         }
     }
 
+    /** What is remembered of the ally in this slot */
+    fun ofAlly(slot: Int): List<Buff> = front.getOrNull(slot)?.buffs.orEmpty().map { it.buff }
+
+    /** What is remembered of the enemy with this position in [AiBattleState.enemies] */
+    fun ofEnemy(position: Int): List<Buff> = enemies[position].orEmpty().map { it.buff }
+
+    /**
+     * Call it with everything that the game lists for this ally. What was remembered without being there is forgotten, and what
+     * nobody knew of counts from now on, with a value of 0.
+     *
+     * @param visible kinds of buffs that the game lists. All others stay.
+     * @param state as for [addTo]
+     */
+    fun onAllyRead(slot: Int, shown: List<ShownBuff>, visible: Set<BuffKind>, state: AiBattleState) {
+        follow(state)
+        val carrier = front[slot] ?: return
+        val given = state.front[slot]?.buffs.orEmpty().mapNotNull { it.after(carrier.turnsInFront) }
+        carrier.buffs = merge(carrier.buffs, shown, visible, given)
+    }
+
+    /** The same for the enemy with this [position] in [AiBattleState.enemies] */
+    fun onEnemyRead(position: Int, shown: List<ShownBuff>, visible: Set<BuffKind>, state: AiBattleState) {
+        follow(state)
+        enemies[position] =
+            merge(enemies[position].orEmpty(), shown, visible, state.enemies[position]?.buffs.orEmpty())
+    }
+
+    /** @param given are in the state already, so they aren't added once more */
+    private fun merge(
+        remembered: List<Remembered>,
+        shown: List<ShownBuff>,
+        visible: Set<BuffKind>,
+        given: List<Buff>,
+    ): List<Remembered> {
+        val left = remembered.toMutableList()
+        val known = given.toMutableList()
+        val result = arrayOfNulls<Remembered>(shown.size)
+        val open = shown.indices.toMutableList()
+
+        // First those that are just as expected. Of the others only the kind has to be the same.
+        for (isExact in listOf(true, false)) {
+            fun ShownBuff.fits(buff: Buff) = buff.kind in kinds && (!isExact || (!isIcon && buff.turns == turns))
+            open.removeAll { i ->
+                val now = shown[i]
+                val match = left.firstOrNull { now.fits(it.buff) }
+                if (match != null) {
+                    left -= match
+                    result[i] = if (now.isIcon) {
+                        match
+                    } else {
+                        Remembered(match.buff.copy(turns = now.turns, times = now.times), now.times)
+                    }
+                }
+
+                match != null || known.firstOrNull { now.fits(it) }?.let { known.remove(it) } == true
+            }
+        }
+        for (i in open) {
+            val kind = shown[i].kinds.first()
+            if (kind != BuffKind.OTHER) {
+                result[i] = Remembered(Buff(kind, turns = shown[i].turns, times = shown[i].times), shown[i].times)
+            }
+        }
+
+        return result.filterNotNull() + left.filter { it.buff.kind !in visible }
+    }
+
     /** Our half of the turn and that of the enemies are over. Buffs of those in reserve stand still. */
     fun onTurnEnd() {
         useUpAttacks()
 
         for (carrier in front.filterNotNull()) {
             carrier.turnsInFront++
-            carrier.buffs = carrier.buffs.mapNotNull { it.buff.after(1)?.let { left -> it.copy(buff = left) } }
+            carrier.buffs = carrier.buffs.mapNotNull { it.after(1) }
         }
         for ((enemy, buffs) in enemies) enemies[enemy] = buffs.mapNotNull { it.after(1) }
     }
@@ -127,7 +210,7 @@ class SimpleBuffTracker {
             for (slot in slots(effect.target, state, user, picked)) {
                 if (effect.target.isEnemy) {
                     val enemy = state.enemies[slot]?.withBuffsOf(slot) ?: continue
-                    if (reaches(enemy)) enemies[slot] = enemies[slot].orEmpty() + buff
+                    if (reaches(enemy)) enemies[slot] = enemies[slot].orEmpty() + Remembered(buff, effect.times)
                 } else {
                     val carrier = front[slot] ?: continue
                     val ally = state.front[slot]?.withBuffsOf(carrier) ?: continue
@@ -199,9 +282,11 @@ class SimpleBuffTracker {
     private fun AllyState.withBuffsOf(carrier: Carrier) =
         copy(buffs = buffs.mapNotNull { it.after(carrier.turnsInFront) } + carrier.buffs.map { it.buff })
 
-    private fun EnemyState.withBuffsOf(position: Int) = copy(buffs = buffs + enemies[position].orEmpty())
+    private fun EnemyState.withBuffsOf(position: Int) = copy(buffs = buffs + ofEnemy(position))
 
     private fun Buff.after(passed: Int) = if (turns < 0) this else copy(turns = turns - passed).takeIf { it.turns > 0 }
+
+    private fun Remembered.after(passed: Int) = buff.after(passed)?.let { copy(buff = it) }
 
     private fun List<Double>.range() = this[0]..this[1]
 

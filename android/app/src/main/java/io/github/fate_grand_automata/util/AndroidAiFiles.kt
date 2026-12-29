@@ -104,6 +104,8 @@ class AndroidAiFiles @Inject constructor(
 
     override val questLetters by data.made { parts.questLetters }
 
+    override val battleNames by data.made { parts.battleNames }
+
     override val missions by data.made { parts.missions }
 
     override val deckBook by data.made { parts.deckBook }

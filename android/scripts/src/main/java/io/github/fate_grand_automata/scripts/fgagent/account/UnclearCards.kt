@@ -66,7 +66,11 @@ fun Account.with(card: UnclearCard, servant: OwnedServant): Account {
     }
 
     return answered(card, servant.number).copy(
-        servants = if (before == null) servants + now else servants.map { if (it === before) now else it },
+        servants = if (before == null) {
+            servants + now
+        } else {
+            servants.map { if (it === before) now.copy(details = before.details) else it }
+        },
     )
 }
 

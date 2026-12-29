@@ -543,10 +543,13 @@ class ScriptManager @Inject constructor(
         val fallback = e.fallbackTurns.takeIf { it > 0 }?.let { context.getString(R.string.ai_battle_fallback, it) }
         val story = e.storyBattle?.let { context.getString(R.string.ai_battle_story, it.name) }
 
+        val isRaise = preferences.scriptMode == ScriptModeEnum.AiRaise
         val comebacks = with(e.comebacks) {
             listOfNotNull(
                 context.getString(R.string.ai_story_comebacks, defeats, raises, dailyQuests)
-                    .takeIf { defeats + raises > 0 },
+                    .takeIf { defeats > 0 || (raises > 0 && !isRaise) },
+                context.getString(R.string.raise_total, raises, dailyQuests)
+                    .takeIf { isRaise && defeats == 0 && raises + dailyQuests > 0 },
                 context.getString(R.string.ai_story_summons, summons, quartzSummons)
                     .takeIf { summons + quartzSummons > 0 },
             ).joinToString("\n").ifEmpty { null }
@@ -686,6 +689,7 @@ class ScriptManager @Inject constructor(
         ScriptModeEnum.AiBattle -> if (preferences.battleTimes == 1) entryPoint.aiBattle() else entryPoint.aiFarm()
         ScriptModeEnum.AiStory -> entryPoint.aiStory()
         ScriptModeEnum.AiFreeQuests -> entryPoint.aiFreeQuests()
+        ScriptModeEnum.AiRaise -> entryPoint.aiRaise()
         ScriptModeEnum.AiInterludes -> entryPoint.aiInterludes()
         ScriptModeEnum.AiDaily -> entryPoint.aiDaily()
         ScriptModeEnum.AiAccount -> entryPoint.aiAccount()

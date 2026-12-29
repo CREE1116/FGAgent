@@ -17,6 +17,8 @@ from statistics import median
 BAD, ODD = "잘못", "이상"  # certainly wrong, or worth a look
 
 SILENCE = 90  # seconds without a line: the longest Noble Phantasms and loading screens take less
+LONG_LIST = 240  # the same while the account is read, which says something once for each list
+RUN_BEGINS = "Android did the first touch of this run"
 SAME = 4  # times that a line may come within one battle or between two
 TURNS_FOR_WAVE = 4
 READY_TURNS = 3  # in a row with a full NP gauge that is not used
@@ -160,7 +162,8 @@ def trouble(lines: Sequence[Line]) -> Iterable[Finding]:
 def silence(lines: Sequence[Line]) -> Iterable[Finding]:
     for before, after in zip(lines, lines[1:]):
         gap = (after.time - before.time).total_seconds()
-        if gap >= SILENCE and after.process == before.process:
+        limit = LONG_LIST if before.text.startswith("[스캔]") else SILENCE
+        if gap >= limit and after.process == before.process and after.text != RUN_BEGINS:
             yield Finding(ODD, "오래 멈춤", f"{gap:.0f}초 동안 아무 일도 없음. 그 앞: {before.text[:80]} / 그 뒤: {after.text[:80]}", before.time)
 
 
@@ -168,7 +171,7 @@ def repeated(lines: Sequence[Line]) -> Iterable[Finding]:
     """The same again and again without getting on. Turns and battles that are over start the count anew"""
     seen: Counter[str] = Counter()
     for line in lines:
-        if line.text.startswith(("Attack: ", "Won in ", "Raised ")):
+        if line.text.startswith(("Attack: ", "Won in ", "Raised ", RUN_BEGINS)):
             seen.clear()
             continue
         if _PROGRESS.match(line.text):
@@ -289,7 +292,7 @@ def _step(text: str) -> str:
         ("Attack: ", "공격 연출"), ("Won in ", "승리 후 다음까지"), ("Master skill", "마스터 스킬"), ("Order Change", "오더 체인지"),
         ("Next battle", "서포트 고르기"), ("찾는 프렌드", "서포트 고르기"), ("Support: ", "서포트 고른 뒤 파티 화면"), ("Party", "파티 읽기"),
         ("Levels", "전투 불러오기"), ("Nobody is raised", "다음 퀘스트로 가기"),
-        ("Putting the chosen", "파티 넣기"), ("Target", "적 고르기"), ("Hand", "생각"), ("Turn", "생각"),
+        ("Putting the chosen", "파티 넣기"), ("Target", "적 고르기"), ("Hand", "생각"), ("Turn", "생각"), ("Buffs of", "생각"),
         ("Raised", "키우기"), ("Next quest", "퀘스트 열기"),
     ):
         if text.startswith(start):
@@ -303,7 +306,9 @@ def times(lines: Sequence[Line]) -> list[tuple[str, float, int, float]]:
     for before, after in zip(lines, lines[1:]):
         if after.process != before.process:
             continue
-        found[_step(before.text)].append((after.time - before.time).total_seconds())
+        # The app writes down what a window with buffs says when it closes again
+        name = "버프 창" if after.text.startswith("Buffs of") else _step(before.text)
+        found[name].append((after.time - before.time).total_seconds())
     return sorted(((name, sum(s), len(s), median(s)) for name, s in found.items()), key=lambda row: -row[1])
 
 
