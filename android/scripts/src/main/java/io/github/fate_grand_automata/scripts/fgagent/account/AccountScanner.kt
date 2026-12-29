@@ -59,18 +59,18 @@ class AccountScanner @Inject constructor(
 
     /** Servants that are new or were raised, or all of them if they were never read */
     fun readChanges() {
+        // Their details, because what was read of them is kept if it stops
+        if (!files.account().isComplete) return readDetails()
         if (button.scan == null) return showing(AccountWalk.SERVANT_LISTS) { readChanges() }
 
-        read(AccountPart.Servants, if (files.account().isComplete) AccountWalk::changes else AccountWalk::servants)
+        read(AccountPart.Servants, AccountWalk::changes)
     }
 
-    /** What only the details of the servants show. Until they were read once, all other parts of them are read before. */
+    /** Everything about the servants from their details, one by one. See [AccountWalk.details] */
     fun readDetails() {
-        if (!files.account().isComplete) readChanges()
-        val report = button.scan ?: return showing(lists = 1) { readDetails() }
-        val account = files.account()
+        if (button.scan == null) return showing(lists = 2) { readDetails() }
 
-        files.save(AccountWalk(screen, readers, account, report).details(files::save))
+        read(AccountPart.Servants) { details(files::save) }
     }
 
     private fun say(text: String) = messages.log(ScriptLog.FgAgent("${AiAccount.MARK} $text"))

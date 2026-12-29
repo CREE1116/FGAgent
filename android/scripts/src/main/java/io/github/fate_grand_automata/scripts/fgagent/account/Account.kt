@@ -81,6 +81,7 @@ enum class AccountPart { Servants, CraftEssences, Items }
  * @param storyParty the own servants who were put into the party of the game last, two for the front line first
  * @param isPartyOutdated whether a servant is new or stronger since then, so that the party has to be chosen again
  * @param newest collection numbers of the newest cards, to know the next time which ones came after them
+ * @param opened servants whose details were read by a reading that has not come to its end. The next one goes on after them
  * @param readAt when each part was read, in seconds since 1970
  * @param unclear what could not be read for certain, for the user to look at
  * @param answers what the user said about such cards: which number they look like -> which one they are
@@ -96,6 +97,7 @@ data class Account(
     val storyParty: List<PartyMember> = emptyList(),
     val isPartyOutdated: Boolean = false,
     val newest: List<Int> = emptyList(),
+    val opened: List<Int> = emptyList(),
     val readAt: Map<AccountPart, Long> = emptyMap(),
     val unclear: List<UnclearCard> = emptyList(),
     val answers: Map<AccountPart, Map<Int, Int>> = emptyMap(),

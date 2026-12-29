@@ -82,7 +82,7 @@
     <string name="laplace_account_changes">새로 생겼거나 성장한 서번트만 (1분 이상)</string>
     <string name="laplace_account_ces">개념예장만</string>
     <string name="laplace_account_items">아이템과 QP만</string>
-    <string name="laplace_account_details">성장한 서번트의 강화퀘스트, 포우, 각인 (한 명씩 열어 보므로 오래 걸립니다)</string>
+    <string name="laplace_account_details">서번트 상세: 레벨, 보구, 스킬, 어펜드, 강화퀘스트, 포우, 각인 (한 명씩 열어 보므로 오래 걸리고, 멈추면 다음에 이어서 읽습니다)</string>
     <string name="laplace_party">파티 넣기</string>
     <string name="laplace_party_about">모의전에서 추천받은 파티를 게임에 넣습니다. 그 자리에 있던 편성은 지워집니다. 넣는 동안 화면을 만지지 마세요.</string>
     <string name="laplace_party_number">파티 %1$d에 넣습니다</string>

@@ -86,6 +86,7 @@ class AiAccount @Inject constructor(
         when (scan) {
             AccountScan.Everything -> AccountWalk.SERVANT_LISTS + 2
             AccountScan.Changes -> AccountWalk.SERVANT_LISTS
+            AccountScan.Details -> 2
             else -> 1
         },
     ) {

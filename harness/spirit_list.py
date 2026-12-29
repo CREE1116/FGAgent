@@ -47,6 +47,7 @@ SKILL_LIST = Layout(5, 1.3418, 113 - 960, (292, 1080), 1210 - 960, slice(1509 - 
 # The same for append skills
 APPEND_LIST = Layout(6, 1.3418, 141 - 960, (292, 1080), 1520 - 960, slice(1852 - 960, 1872 - 960), (312, 1027),
                      covered=(82, 114), skills=5)
+MAXED_COVERED = (70, 132)  # when all skills are at 10: a second line "Lv.MAX", and levels that stay bright on the dark tile
 
 # The strip under the portrait, left of its longest text "Noble Phantasm UP" and of the PARTY mark: one flat colour (BGR)
 # for each metal
@@ -62,6 +63,7 @@ SILVER_FROM, GOLD_FROM, GOLDRED_FROM = 70, 80, 101
 LOWEST_TOP = 20  # of a servant. Lists in the order of the Noble Phantasms show the level of that instead
 MASH = 1  # her rarity rises with the story, so her metal says nothing
 METAL_TOLERANCE, BAND_NOISE = 16, 12
+DARK = 0.41  # the lists of the Enhance menu darken a card that has nothing left to enhance, e.g. with all skills at 10
 PATTERN_EDGE = 40  # how different the gap is beside a strip with a pattern. The blue light of the background is like one
 MIN_COLUMN_SHARE = 0.75  # of the bands in a row that must be found, except in the last row of the list
 
@@ -125,13 +127,24 @@ def _column_x(image: np.ndarray, column: int, layout: Layout) -> int:
     return round(image.shape[1] / 2 + layout.left / layout.zoom + PITCH_X * column)
 
 
-def _metal(image: np.ndarray, x: int, y: int) -> str | None:
+def _lights(layout: Layout) -> tuple[float, ...]:
+    return (1, DARK) if layout.covered and not layout.party else (1,)
+
+
+def _metal(image: np.ndarray, x: int, y: int, lights: tuple[float, ...]) -> str | None:
     part = image[y + BAND[0].start : y + BAND[0].stop, x + BAND[1].start : x + BAND[1].stop].reshape(-1, 3)
-    if len(part) == 0 or part.std(axis=0).max() > BAND_NOISE:
+    if len(part) == 0:
         return None
-    mean = part.mean(axis=0)
-    name, off = min(((n, np.abs(mean - c).max()) for n, c in METALS.items()), key=lambda m: m[1])
-    return name if off <= METAL_TOLERANCE else None
+    mean, noise = part.mean(axis=0), part.std(axis=0).max()
+    for light in lights:
+        name, off = min(((n, _off(mean, n, light)) for n in METALS), key=lambda m: m[1])
+        if off <= METAL_TOLERANCE * light and noise <= BAND_NOISE * light:
+            return name
+    return None
+
+
+def _off(mean: np.ndarray, metal: str, light: float) -> float:
+    return np.abs(mean - np.multiply(COLORS[metal], light)).max()
 
 
 def _pattern(image: np.ndarray, x: int, y: int) -> str | None:
@@ -140,11 +153,14 @@ def _pattern(image: np.ndarray, x: int, y: int) -> str | None:
                  if np.abs(part.mean(axis=0) - color).max() <= METAL_TOLERANCE and part.std(axis=0).max() <= noise), None)
 
 
-def _starts(image: np.ndarray, x: int, y: int, metal: str, edge: float = METAL_TOLERANCE) -> bool:
+def _starts(image: np.ndarray, x: int, y: int, metal: str, edge: float = METAL_TOLERANCE, lights: tuple[float, ...] = (1,)) -> bool:
     """A tile starts here, rather than going on from the left as in a list with fewer columns. The moving light of the
     background can have the colour of the metal, so this says something about a row and not about one tile."""
-    gap = image[y + BAND[0].start : y + BAND[0].stop, x + GAP.start : x + GAP.stop].reshape(-1, 3).mean(axis=0)
-    return bool(np.abs(gap - COLORS[metal]).max() > edge)
+    rows = image[y + BAND[0].start : y + BAND[0].stop]
+    gap = rows[:, x + GAP.start : x + GAP.stop].reshape(-1, 3).mean(axis=0)
+    strip = rows[:, x + BAND[1].start : x + BAND[1].stop].reshape(-1, 3).mean(axis=0)
+    light = min(lights, key=lambda light: _off(strip, metal, light))  # the gap beside a dark card is compared with that colour
+    return bool(_off(gap, metal, light) > edge * light)
 
 
 def find_tiles(image: np.ndarray, layout: Layout = SPIRIT_LIST) -> list[Tile]:
@@ -152,11 +168,11 @@ def find_tiles(image: np.ndarray, layout: Layout = SPIRIT_LIST) -> list[Tile]:
     the right number in a row. `image` comes from `tile_view`."""
     xs = [_column_x(image, c, layout) for c in range(layout.columns)]
     start, end = (round(y / layout.zoom) for y in layout.view)
-    tops_of, found_at = {}, {}
+    tops_of, found_at, lights = {}, {}, _lights(layout)
     for phase in range(-ABOVE, round(PITCH_Y) - ABOVE):
         tops = [t for r in range(4) if (t := round(start + phase + PITCH_Y * r)) + TILE_H <= end]
         tops_of[phase] = tops
-        found_at[phase] = [(r, c, m) for r, top in enumerate(tops) for c, x in enumerate(xs) if (m := _metal(image, x, top))]
+        found_at[phase] = [(r, c, m) for r, top in enumerate(tops) for c, x in enumerate(xs) if (m := _metal(image, x, top, lights))]
     count = max(map(len, found_at.values()))
     if not count:
         return []
@@ -170,7 +186,7 @@ def find_tiles(image: np.ndarray, layout: Layout = SPIRIT_LIST) -> list[Tile]:
     if layout.party:
         return _with_members(image, layout, xs, tops, found)
     metals = {(r, c): m for r, c, m in found}
-    starts = {(r, c) for (r, c), m in metals.items() if _starts(image, xs[c], tops[r], m)}
+    starts = {(r, c) for (r, c), m in metals.items() if _starts(image, xs[c], tops[r], m, lights=lights)}
     starting = sorted(c for r, c in starts if r == 0)
     # The rows below tell it of columns whose first tile has no metal that is known
     whole = {c for r, c in starts if r == 0 or (0, c) not in metals}
@@ -377,7 +393,9 @@ def read_page(image: np.ndarray, matcher: FaceMatcher | None = None, materials: 
                       level=level and level[0], max_level=level and level[1],
                       skill_levels=read_skills(gray, tile, layout.skills) if layout.skills else None,
                       in_party=tile.in_party)
-        face, score, second, name = (matcher or default_matcher()).match(image, tile, layout.covered)
+        maxed = bool(values["skill_levels"]) and set(values["skill_levels"]) == {10}
+        covered = MAXED_COVERED if maxed else layout.covered
+        face, score, second, name = (matcher or default_matcher()).match(image, tile, covered)
         sure = (score >= MIN_SCORE and score - second >= MIN_LEAD
                 and (has_right_metal(face.rarity, Tile(**values)) or face.collection_no == MASH or tile.in_party))
         if level and level[1] == 1:

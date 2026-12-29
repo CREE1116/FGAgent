@@ -227,14 +227,27 @@ class LiveGameTest {
         println("It has " + listOf(walk::servants, walk::craftEssences, walk::embers, walk::items)[who.single()]())
     }
 
-    /** Only looks, and puts the sorting back. `LIVE_WHO`: collection numbers of raised servants */
+    /** Only looks, and puts the sorting back. Stops after so many pages: `LIVE_WHO` */
     @Test
     fun `the details of servants`() {
-        val account = Account(who.map { OwnedServant(it, level = 2) })
-        val walk = AccountWalk(phone, AccountSamples.readers, account, ScanReport(say = ::println))
-
-        walk.details {
-        }.servants.forEach { println("${AccountSamples.catalog.servants[it.number]?.name}: ${it.details}") }
+        val walk = AccountWalk(phone, AccountSamples.readers, Account(), ScanReport(say = ::println))
+        var pages = 0
+        val start = System.nanoTime()
+        fun show(account: Account) = account.servants.forEach {
+            println("${AccountSamples.catalog.servants[it.number]?.name}: $it")
+        }
+        try {
+            walk.details {
+                println(
+                    "Page ${++pages} after ${(System.nanoTime() - start) / 1_000_000_000} s, unclear: ${it.unclear}",
+                )
+                if (pages == who.single()) {
+                    show(it)
+                    throw InterruptedException()
+                }
+            }.let(::show)
+        } catch (_: InterruptedException) {
+        }
     }
 
     /** Only looks at the party screen that is there */

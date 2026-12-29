@@ -82,7 +82,7 @@
     <string name="laplace_account_changes">Only servants that are new or were raised (1 minute or more)</string>
     <string name="laplace_account_ces">Only Craft Essences</string>
     <string name="laplace_account_items">Only items and QP</string>
-    <string name="laplace_account_details">Rank Up quests, Fous and command codes of raised servants (opens each of them, so it takes long)</string>
+    <string name="laplace_account_details">Everything about raised servants: levels, Noble Phantasm, skills, append skills, Rank Up quests, Fous and command codes (opens each of them, so it takes long. Goes on where it was stopped)</string>
     <string name="laplace_party">Set a party</string>
     <string name="laplace_party_about">Puts the party that was recommended last into the game. The servants that are in that place now are taken out of it. Please do not touch the screen meanwhile.</string>
     <string name="laplace_party_number">Goes into party %1$d</string>

@@ -32,6 +32,20 @@ class MetalTest {
         assertTrue(Metal.isRight(4, Tile(0, 0, 0, 0, null, 90, 90)))
     }
 
+    /** A real scan stopped at a row where three of five servants had all skills at 10. */
+    @Test
+    fun `cards that have nothing left to enhance are found`() {
+        for (dark in listOf(setOf(0, 1, 2), (0..14).toSet())) {
+            for (layout in listOf(ListLayout.Skills, ListLayout.Levels, ListLayout.Appends)) {
+                val phone = CardListPhone(layout, 3, isDark = { it in dark })
+                val tiles = AccountSamples.readers.lists.findTiles(phone.look(), layout)
+
+                assertTrue(tiles.size >= 2 * layout.columns, "$layout: ${tiles.size}")
+                assertTrue(tiles.none { it.metal == null })
+            }
+        }
+    }
+
     /** The list once began with such cards, and they were left out. */
     @TestFactory
     fun `cards with any frame are found`() = listOf<(Int) -> Metal?>(

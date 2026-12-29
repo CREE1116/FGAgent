@@ -91,6 +91,39 @@ class UnclearCardsTest {
     }
 
     @Test
+    fun `after the details of all, the lists say the rest`() {
+        val details = ServantDetails(1000, 980, listOf(0, 1, 0), npUpgrades = 1, codes = listOf(0, 122, 0, 0, 0))
+        val asked = UnclearCard(AccountPart.Servants, 2, isKnown = true, level = 90)
+        val account = Account(
+            listOf(usual(1).copy(details = details), usual(9)),
+            opened = listOf(1),
+            unclear = listOf(asked),
+        )
+        val cards = listOf(
+            listOf(
+                card(1),
+                card(2),
+                card(1),
+                card(3, level = null),
+                card(4, isSure = false),
+                card(5, 1, 80),
+                card(6, 1, 80),
+            ) +
+                ember,
+        )
+        val now = account.withOpened(cards, listOf(listOf(card(1, 2, 5), card(5, 3, 5))))
+        val young = OwnedServant(6, 1, 80, lockedSkills = listOf(2, 3))
+
+        // 9 isn't in the list any more
+        assertEquals(
+            listOf(usual(1).copy(details = details, cards = 2), young.copy(number = 5, np = 3), young),
+            now.servants,
+        )
+        assertEquals(listOf(2 to true, 4 to false, 3 to true), now.unclear.map { it.guess to it.isKnown })
+        assertEquals(emptyList(), now.opened)
+    }
+
+    @Test
     fun `another list tells who it is`() {
         // The text over the portrait hides much of it in the list of skills
         val account = Account().with(lists(skills = { card(it, skills = listOf(10, 6, 0), isSure = it != 4) }))

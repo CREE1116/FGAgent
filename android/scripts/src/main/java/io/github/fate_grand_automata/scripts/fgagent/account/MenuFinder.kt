@@ -211,6 +211,10 @@ enum class MenuWord(internal val file: String, internal val sizes: List<Double> 
 
     /** Above the five cards of a servant there */
     DetailCards("detail_cards"),
+
+    /** The title above the append skills there, and what is in front of the level of the Noble Phantasm */
+    DetailAppends("detail_appends"),
+    DetailNpLevel("detail_np_level"),
 }
 
 /**

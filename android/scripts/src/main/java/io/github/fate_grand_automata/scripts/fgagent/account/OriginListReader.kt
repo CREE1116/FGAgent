@@ -62,6 +62,12 @@ enum class ListLayout(
     ),
     ;
 
+    /**
+     * How bright the cards can be. The lists of the Enhance menu darken one that has nothing left to enhance, e.g. with all
+     * skills at 10.
+     */
+    internal val lights = if (covered != null && !isParty) listOf(1.0, DARK) else listOf(1.0)
+
     /** Where the cards of a column begin if they go with the middle of the screen, at the size at which they were measured */
     internal fun columnX(stage: MenuStage, column: Int) =
         (stage.width / 2.0 + left - MenuStage.WIDTH / 2) / zoom + PITCH_X * column
@@ -236,7 +242,7 @@ class OriginListReader(
         val columns = List(layout.columns) { layout.columnX(view.picture.stage, it) }
         val known = mutableMapOf<List<Int>, List<Bands>>()
         fun bandsAt(off: Double) = columns.map { (it + off).round() }
-            .let { xs -> xs to known.getOrPut(xs) { xs.map { Bands(view, it, start - ABOVE, end) } } }
+            .let { xs -> xs to known.getOrPut(xs) { xs.map { Bands(view, it, start - ABOVE, end, layout.lights) } } }
 
         /** Those of the height that shows the most */
         fun tops(phase: Int) = (0..3).map { (start + phase + PITCH_Y * it).round() }.filter { it + TILE_HEIGHT <= end }
@@ -369,7 +375,7 @@ class OriginListReader(
     }
 
     /** The left ends of all strips under the portraits of a column. Each has one flat colour. */
-    private class Bands(view: View, x: Int, private val top: Int, end: Int) {
+    private class Bands(view: View, x: Int, private val top: Int, end: Int, private val lights: List<Double>) {
         private val colors = view.colors(
             x + GAP.first,
             top + BAND_ROWS.first,
@@ -380,8 +386,10 @@ class OriginListReader(
         fun metal(y: Int): Metal? {
             val (means, noise) = strip(y)
 
-            return Metal.entries.filter { it.isFlat }.minBy { off(it, means) }
-                .takeIf { off(it, means) <= METAL_TOLERANCE && noise <= it.noise }
+            return lights.firstNotNullOfOrNull { light ->
+                Metal.entries.filter { it.isFlat }.minBy { off(it, means, light) }
+                    .takeIf { off(it, means, light) <= METAL_TOLERANCE * light && noise <= it.noise * light }
+            }
         }
 
         /** The same for the strips with a pattern */
@@ -421,13 +429,17 @@ class OriginListReader(
                 BAND_ROWS.sumOf { row -> GAP.sumOf { at(c, it, y, row) } } / (BAND_ROWS.count() * GAP.count())
             }
 
-            return off(metal, means) > edge
+            // The gap beside a dark card is compared with that dark colour
+            val light = lights.minBy { off(metal, strip(y).first, it) }
+
+            return off(metal, means, light) > edge * light
         }
 
         private fun at(color: Int, x: Int, y: Int, row: Int) =
             colors[color][x - GAP.first, y - top + row - BAND_ROWS.first].toDouble()
 
-        private fun off(metal: Metal, means: DoubleArray) = (0..2).maxOf { abs(means[it] - metal.color[it]) }
+        private fun off(metal: Metal, means: DoubleArray, light: Double = 1.0) =
+            (0..2).maxOf { abs(means[it] - metal.color[it] * light) }
     }
 
     // -- who it is --------------------------------------------------------------------------------
@@ -546,7 +558,8 @@ class OriginListReader(
                 maxLevel = level?.second,
                 skills = if (layout.skills > 0) atAnyHeight(found) { skills(view, it, layout.skills) } else null,
             )
-            val who = match(view, tile, cards, layout.covered)
+            val isMaxed = tile.skills?.all { it == MAX_SKILL } == true
+            val who = match(view, tile, cards, if (isMaxed) MAXED_COVERED else layout.covered)
             val isSure = who.isSure() && who.lead >= MIN_LEAD &&
                 (
                     tile.isInParty || hasRightMetal(who.card!!, tile, isServant = cards === servants) ||
@@ -651,6 +664,9 @@ class OriginListReader(
         const val MAX_LEVEL = 120
         const val MAX_SKILL = 10
 
+        /** Rows with text when all skills are at 10: a second line "Lv.MAX", and levels that stay bright on the dark card */
+        val MAXED_COVERED = 70..132
+
         /** "100/120" */
         const val MAX_LEVEL_TEXT = 7
         const val LEVEL_X = 165.0
@@ -685,5 +701,6 @@ class OriginListReader(
 }
 
 /** From one row of a list to the next, at the size at which the cards were measured */
+private const val DARK = 0.41
 internal const val PITCH_X = 209.6
 internal const val PITCH_Y = 223.6

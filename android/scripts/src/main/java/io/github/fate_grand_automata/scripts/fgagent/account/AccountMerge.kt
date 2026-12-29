@@ -324,6 +324,7 @@ fun Account.with(lists: ServantLists): Account {
         servants = certain + servants.filter { it.number in open && it.number !in settled },
         materials = countMaterials(lists.byLevel).copy(ceExp = materials.ceExp),
         newest = newestOf(this, lists.newest),
+        opened = emptyList(),
         unclear = unclear.filter { it.part != AccountPart.Servants } +
             open.map { read(it, questionAbout(isSettled = it in settled)) }.checked(),
     )
@@ -410,6 +411,49 @@ private val OwnedServant.shownSkills get() = skills.mapIndexed { i, level -> if 
 
 /** Rarity -> the highest level before the first ascension */
 private val FIRST_MAX_LEVEL = mapOf(5 to 50, 4 to 40, 3 to 30, 2 to 25, 1 to 20, 0 to 25)
+
+/**
+ * After the details of all above level 1 were read: the rest of what the lists say about the servants.
+ *
+ * @param cards the whole list by level
+ * @param byNp the cards above NP level 1
+ */
+internal fun Account.withOpened(cards: Cards, byNp: Cards): Account {
+    val tiles = servantCards(cards)
+    val certain = tiles.filter { it.card != null }.groupBy { it.number }
+    val known = servants.associateBy { it.number }
+    val nps = servantCards(byNp).filter { it.card != null }.groupBy { it.number }
+    val asked = unclear.filter { it.part == AccountPart.Servants }.map { it.guess }.toSet()
+    val doubts = tiles.filter { it.card == null && it.number !in certain }.groupBy { it.number }
+    // Nobody could open a card whose level was never readable
+    val missed = certain.filter { (number, copies) -> number !in known && copies.first().level != 1 }
+    val now = certain.mapNotNull { (number, copies) ->
+        val best = copies.first()
+        val count = copies.size
+        // Who could not be read stays as they were, and the user is asked
+        if (best.level != 1) return@mapNotNull known[number]?.copy(cards = count)
+        val np = nps[number]?.let { highest(it) } ?: 1
+
+        known[number]?.takeIf { it.level == 1 }?.copy(np = np, cards = count)
+            ?: OwnedServant(number, 1, best.maxLevel ?: 1, np, cards = count).withSkills(listOf(1, 0, 0))
+    }
+
+    return copy(
+        servants = now + doubts.keys.mapNotNull { known[it] },
+        opened = emptyList(),
+        unclear = unclear + (doubts + missed).filterKeys { it !in asked }.map { (number, copies) ->
+            UnclearCard(
+                AccountPart.Servants,
+                number,
+                isKnown = number in missed,
+                level = highest(copies),
+                maxLevel = best(copies)?.maxLevel,
+                cards = copies.size,
+                look = copies.firstNotNullOfOrNull { it.look },
+            )
+        }.checked(),
+    )
+}
 
 /** Counts the embers and Fous again. */
 internal fun Account.withMaterials(cards: Cards) = copy(materials = countMaterials(cards).copy(ceExp = materials.ceExp))

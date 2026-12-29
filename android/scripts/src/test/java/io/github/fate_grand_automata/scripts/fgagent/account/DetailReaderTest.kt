@@ -95,20 +95,129 @@ class DetailReaderTest {
         assertNull(reader.head(Canvas().picture))
     }
 
+    /** White letters on black as on the screen, in any colour */
+    private fun Canvas.word(
+        picture: Pixels,
+        left: Int,
+        top: Int,
+        light: Double = 1.0,
+        color: List<Double> = listOf(1.0, 1.0, 1.0),
+    ) {
+        for (y in 0 until picture.height) {
+            for (x in 0 until picture.width) {
+                val value = 45 + (picture[x, y, 0] - 45) * light
+                fill(
+                    left + x..left + x,
+                    top + y..top + y,
+                    *color.map {
+                        (value * it).toInt().coerceIn(0, 255)
+                    }.toIntArray(),
+                )
+            }
+        }
+    }
+
+    /** @param level `null` for a class skill, 0 for one that is locked */
+    private fun Canvas.skill(number: Int, y: Int, level: Int?, isOwn: Boolean, end: Int = 600) {
+        val color = if (isOwn) listOf(1.0, 0.85, 0.67) else listOf(0.74, 0.97, 0.67)
+        word(label, 790, y, color = color)
+        word(digits.getValue("skill_$number"), 874, y, color = color)
+        // The name itself, in place of its letters
+        val light = if (level == 0) 0.4 else 1.0
+        word(label, 1130, y, light)
+        if (level == null || level == 0) return
+        word(digits.getValue("level"), 790 + end, y)
+        "$level".forEachIndexed { i, digit -> word(digits.getValue("level_$digit"), 790 + end + 54 + 23 * i, y) }
+    }
+
+    private fun skills(canvas: Canvas) = reader.page(canvas.picture).skills.map {
+        Triple(it.number, it.isOwn, it.level)
+    }
+
+    @Test
+    fun `every level of a skill is read, wherever its name ends`() {
+        for (level in 1..10) {
+            for (end in listOf(420, 700, 985)) {
+                val canvas = Canvas().apply { skill(2, 500, level, isOwn = true, end) }
+
+                assertEquals(listOf(Triple(2, true, level)), skills(canvas), "$level at $end")
+            }
+        }
+    }
+
+    @Test
+    fun `skills for battle, class skills and append skills are told apart`() {
+        val canvas = Canvas().apply {
+            skill(3, 290, 4, isOwn = true)
+            skill(1, 500, null, isOwn = false)
+            put(BattleSamples.asset("Kr/account/detail_appends.png"), 783.0, 600.0)
+            skill(1, 680, 0, isOwn = false)
+            skill(2, 890, 10, isOwn = false)
+        }
+        val page = reader.page(canvas.picture)
+
+        assertEquals(
+            listOf(Triple(3, true, 4), Triple(1, false, null), Triple(1, false, 0), Triple(2, false, 10)),
+            page.skills.map { Triple(it.number, it.isOwn, it.level) },
+        )
+        assertEquals(620, page.appendsFrom)
+        assertNull(page.np)
+    }
+
+    @Test
+    fun `the level of the Noble Phantasm`() {
+        for (np in 1..5) {
+            val canvas = Canvas()
+            canvas.put(BattleSamples.asset("Kr/account/detail_np_level.png"), 1146.0, 700.0)
+            canvas.put(digits.getValue("level_$np"), 1373.0, 703.0)
+
+            assertEquals(np, reader.page(canvas.picture).np)
+        }
+        assertEquals(DetailReader.Page(emptyList(), null, null), reader.page(Canvas().picture))
+    }
+
     @Test
     fun `an upgraded skill has triangles behind its name and not only in its text`() {
         val canvas = Canvas()
         val orange = intArrayOf(20, 150, 255)
         for ((number, y) in listOf(1 to 300, 2 to 506, 3 to 866)) {
-            canvas.put(label, 790.0, y.toDouble())
-            canvas.put(digits.getValue("skill_$number"), 874.0, y.toDouble())
+            canvas.skill(number, y, 9, isOwn = true)
             canvas.fill(1300..1330, y + 38..y + 65, *orange)
         }
         canvas.fill(1500..1524, 506..538, *orange)
         for (x in listOf(1500, 1545)) canvas.fill(x..x + 24, 866..898, *orange)
 
-        assertEquals(mapOf(1 to 0, 2 to 1, 3 to 2), reader.skills(canvas.picture))
-        assertEquals(emptyMap(), reader.skills(Canvas().picture))
+        assertEquals(listOf(0, 1, 2), reader.page(canvas.picture).skills.map { it.upgrades })
+    }
+
+    private fun skill(number: Int, level: Int?, isOwn: Boolean = false, y: Int = 700, upgrades: Int = 0) =
+        DetailReader.Skill(y, number, isOwn, level, upgrades)
+
+    @Test
+    fun `a servant is put together from all pages`() {
+        val sheet = ServantSheet()
+        sheet.head = DetailReader.Head(1000, 990, 1, 2)
+        sheet.add(DetailReader.Page(listOf(skill(1, 10, true), skill(2, 9, true, upgrades = 2)), null, null))
+        assertNull(sheet.servant(12, 80, 90))
+        // A class skill that is dark is no append skill
+        val classes = listOf(skill(3, 0, true, y = 300), skill(1, null, y = 400), skill(2, 0, y = 500))
+        sheet.add(DetailReader.Page(classes + listOf(skill(1, 0, y = 700), skill(2, 10, y = 900)), 600, null))
+        sheet.add(DetailReader.Page(listOf(skill(2, 10), skill(3, 0), skill(4, 0), skill(5, 3)), null, null))
+        assertNull(sheet.servant(12, 80, 90))
+        assertEquals(listOf(10, 9, 0), sheet.unclear(12, 80, 90).skills)
+        sheet.add(DetailReader.Page(emptyList(), null, 2))
+        sheet.codes = listOf(0, 0, 7, 0, 0)
+
+        assertEquals(
+            OwnedServant(
+                12, 80, 90, 2, listOf(10, 9, 1), listOf(3), listOf(0, 10, 0, 0, 3), 1,
+                ServantDetails(1000, 990, listOf(0, 2, 0), 1, listOf(0, 0, 7, 0, 0)),
+            ),
+            sheet.servant(12, 80, 90),
+        )
+        // The top says that there are more upgrades
+        sheet.head = DetailReader.Head(1000, 990, 1, 3)
+        assertNull(sheet.servant(12, 80, 90))
     }
 
     /** In colour, where black is transparent. The codes hang over the upper right corners of the cards. */

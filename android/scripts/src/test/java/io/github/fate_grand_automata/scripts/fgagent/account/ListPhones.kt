@@ -130,6 +130,7 @@ abstract class ListPhone(width: Int = Drawing.WIDTH) : MenuScreen {
  * @param cards how many there are. The last row doesn't have to be full
  * @param isTaken whether a card is in the party, and has no metal
  * @param metal of a card, by its number. `null` = one that nobody knows
+ * @param isDark whether a card has nothing left to enhance
  * @param width of the screen
  * @param off how far the cards are to the right of the middle on a longer screen. Each list of the game has its own way
  * @param extra what else is there. It gets the upper left corner of a card for its number, from the left end of the screen
@@ -147,6 +148,7 @@ class CardListPhone(
     private val cards: Int = rows * layout.columns,
     private val isTaken: (Int) -> Boolean = { false },
     private val metal: (Int) -> Metal? = { METALS[it % layout.columns % METALS.size] },
+    private val isDark: (Int) -> Boolean = { false },
     width: Int = Drawing.WIDTH,
     off: Int = 0,
     private val extra: Drawing.((Int) -> Point) -> Unit = {},
@@ -201,8 +203,9 @@ class CardListPhone(
                 if (isTaken(card)) continue
                 val metal = metal(card)
                 val color = metal?.color ?: PURPLE
-                area(0..180, 181..198, *(FRAMES[metal] ?: color))
-                area(4..176, 181..198, *color)
+                fun lit(color: IntArray) = if (isDark(card)) color.map { (it * 0.41).toInt() }.toIntArray() else color
+                area(0..180, 181..198, *lit(FRAMES[metal] ?: color))
+                area(4..176, 181..198, *lit(color))
             }
         }
         drawing.fill(0 until stage.width, 0 until layout.view.first, *BLUE)

@@ -373,8 +373,8 @@ function phoneRows(state, reload, updatable) {
   return {
     steps, dock, news, every: () => (state.phone.data.state === "loading" ? 700 : state.phone.reading != null ? 1500 : 5000),
     row: h("div", { class: "row stack" }, h("span", { class: "what", role: "status" }, "게임에서 계정 읽기", text), h("div", { class: "pair" },
-      ...(updatable ? [read("Changes", "바뀐 서번트 읽기"), read("Everything", "전부 다시 읽기", "small quiet"),
-        read("Details", "강화퀘스트, 포우, 각인 읽기", "small quiet")] : [read("Everything", "계정 읽기")]))),
+      ...(updatable ? [read("Changes", "바뀐 서번트 읽기"), read("Everything", "전부 다시 읽기", "small quiet")]
+        : [read("Everything", "계정 읽기")]), read("Details", "서번트 상세 읽기 (강화퀘스트, 포우, 각인까지)", "small quiet"))),
     refresh: async () => {
       const { read: before, data } = state.phone;
       state = await api("state");
