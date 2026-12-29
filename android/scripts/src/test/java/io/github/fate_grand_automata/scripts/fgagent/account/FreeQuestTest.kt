@@ -16,6 +16,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -532,6 +533,22 @@ class FreeQuestTest {
         assertEquals(listOf(MenuMark.TitleTerminal), marks("free_quests-06.png"))
         assertEquals(listOf(MenuMark.CloseList), marks("free_quests-02.png"))
         assertEquals(listOf(MenuMark.ToTerminal), marks("free_quests-00.png"))
+    }
+
+    /** The button for the rewards of an event may be where its title was. */
+    @Test
+    fun `the Terminal is known without its title`() {
+        for (width in listOf(1920, 2340)) {
+            fun terminal(mark: MenuMark?) = Drawing(intArrayOf(60, 30, 10), MenuStage(width)).run {
+                if (mark != null) paste(MENUS.getValue(mark.file), mark.at!!)
+                AccountSamples.readers.menus.find(toPicture(), MenuMark.TitleTerminal)
+            }
+
+            assertNotNull(terminal(MenuMark.News))
+            for (other in listOf(MenuMark.CloseList, MenuMark.ToTerminal, MenuMark.GoBack, null)) {
+                assertNull(terminal(other), "$other")
+            }
+        }
     }
 
     @Test
