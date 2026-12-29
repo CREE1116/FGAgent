@@ -30,7 +30,6 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
-import io.github.fate_grand_automata.scripts.fgagent.AiRaise
 import io.github.fate_grand_automata.scripts.fgagent.AiScript
 import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
@@ -532,12 +531,13 @@ class ScriptManager @Inject constructor(
         val fallback = e.fallbackTurns.takeIf { it > 0 }?.let { context.getString(R.string.ai_battle_fallback, it) }
         val story = e.storyBattle?.let { context.getString(R.string.ai_battle_story, it.name) }
 
+        val isRaise = preferences.scriptMode == ScriptModeEnum.AiRaise
         val comebacks = with(e.comebacks) {
             listOfNotNull(
                 context.getString(R.string.ai_story_comebacks, defeats, raises, dailyQuests)
-                    .takeIf { defeats > 0 || (raises > 0 && entryPoint !is AiRaise) },
+                    .takeIf { defeats > 0 || (raises > 0 && !isRaise) },
                 context.getString(R.string.raise_total, raises, dailyQuests)
-                    .takeIf { entryPoint is AiRaise && defeats == 0 && raises + dailyQuests > 0 },
+                    .takeIf { isRaise && defeats == 0 && raises + dailyQuests > 0 },
                 context.getString(R.string.ai_story_summons, summons, quartzSummons)
                     .takeIf { summons + quartzSummons > 0 },
             ).joinToString("\n").ifEmpty { null }
