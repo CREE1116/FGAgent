@@ -166,7 +166,8 @@
     <string name="run_party_shown">The party shown</string>
     <string name="run_party_looking">Looking at it: %1$s</string>
     <string name="run_party_kept">%1$s stays · %2$s to win</string>
-    <string name="run_party_changed">%1$s changes · %2$s to win</string>
+    <string name="run_party_changed">%1$s changes</string>
+    <string name="run_party_changed_win">%1$s changes · %2$s to win</string>
     <string name="run_party_fixed">%1$s is fixed</string>
     <string name="run_party_fixed_win">%1$s is fixed · %2$s to win</string>
     <string name="run_support">Choosing a friend</string>
@@ -192,4 +193,5 @@
     <string name="error_accessibility_stopped">The accessibility service of Laplace is off or was cut off, so nothing can be tapped. Turn it off and on again in the accessibility settings of the phone, then start again.</string>
     <string name="error_touches_refused">Android refuses the touches of Laplace. Close other apps that lie over the game or touch it, turn the accessibility service of Laplace off and on again, then start again.</string>
     <string name="error_touches_refused_beside_others">Android refuses the touches of Laplace. The accessibility service of another app is on too.\n\n%1$s\n\nIf both touch the screen, they cancel each other. Close that app, turn its accessibility service off, then start again. If that does not help, turn the one of Laplace off and on again.</string>
+    <string name="error_forbidden_tap">Laplace was about to tap something that could cost Saint Quartz or Command Spells, so it stopped before that. Look at the game and start again from there.</string>
 </resources>

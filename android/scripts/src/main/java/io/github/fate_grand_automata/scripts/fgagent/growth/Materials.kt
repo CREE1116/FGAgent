@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.scripts.fgagent.growth
 
 import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.account.OwnedItem
+import io.github.fate_grand_automata.scripts.fgagent.decks.DeckBook
+import io.github.fate_grand_automata.scripts.fgagent.decks.DeckGrowth
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.int
@@ -62,6 +64,7 @@ class Stock(private val qp: Int, private val items: Map<String, Int>) {
 /** The last level of a skill takes it. It is never used, so nobody gets there by itself. */
 internal const val LORE = "lore"
 internal const val ASCENSIONS = 4
+internal const val MAX_SKILL = 10
 
 /** How many levels each ascension adds */
 internal const val ASCENSION_LEVELS = 10
@@ -70,9 +73,13 @@ internal const val ASCENSION_LEVELS = 10
 internal fun ascensionsDone(natural: Int, maxLevel: Int) =
     (ASCENSIONS - Math.floorDiv(natural - maxLevel, ASCENSION_LEVELS)).coerceIn(0, ASCENSIONS)
 
+/** The highest level of this servant without grails. `null` if the simulator doesn't know it */
+internal fun DeckBook.naturalLevelOf(servant: Int) =
+    servant(servant, DeckGrowth(level = 1))?.let { naturalLevel(it.rarity) }
+
 /** The skills, from 1, that a level can be added to without Crystallized Lore */
 internal fun openSkills(skills: List<Int>, locked: List<Int>) =
-    (1..skills.size).filter { skills[it - 1] < GrowthCandidate.MAX_SKILL - 1 && it !in locked }
+    (1..skills.size).filter { skills[it - 1] < MAX_SKILL - 1 && it !in locked }
 
 /**
  * Whose training grounds have something that is missing for these, the most urgent first. They give gems, pieces and

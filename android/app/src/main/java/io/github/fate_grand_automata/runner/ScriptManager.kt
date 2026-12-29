@@ -41,6 +41,7 @@ import io.github.fate_grand_automata.scripts.fgagent.party.AiParty
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyProblem
 import io.github.fate_grand_automata.scripts.models.SkillUpgradeState
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
+import io.github.fate_grand_automata.scripts.safety.ForbiddenTapException
 import io.github.fate_grand_automata.shizuku.ShizukuConnection
 import io.github.fate_grand_automata.ui.exit.BattleExit
 import io.github.fate_grand_automata.ui.laplace.MockBattle
@@ -382,6 +383,12 @@ class ScriptManager @Inject constructor(
                 messageBox.show(scriptExitedString, msg, e)
             }
 
+            is ForbiddenTapException -> {
+                val msg = context.getString(R.string.error_forbidden_tap)
+                messages.notify(msg)
+                messageBox.show(scriptExitedString, msg, e)
+            }
+
             is KnownException -> {
                 messages.notify(scriptExitedString)
 
@@ -451,8 +458,11 @@ class ScriptManager @Inject constructor(
     }
 
     /** Says what to do about it, if that is known. */
-    private fun unexpected(cause: Throwable?) =
-        (cause as? KnownException)?.reason?.msg(context) ?: context.getString(R.string.unexpected_error)
+    private fun unexpected(cause: Throwable?) = when (cause) {
+        is KnownException -> cause.reason.msg(context)
+        is ForbiddenTapException -> context.getString(R.string.error_forbidden_tap)
+        else -> context.getString(R.string.unexpected_error)
+    }
 
     private fun aiMessage(e: AiScript.ExitException): String {
         val result = when (val reason = e.reason) {

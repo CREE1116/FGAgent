@@ -2,8 +2,10 @@ package io.github.fate_grand_automata.data
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.github.fate_grand_automata.scripts.ai.OnnxBattlePolicy
 import io.github.fate_grand_automata.scripts.ai.ServantTables
+import io.github.fate_grand_automata.scripts.ai.laplace.OnnxBattlePolicy
+import io.github.fate_grand_automata.scripts.ai.sheba.DeckNet
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthNet
 import io.github.fate_grand_automata.scripts.fgagent.FaceBook
 import io.github.fate_grand_automata.scripts.fgagent.MissionFiles
 import io.github.fate_grand_automata.scripts.fgagent.QuestAtlas
@@ -12,11 +14,9 @@ import io.github.fate_grand_automata.scripts.fgagent.StoryBattle
 import io.github.fate_grand_automata.scripts.fgagent.account.Catalog
 import io.github.fate_grand_automata.scripts.fgagent.account.MissionBook
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckBook
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckNet
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckStories
 import io.github.fate_grand_automata.scripts.fgagent.decks.SideQuests
 import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthCosts
-import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthNet
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton

@@ -4,7 +4,7 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
-import io.github.fate_grand_automata.scripts.ai.OnnxBattlePolicy
+import io.github.fate_grand_automata.scripts.ai.laplace.OnnxBattlePolicy
 import java.io.File
 import kotlin.test.Test
 

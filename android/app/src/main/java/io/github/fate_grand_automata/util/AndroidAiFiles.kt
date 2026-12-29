@@ -6,7 +6,9 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.data.GameData
 import io.github.fate_grand_automata.data.GameParts
 import io.github.fate_grand_automata.prefs.core.AccountBook
-import io.github.fate_grand_automata.scripts.ai.OnnxBattlePolicy
+import io.github.fate_grand_automata.scripts.ai.ModelFiles
+import io.github.fate_grand_automata.scripts.ai.laplace.OnnxBattlePolicy
+import io.github.fate_grand_automata.scripts.ai.sheba.DeckNet
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
 import io.github.fate_grand_automata.scripts.fgagent.BattleSetup
 import io.github.fate_grand_automata.scripts.fgagent.BattleSetupException
@@ -14,7 +16,6 @@ import io.github.fate_grand_automata.scripts.fgagent.FaceBook
 import io.github.fate_grand_automata.scripts.fgagent.ModelVersions
 import io.github.fate_grand_automata.scripts.fgagent.StoryBattle
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckFiles
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckNet
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
@@ -45,6 +46,7 @@ class AndroidAiFiles @Inject constructor(
     private val data: GameData,
     private val accounts: AccountBook,
 ) : AiFiles,
+    ModelFiles,
     DeckFiles {
     private val parts = GameParts(data)
     private val folder get() = File(context.getExternalFilesDir(null), "fgagent").apply { mkdirs() }

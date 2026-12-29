@@ -3,7 +3,7 @@ package io.github.fate_grand_automata.scripts.fgagent
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
-import io.github.fate_grand_automata.scripts.ai.PolicyInference
+import io.github.fate_grand_automata.scripts.contract.CheckedModels
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
 import io.github.fate_grand_automata.scripts.fgagent.account.MissionRewards
@@ -26,6 +26,7 @@ import kotlin.time.TimeSource
 @ScriptScope
 class AiParts @Inject constructor(
     val files: AiFiles,
+    val models: CheckedModels,
     val game: LiveBattleGame,
     val caster: SkillCaster,
     val questStart: QuestStart,
@@ -244,14 +245,15 @@ abstract class AiScript(
         var isReady = false
         parts.button.status = RunStatus(RunActivity.Starting)
         val reason = try {
-            parts.files.openPolicy().use { policy ->
+            parts.models.use { models ->
+                models.prepare()
                 // Only to complain about it before anything is tapped
                 parts.files.setup()?.let { BattlePlan(it, parts.files.tables) }
                 parts.files.faces
                 val story = parts.files.storyBattles
                 isReady = true
 
-                parts.game.use { play(story, policy) }
+                parts.game.use { play(story) }
             }
         } catch (_: ScriptAbortException) {
             ExitReason.Abort
@@ -285,7 +287,7 @@ abstract class AiScript(
 
     override fun pausedStatus() = null
 
-    private fun play(story: List<StoryBattle>, policy: PolicyInference): ExitReason {
+    private fun play(story: List<StoryBattle>): ExitReason {
         var last: Screen? = null
         var visits = 0
         var steps = 0
@@ -314,7 +316,7 @@ abstract class AiScript(
             if (visits > screen.maxVisits || steps > MAX_STEPS) throw ScreenLostException("Can't get past: $screen")
             show(activity(screen))
 
-            val reason = beforeTitle { deal(screen, story, policy) }
+            val reason = beforeTitle { deal(screen, story) }
             if (reason != null) return reason
 
             500.milliseconds.wait()
@@ -347,8 +349,8 @@ abstract class AiScript(
         return false
     }
 
-    private fun deal(screen: Screen, story: List<StoryBattle>, policy: PolicyInference): ExitReason? = when (screen) {
-        Screen.Battle -> playTurn(story, policy)
+    private fun deal(screen: Screen, story: List<StoryBattle>): ExitReason? = when (screen) {
+        Screen.Battle -> playTurn(story)
 
         Screen.Defeated -> {
             endBattle(isWon = false)
@@ -434,8 +436,8 @@ abstract class AiScript(
         if (activity.shape != before?.activity?.shape && activity.shape != RunLine.Shape.Open) FOLDS.wait()
     }
 
-    private fun playTurn(story: List<StoryBattle>, policy: PolicyInference): ExitReason? {
-        val player = player ?: newPlayer(story, policy)
+    private fun playTurn(story: List<StoryBattle>): ExitReason? {
+        val player = player ?: newPlayer(story)
         if (player.turn >= player.maxTurns) return ExitReason.TooManyTurns
 
         prefs.waitBeforeTurn.wait()
@@ -445,10 +447,10 @@ abstract class AiScript(
         return null
     }
 
-    private fun newPlayer(story: List<StoryBattle>, policy: PolicyInference): TurnPlayer {
+    private fun newPlayer(story: List<StoryBattle>): TurnPlayer {
         val setup = setup ?: parts.party.inBattle(isNewSupport)
         val plan = BattlePlan(setup, parts.files.tables)
-        val player = TurnPlayer(plan, parts.files.tables, policy, parts.game, story, ::log)
+        val player = TurnPlayer(plan, parts.models, parts.game, story, ::log)
         parts.game.start(setup.party)
         this.player = player
         battles++

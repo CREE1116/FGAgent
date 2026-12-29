@@ -176,6 +176,24 @@ class SupportPickerTest {
         assertNull(SupportPicker(FakeList(listOf(Archer), All to listOf(emptyList()))).pick())
     }
 
+    /** Then it is as without a chooser: the first one who is strong enough goes, and nobody else is asked for. */
+    @Test
+    fun nobodyKnowsWhomToLookFor() {
+        val chooser = object : FriendChooser {
+            override fun tabs(good: List<SupportClass>) = null
+            override fun chooseAtOnce(friends: List<StoryFriend>) = error("No tabs, no friend")
+            override fun choose(friends: List<StoryFriend>) = error("No tabs, no friend")
+            override fun forget() = error("Nobody was chosen")
+        }
+        for (level in listOf(120, 20)) {
+            val lists = arrayOf(All to listOf(listOf(support(18, 3), support(level))), Archer to listOf(emptyList()))
+            val (with, without) = List(2) { FakeList(listOf(Archer), *lists) }
+
+            assertEquals(SupportPicker(without).pick(), SupportPicker(with, chooser).pick())
+            assertEquals(without.done, with.done)
+        }
+    }
+
     /**
      * Wants one of them, or nobody
      *

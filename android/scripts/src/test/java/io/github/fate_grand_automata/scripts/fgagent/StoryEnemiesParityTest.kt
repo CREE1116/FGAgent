@@ -1,9 +1,9 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
 import io.github.fate_grand_automata.scripts.ai.NoblePhantasmInfo
-import io.github.fate_grand_automata.scripts.ai.ObsBuilder1611
-import io.github.fate_grand_automata.scripts.ai.ObsBuilder338
 import io.github.fate_grand_automata.scripts.ai.ServantTables
+import io.github.fate_grand_automata.scripts.ai.laplace.ObsBuilder1611
+import io.github.fate_grand_automata.scripts.ai.laplace.ObsBuilder338
 import io.github.fate_grand_automata.scripts.fgagent.FakeBattle.Companion.hand
 import io.github.fate_grand_automata.scripts.hud.BattleHud
 import io.github.fate_grand_automata.scripts.hud.EnemyGauge

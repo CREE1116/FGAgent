@@ -414,7 +414,7 @@ v9 모델, 미리 보기 없음, 파티 후보 8개이고, **게임이 아니라
 2. **Laplace Android APK (`C:\Users\ghksq\FGA`)에 `token_v1` (1,611차원 Attention) 온디바이스 포팅 완료**
    - `scripts/export_android_tables.py` 확장: `fgo_android_tables.json` (997 KB)에 424서번트 + 마술예장 43차원 `rich_code`, `damage_mult`, `ignore_def`, `attribute`, `star_weight`, `card_np_gain`, `card_hits` 및 `BuffKind` 16종(`CRIT_DMG_UP`, `ATK_DOWN`, `NP_DMG_DOWN`, `POWER_UP`, `NP_REGEN`, `HP_DRAIN`, `OVERCHARGE_UP`, `DAMAGE_CUT`, `IGNORE_DEF` 등) 추가.
    - `ObsBuilder1611.kt` 신규 구현 (`ObsBuilder338` + `env/rich_obs.py` 1:1 포트, 보구/커맨드 기대 대미지 공식 포함).
-   - `OnnxBattlePolicy.kt` + `AiBattleDecider.kt` + `TurnPlayer.WatchedPolicy`: ONNX 입력 차원(338 vs 1,611)을 자동 감지해 `ObsBuilder338` 또는 `ObsBuilder1611`을 선택합니다.
+   - `OnnxBattlePolicy.kt` + `AiBattleDecider.kt` + `CurrentModels.kt`: ONNX 입력 차원(338 vs 1,611)을 자동 감지해 `ObsBuilder338` 또는 `ObsBuilder1611`을 선택합니다.
    - 기본 번들 모델: `assets/ai/fgo_sim_token_v1_best.onnx` (3.07 MB). `fgo_sim_ppo_v9_best.onnx` (`BUNDLED_V9_MODEL`)도 폴백/338차원 패리티 검증용으로 유지했습니다.
    - **검증 (`Obs1611ParityTest`, `ObsParityTest`, `SkillBuffParityTest`, `TurnPlayerTest`):**
      - `token_v1` ONNX 추론 패리티: **12/12 행동 100% 일치**, confidence 최대 오차 `2.38e-7`

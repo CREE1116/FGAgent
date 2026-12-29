@@ -166,7 +166,8 @@
     <string name="run_party_shown">떠 있는 파티</string>
     <string name="run_party_looking">%1$s 살펴보는 중</string>
     <string name="run_party_kept">%1$s 그대로 · 승률 %2$s</string>
-    <string name="run_party_changed">%1$s 새로 짬 · 승률 %2$s</string>
+    <string name="run_party_changed">%1$s 새로 짬</string>
+    <string name="run_party_changed_win">%1$s 새로 짬 · 승률 %2$s</string>
     <string name="run_party_fixed">%1$s 고정</string>
     <string name="run_party_fixed_win">%1$s 고정 · 승률 %2$s</string>
     <string name="run_support">프렌드 고르는 중</string>
@@ -192,4 +193,5 @@
     <string name="error_accessibility_stopped">접근성 서비스가 꺼져 있거나 끊겨서 게임을 누를 수 없습니다. 휴대폰 설정의 접근성에서 라플라스를 껐다가 다시 켠 뒤 시작하세요.</string>
     <string name="error_touches_refused">휴대폰이 라플라스의 터치를 받아 주지 않습니다. 게임 위에 떠 있거나 화면을 대신 누르는 다른 앱을 끄고, 접근성에서 라플라스를 껐다가 다시 켠 뒤 시작하세요.</string>
     <string name="error_touches_refused_beside_others">휴대폰이 라플라스의 터치를 받아 주지 않습니다. 다른 앱의 접근성도 켜져 있습니다.\n\n%1$s\n\n두 앱이 함께 화면을 누르면 터치가 서로 취소됩니다. 그 앱을 종료하고 휴대폰 설정의 접근성에서 끈 뒤 다시 시작하세요. 그래도 안 되면 라플라스의 접근성을 껐다가 켜세요.</string>
+    <string name="error_forbidden_tap">성정석이나 영주가 쓰일 수 있는 곳을 누르려고 해서, 누르기 전에 멈췄습니다. 이 터치로 쓴 것은 없습니다. 게임 화면을 확인하고 다시 시작하세요.</string>
 </resources>

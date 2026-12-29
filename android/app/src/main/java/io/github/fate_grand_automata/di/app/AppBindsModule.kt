@@ -8,6 +8,7 @@ import io.github.fate_grand_automata.IStorageProvider
 import io.github.fate_grand_automata.prefs.PreferencesImpl
 import io.github.fate_grand_automata.runner.OverlayButton
 import io.github.fate_grand_automata.scripts.IImageLoader
+import io.github.fate_grand_automata.scripts.ai.ModelFiles
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
 import io.github.fate_grand_automata.scripts.fgagent.RunButton
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
@@ -39,6 +40,10 @@ interface AppBindsModule {
     @Singleton
     @Binds
     fun bindAiFiles(aiFiles: AndroidAiFiles): AiFiles
+
+    @Singleton
+    @Binds
+    fun bindModelFiles(aiFiles: AndroidAiFiles): ModelFiles
 
     @Singleton
     @Binds

@@ -1,8 +1,8 @@
 package io.github.fate_grand_automata.scripts.fgagent.account
 
+import io.github.fate_grand_automata.scripts.ai.sheba.Decks
 import io.github.fate_grand_automata.scripts.fgagent.QuestAtlas
 import io.github.fate_grand_automata.scripts.fgagent.QuestLetters
-import io.github.fate_grand_automata.scripts.fgagent.decks.Decks
 import io.github.fate_grand_automata.scripts.fgagent.decks.SideQuest
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test

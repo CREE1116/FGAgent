@@ -1,5 +1,7 @@
 # FGA ↔ FGAgent Bridge API Specification (`v1.0`)
 
+> **하네스와 모델의 규약은 [`HARNESS_MODEL_CONTRACT.md`](HARNESS_MODEL_CONTRACT.md)입니다.** 이 문서는 파이썬 PC 하네스의 전투 전용 형식이고, PC 하네스와 함께 없어집니다.
+
 Fate-Grand-Automata (FGA, Android/Kotlin) 하네스와 **FGAgent** 정책 엔진(ONNX / MaskablePPO)이 서로 통신하기 위한 공식 계약 문서입니다.
 
 - **Schema Version:** `1.0`

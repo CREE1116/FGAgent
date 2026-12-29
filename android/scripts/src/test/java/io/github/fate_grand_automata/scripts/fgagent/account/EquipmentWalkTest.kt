@@ -4,6 +4,7 @@ import io.github.fate_grand_automata.scripts.ai.ServantTables
 import io.github.fate_grand_automata.scripts.fgagent.MysticCodeBook
 import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.hud.GrayImage
+import io.github.fate_grand_automata.scripts.safety.ForbiddenTapException
 import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.TestFactory
 import java.io.File
@@ -12,6 +13,7 @@ import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 
@@ -211,6 +213,30 @@ class EquipmentWalkTest {
 
         assertEquals(keys.toSet(), phone.walk.wear("decisive_battle").toSet())
         assertEquals(some[3], phone.worn)
+    }
+
+    @Test
+    fun `nothing is tapped after a refusal`() {
+        val phone = Phone(some)
+        val refusal = ForbiddenTapException("Refused")
+        var isRefused = false
+        val screen = object : MapScreen by phone {
+            override fun tap(x: Int, y: Int) {
+                check(!isRefused) { "Tapped after a refusal" }
+                if (phone.isOpen) {
+                    isRefused = true
+                    throw refusal
+                }
+                phone.tap(x, y)
+            }
+        }
+
+        assertSame(
+            refusal,
+            assertFailsWith<ForbiddenTapException> {
+                EquipmentWalk(screen, AccountSamples.readers.menus, book, phone::button).wear(keys[2])
+            },
+        )
     }
 
     @Test

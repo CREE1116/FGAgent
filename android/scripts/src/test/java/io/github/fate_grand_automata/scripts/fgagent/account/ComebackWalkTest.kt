@@ -4,6 +4,8 @@ import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest.Kind
 import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthCost
 import io.github.fate_grand_automata.scripts.hud.BattleSamples
+import io.github.fate_grand_automata.scripts.safety.ForbiddenTapException
+import io.github.fate_grand_automata.scripts.safety.ScreenFence
 import io.github.lib_automata.Pixels
 import org.junit.jupiter.api.TestFactory
 import kotlin.math.abs
@@ -679,7 +681,7 @@ class ComebackWalkTest {
 
         override fun swipe(x: Int, fromY: Int, toY: Int) = error("Nothing scrolls here")
         override fun wait(duration: Duration) = Unit
-        fun leave() = WithdrawWalk(this, BUTTON) { at == "menu" }.leave()
+        fun leave(screen: MenuScreen = this) = WithdrawWalk(screen, BUTTON) { at == "menu" }.leave()
 
         companion object {
             val BUTTON = BattleSamples.asset("Kr/withdraw.png")
@@ -695,6 +697,29 @@ class ComebackWalkTest {
 
             assertEquals("menu", phone.at)
             assertEquals(listOf("withdraw"), phone.done)
+        }
+    }
+
+    @Test
+    fun `the fence lets the battle be left, and nothing else be tapped`() {
+        val phone = DefeatPhone(sticks = 1, loads = 2)
+        val fence = ScreenFence(phone)
+        assertFailsWith<ForbiddenTapException> { fence.check(1324, 540) }
+        phone.leave(
+            object : MenuScreen by phone {
+                override fun tap(x: Int, y: Int) {
+                    fence.check(x, y)
+                    phone.tap(x, y)
+                }
+            },
+        )
+
+        assertEquals("menu", phone.at)
+        assertEquals(listOf("withdraw"), phone.done)
+
+        val asked = ScreenFence(DefeatPhone(at = "revive"))
+        for ((x, y) in listOf(1324 to 540, 596 to 540, 952 to 855)) {
+            assertFailsWith<ForbiddenTapException> { asked.check(x, y) }
         }
     }
 

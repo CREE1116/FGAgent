@@ -1,12 +1,11 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
-import io.github.fate_grand_automata.scripts.ai.OnnxBattlePolicy
 import io.github.fate_grand_automata.scripts.ai.ServantTables
 
 /** What the user reads about each of the models */
 data class ModelVersions(val laplace: String, val sheba: String, val trismegistus: String)
 
-/** What a battle needs from outside of the screen. The model and the party can both be replaced without a new app. */
+/** What a battle needs from outside of the screen. The party can be replaced without a new app. */
 interface AiFiles {
     /** What is known about servants, skills and Craft Essences */
     val tables: ServantTables
@@ -43,7 +42,4 @@ interface AiFiles {
     fun lastParty(): BattleSetup?
 
     fun remember(party: BattleSetup)
-
-    /** The caller has to close it. */
-    fun openPolicy(): OnnxBattlePolicy
 }

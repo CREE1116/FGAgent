@@ -1,18 +1,21 @@
 package io.github.fate_grand_automata.scripts.fgagent.growth
 
+import io.github.fate_grand_automata.scripts.ai.ModelFiles
+import io.github.fate_grand_automata.scripts.ai.sheba.DeckRoster
+import io.github.fate_grand_automata.scripts.ai.sheba.Decks
+import io.github.fate_grand_automata.scripts.ai.sheba.StoryPlanner
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthAdviser
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthDecider
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthNet
+import io.github.fate_grand_automata.scripts.ai.trismegistus.NetAdviser
+import io.github.fate_grand_automata.scripts.contract.NextQuestion
 import io.github.fate_grand_automata.scripts.fgagent.account.Account
-import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountSamples
 import io.github.fate_grand_automata.scripts.fgagent.account.OwnedMaterials
 import io.github.fate_grand_automata.scripts.fgagent.account.OwnedServant
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckFiles
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckRoster
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckStoryBattle
-import io.github.fate_grand_automata.scripts.fgagent.decks.Decks
 import io.github.fate_grand_automata.scripts.fgagent.decks.StoryFriend
-import io.github.fate_grand_automata.scripts.fgagent.decks.StoryPlanner
-import io.github.fate_grand_automata.scripts.fgagent.party.PartyCosts
-import io.github.fate_grand_automata.scripts.fgagent.party.StoryParties
 import io.mockk.every
 import io.mockk.mockk
 import java.io.File
@@ -25,9 +28,18 @@ import kotlin.test.assertTrue
  * with accounts that somebody could have after some weeks.
  */
 class RaisedFightTest {
-    private val net = GrowthNet(File("../app/src/main/assets/ai/trismegistus_mlp_v2.onnx").readBytes())
+    private val net = File("../app/src/main/assets/ai/trismegistus_mlp_v2.onnx").readBytes()
     private val costs = GrowthCosts.parse(File("../app/src/main/assets/account/costs.json").readText())
-    private val planner = GrowthPlanner(Decks.book, costs, Decks.net, net)
+    private val decks = mockk<DeckFiles> {
+        every { deckBook } returns Decks.book
+        every { growthCosts } returns costs
+    }
+
+    /** Real ones: a mock would keep everything that it was asked, and that is more than fits into the memory. */
+    private val nets = mockk<ModelFiles> {
+        every { openDeckNet() } answers { Decks.newNet() }
+        every { openGrowthNet() } answers { GrowthNet(net) }
+    }
     private val battles = Decks.stories.wars.take(5).flatMap { it.battles }.filter { !it.restricted }
     private val everybody = Decks.book.servants(rarity = 5).filter { it in AccountSamples.catalog.servants }
     private val common = Decks.book.servants(rarity = 3).filter { it in AccountSamples.catalog.servants }
@@ -61,7 +73,7 @@ class RaisedFightTest {
             val friends = everybody.shuffled(random).take(12).map { StoryFriend(it, 90) }
             val game = Game(account(random), battle, friends)
             game.account = game.account.withStoryParty(15, game.next())
-            Comeback(ComebackRules(maxDefeats = 0, mayRaise = true), game.api).grow(battle.key, isSlow = true)
+            Comeback(ComebackRules(maxDefeats = 0, mayRaise = true), game.api).grow(battle.key, turns = 1)
             if (game.account.raised.isEmpty()) continue
             raised++
 
@@ -77,22 +89,23 @@ class RaisedFightTest {
     }
 
     private inner class Game(var account: Account, val battle: DeckStoryBattle, val friends: List<StoryFriend>) {
-        private val parties = StoryParties(
-            api = mockk(relaxed = true),
-            hud = mockk(),
-            screen = mockk(),
-            accounts = mockk<AccountFiles> { every { catalog } returns AccountSamples.catalog },
-            files = mockk(),
-            decks = mockk<DeckFiles> {
-                every { deckBook } returns Decks.book
-                every { deckStories } returns Decks.stories
-                every { openDeckNet() } answers { Decks.newNet() }
+        private val adviser = NetAdviser(nets, files = mockk(), decks, limit = { null })
+        private val decider = GrowthDecider(
+            object : GrowthAdviser by adviser {
+                override fun isSlow(question: NextQuestion) = true
             },
-            scanner = mockk(),
-            finder = mockk(),
-            shown = mockk(),
-            button = mockk(),
-        ).also { it.friends = friends }
+        )
+
+        private fun question(account: Account, mayRaise: Boolean = true) = NextQuestion(
+            account,
+            Decks.stories.quest(battle),
+            wonIn = 1,
+            losses = 0,
+            wasLost = false,
+            friends,
+            mayRaise,
+            mayUseMaterials = false,
+        )
 
         fun next() = StoryPlanner(Decks.book, Decks.net).plan(
             DeckRoster.of(account, Decks.book),
@@ -103,27 +116,12 @@ class RaisedFightTest {
         ).members
 
         fun isEnough(servant: Int) =
-            parties.wouldFight(servant, battle, account.copy(raised = account.raised - servant))
+            adviser.wouldFight(question(account.copy(raised = account.raised - servant)), servant, isRaised = false)
 
         val api = mockk<ComebackGame>(relaxed = true) {
             every { level(any()) } answers { account.servants.first { it.number == firstArg() }.level }
-            every { advise(any(), any(), any(), any()) } answers {
-                planner.advise(
-                    account,
-                    Decks.stories.quest(battle),
-                    GrowthFacts(mayUseMaterials = false),
-                    isUseful = arg(3),
-                )
-            }
-            every { wouldFight(any(), any(), any()) } answers {
-                val servant = secondArg<Int>()
-                val natural = Decks.book.naturalLevel(AccountSamples.catalog.servants.getValue(servant).rarity)
-
-                parties.wouldFight(
-                    servant,
-                    battle,
-                    if (thirdArg()) account.withLevelsLeft(servant, natural) else account,
-                )
+            every { ask(any(), any(), any(), any(), any(), any(), any()) } answers {
+                decider.next(question(account, mayRaise = arg(3)))
             }
             every { raise(any(), any()) } answers {
                 val servant = account.servants.first { it.number == firstArg() }

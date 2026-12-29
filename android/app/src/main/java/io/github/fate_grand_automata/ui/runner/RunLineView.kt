@@ -469,11 +469,13 @@ private fun PartyNews.text(): String {
 
         is PartyNews.Kept -> stringResource(R.string.run_party_kept, name, percent(win))
 
-        is PartyNews.Changed -> stringResource(
-            R.string.run_party_changed,
-            name,
-            listOfNotNull(before, win).joinToString("→", transform = ::percent),
-        )
+        is PartyNews.Changed -> win?.let {
+            stringResource(
+                R.string.run_party_changed_win,
+                name,
+                listOfNotNull(before, it).joinToString("→", transform = ::percent),
+            )
+        } ?: stringResource(R.string.run_party_changed, name)
 
         is PartyNews.Fixed -> win?.let { stringResource(R.string.run_party_fixed_win, name, percent(it)) }
             ?: stringResource(R.string.run_party_fixed, name)

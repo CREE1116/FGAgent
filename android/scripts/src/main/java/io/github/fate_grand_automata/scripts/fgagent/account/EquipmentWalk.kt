@@ -8,6 +8,7 @@ import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark.TitleForma
 import io.github.fate_grand_automata.scripts.hud.GrayImage
 import io.github.fate_grand_automata.scripts.hud.MatchTemplate
 import io.github.fate_grand_automata.scripts.hud.resizeArea
+import io.github.fate_grand_automata.scripts.safety.ForbiddenTapException
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
@@ -64,9 +65,11 @@ class EquipmentWalk(
                     throw ScreenLostException("The Mystic Code of before does not come back")
                 }
             }
-        } finally {
-            close()
+        } catch (e: Exception) {
+            if (e !is ForbiddenTapException) close()
+            throw e
         }
+        close()
 
         return codes.mapNotNull { it.key }.distinct()
     }

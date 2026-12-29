@@ -135,7 +135,7 @@ class LiveGameTest {
     @Test
     fun `eleven summons with quartz`() = with(summonWalk()) {
         open()
-        println("${summonEleven(who)} quartz are left")
+        println("${summonEleven(who) { true }} quartz are left")
         leave()
     }
 

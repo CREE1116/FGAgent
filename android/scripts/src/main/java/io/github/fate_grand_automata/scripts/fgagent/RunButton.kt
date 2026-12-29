@@ -35,10 +35,13 @@ sealed interface PartyNews {
     /** The best one would hardly be better. @param win how likely that is, 0 to 1 */
     data class Kept(override val number: Int, val win: Float) : PartyNews
 
-    /** @param before how likely the one of before would win. `null` if there was none */
-    data class Changed(override val number: Int, val before: Float?, val win: Float) : PartyNews
+    /**
+     * @param before how likely the one of before would win. `null` if there was none
+     * @param win `null` if the model doesn't say it
+     */
+    data class Changed(override val number: Int, val before: Float?, val win: Float?) : PartyNews
 
-    /** Nobody changes it. @param win `null` if the battle isn't known */
+    /** Nobody changes it. @param win `null` if the battle isn't known, or the model doesn't say it */
     data class Fixed(override val number: Int?, val win: Float?) : PartyNews
 }
 

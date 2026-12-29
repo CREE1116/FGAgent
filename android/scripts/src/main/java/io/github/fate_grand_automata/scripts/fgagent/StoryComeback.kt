@@ -3,6 +3,8 @@ package io.github.fate_grand_automata.scripts.fgagent
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
+import io.github.fate_grand_automata.scripts.contract.CheckedModels
+import io.github.fate_grand_automata.scripts.contract.NextQuestion
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountScanner
@@ -22,24 +24,20 @@ import io.github.fate_grand_automata.scripts.fgagent.account.TerminalWalk
 import io.github.fate_grand_automata.scripts.fgagent.account.WithdrawWalk
 import io.github.fate_grand_automata.scripts.fgagent.account.pixels
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckFiles
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckGrowth
 import io.github.fate_grand_automata.scripts.fgagent.growth.Comeback
 import io.github.fate_grand_automata.scripts.fgagent.growth.ComebackGame
 import io.github.fate_grand_automata.scripts.fgagent.growth.ComebackRules
-import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthAdvice
-import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthFacts
-import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthPlanner
 import io.github.fate_grand_automata.scripts.fgagent.growth.ascensionsDone
+import io.github.fate_grand_automata.scripts.fgagent.growth.naturalLevelOf
 import io.github.fate_grand_automata.scripts.fgagent.growth.withAscension
 import io.github.fate_grand_automata.scripts.fgagent.growth.withLevelRaised
-import io.github.fate_grand_automata.scripts.fgagent.growth.withLevelsLeft
 import io.github.fate_grand_automata.scripts.fgagent.growth.withSkillRaised
 import io.github.fate_grand_automata.scripts.fgagent.party.StoryParties
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
-/** Does in the game what [Comeback] decides after a battle of the story. */
+/** What [Comeback] does in the game after a battle of the story. The [models] say what that should be. */
 @ScriptScope
 class StoryComeback @Inject constructor(
     api: IFgoAutomataApi,
@@ -51,6 +49,7 @@ class StoryComeback @Inject constructor(
     private val menu: StoryMenu,
     private val help: QuestHelp,
     private val notes: QuestNotes,
+    private val models: CheckedModels,
 ) : IFgoAutomataApi by api,
     ComebackGame {
     private val comeback by lazy { Comeback(rules(), this) }
@@ -75,8 +74,8 @@ class StoryComeback @Inject constructor(
     /** Whether the game is away from the maps and quest lists of the story */
     private var isInMenus = false
 
-    /** A battle that was won, and whether that took long. Nobody has asked yet whether to raise somebody after it. */
-    private var won: Pair<String, Boolean>? = null
+    /** A battle that was won, and how many turns that took. Nobody has asked yet whether to raise somebody after it. */
+    private var won: Pair<String, Int>? = null
 
     /** Whether to call [grow] in the menus */
     val isGrowing get() = won != null && !isUnderway
@@ -113,16 +112,16 @@ class StoryComeback @Inject constructor(
     fun onWin(battle: StoryBattle?, turns: Int) {
         won = battle?.takeIf { prefs.storyRaises && parties.isChosen && !it.limited }
             ?.takeIf { decks.deckStories.battle(it.key) != null && accounts.account().servants.isNotEmpty() }
-            ?.let { it.key to (turns > it.waves.size * SLOW_WAVE) }
+            ?.let { it.key to turns }
     }
 
     /** See [Comeback.grow]. If it gets lost there, the story goes on from the Terminal. */
     fun grow() {
-        val (battle, isSlow) = won ?: return
+        val (battle, turns) = won ?: return
         won = null
         isInMenus = false
         try {
-            comeback.grow(battle, isSlow)
+            comeback.grow(battle, turns)
         } catch (e: ScreenLostException) {
             giveUpGrowing(e)
         } catch (e: ScanException) {
@@ -161,45 +160,28 @@ class StoryComeback @Inject constructor(
         images[Images.NoticeClose] in locations.noticeCloseRegion ||
         locations.menuStorySkipRegion.exists(images[Images.StorySkip], similarity = 0.7)
 
-    override fun advise(
+    override fun ask(
         battle: String,
+        wonIn: Int?,
         losses: Int,
+        mayRaise: Boolean,
         mayUseMaterials: Boolean,
-        isUseful: (Int) -> Boolean,
-    ): GrowthAdvice {
-        val account = accounts.account()
-        val facts = GrowthFacts(losses, mayUseMaterials = mayUseMaterials)
-
-        return plan { advise(account, quest(battle), facts, account.partyLimit?.let(parties::costLimit), isUseful) }
-    }
-
-    override fun wouldFight(battle: String, servant: Int, isRaised: Boolean): Boolean {
-        val account = accounts.account()
-        val then = if (isRaised) naturalLevel(servant)?.let { account.withLevelsLeft(servant, it) } else null
-        val goes = parties.wouldFight(servant, requireNotNull(decks.deckStories.battle(battle)), then ?: account)
-        if (!goes) {
-            log(
-                "No.$servant would not be in the front line beside a friend${if (isRaised) ", even if raised" else " yet"}",
-            )
-        }
-
-        return goes
-    }
-
-    private fun naturalLevel(servant: Int) =
-        decks.deckBook.servant(servant, DeckGrowth(level = 1))?.let { decks.deckBook.naturalLevel(it.rarity) }
-
-    override fun ratePickups(battle: String, pickups: List<List<Int>>): Map<List<Int>, Double> {
-        val account = accounts.account()
-
-        return plan { ratePickups(account, quest(battle), pickups, account.partyLimit?.let(parties::costLimit)) }
-    }
-
-    private fun quest(battle: String) = decks.deckStories.run { quest(requireNotNull(battle(battle))) }
-
-    private fun <T> plan(ask: GrowthPlanner.() -> T) = decks.openDeckNet().use { net ->
-        decks.openGrowthNet().use { GrowthPlanner(decks.deckBook, decks.growthCosts, net, it).ask() }
-    }
+        summon: SummonKind?,
+        banners: List<List<Int>>?,
+    ) = models.next(
+        NextQuestion(
+            accounts.account(),
+            decks.deckStories.run { quest(requireNotNull(battle(battle))) },
+            wonIn,
+            losses,
+            parties.wasLost(battle),
+            parties.friends,
+            mayRaise,
+            mayUseMaterials,
+            summon,
+            banners,
+        ),
+    )
 
     override fun level(servant: Int) = owned(servant)?.level ?: 1
 
@@ -241,7 +223,7 @@ class StoryComeback @Inject constructor(
     }
 
     override fun ascend(servant: Int, level: Int): Boolean {
-        val natural = naturalLevel(servant) ?: return false
+        val natural = decks.deckBook.naturalLevelOf(servant) ?: return false
         val cap = owned(servant)?.maxLevel ?: return false
         val cost = decks.growthCosts.ascension(servant, ascensionsDone(natural, cap)) ?: return false
         toMenus()
@@ -300,7 +282,7 @@ class StoryComeback @Inject constructor(
     override fun summonEleven(pickup: List<Int>): Int? {
         check(prefs.storyQuartzSummons) { "The player has not allowed to use Saint Quartz" }
 
-        return summons.summonEleven(pickup)
+        return summons.summonEleven(pickup) { prefs.storyQuartzSummons }
     }
 
     override fun toStory() {
@@ -327,8 +309,5 @@ class StoryComeback @Inject constructor(
 
     private companion object {
         const val TERMINAL_LOOKS = 20
-
-        /** A battle with more turns than this for each wave takes long. */
-        const val SLOW_WAVE = 3
     }
 }

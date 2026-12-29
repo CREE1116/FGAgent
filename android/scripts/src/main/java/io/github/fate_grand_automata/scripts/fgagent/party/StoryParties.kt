@@ -3,6 +3,10 @@ package io.github.fate_grand_automata.scripts.fgagent.party
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
+import io.github.fate_grand_automata.scripts.contract.CheckedModels
+import io.github.fate_grand_automata.scripts.contract.NoAnswerException
+import io.github.fate_grand_automata.scripts.contract.PartyAnswer
+import io.github.fate_grand_automata.scripts.contract.PartyQuestion
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.SupportClass
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
@@ -17,22 +21,14 @@ import io.github.fate_grand_automata.scripts.fgagent.QuestRowReader
 import io.github.fate_grand_automata.scripts.fgagent.RunButton
 import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.StoryBattle
-import io.github.fate_grand_automata.scripts.fgagent.SupporterChooser
-import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountScanner
 import io.github.fate_grand_automata.scripts.fgagent.account.LiveMenuScreen
 import io.github.fate_grand_automata.scripts.fgagent.account.pixels
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckFiles
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckGrowth
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckLimit
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckQuest
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckRoster
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckStoryBattle
 import io.github.fate_grand_automata.scripts.fgagent.decks.StoryFriend
-import io.github.fate_grand_automata.scripts.fgagent.decks.StoryParty
-import io.github.fate_grand_automata.scripts.fgagent.decks.StoryPlanner
-import io.github.fate_grand_automata.scripts.fgagent.decks.Supporters
 import io.github.fate_grand_automata.scripts.modules.BattleHudReader
 import io.github.fate_grand_automata.scripts.prefs.PartyPick
 import io.github.lib_automata.Location
@@ -43,7 +39,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * The party for the next battle: which battle of the story comes is read from the quest list, and [QuestNotes] tells which one of
- * another quest. The party model chooses a friend and the own servants for it, and those are put into one party of the game before
+ * another quest. The [models] choose a friend and the own servants for it, and those are put into one party before
  * the battle starts.
  *
  * That is for [PartyPick.Ai]. With the others the party stays as it is, and only the friend is chosen for it. So it is with a battle
@@ -65,6 +61,7 @@ class StoryParties @Inject constructor(
     private val finder: PartyFinder,
     private val shown: ShownPartyReader,
     private val button: RunButton,
+    private val models: CheckedModels,
 ) : IFgoAutomataApi by api {
     private val quests by lazy { QuestRowReader(files.questLetters, files.storyBattles) }
     private val costs by lazy { PartyCosts(accounts.catalog) }
@@ -88,8 +85,6 @@ class StoryParties @Inject constructor(
         ::log,
     )
 
-    private val supporters by lazy { Supporters(decks.deckBook) }
-
     /**
      * What a party can be chosen for
      *
@@ -99,16 +94,16 @@ class StoryParties @Inject constructor(
     private class Target(
         val battle: DeckStoryBattle,
         val quest: DeckQuest,
-        val isStory: Boolean,
         val isLimited: Boolean,
         val fixed: List<PartyMember>? = null,
     ) {
         val isFixed get() = fixed != null
 
-        fun with(party: List<PartyMember>) = Target(battle, quest, isStory, isLimited, party)
+        fun with(party: List<PartyMember>) = Target(battle, quest, isLimited, party)
     }
 
-    private class Choice(val target: Target, val party: StoryParty)
+    /** @param title of the battle, `null` if nobody has asked about one */
+    private class Choice(val title: String?, val question: PartyQuestion, val answer: PartyAnswer)
 
     /** What the quest list said last. `null` if that isn't a quest of the story. */
     private var quest: NextQuest? = null
@@ -137,6 +132,12 @@ class StoryParties @Inject constructor(
 
     /** What was seen of the parties in this run, by their number. `null` stands for the one that the game shows. */
     private val seen = mutableMapOf<Int?, SeenParty>()
+
+    /**
+     * Whether the [models] have left a party that somebody else has put there. Then that one goes, and not the one
+     * that was put in last.
+     */
+    private var isLeft = false
 
     /** The own servants who are certain to be in the party of the last battle. `null` if somebody else has chosen them */
     private var inGame: List<PartyMember>? = null
@@ -200,7 +201,7 @@ class StoryParties @Inject constructor(
         isAgain = false
         isDone = false
         quest = null
-        other = battles.map { Target(it, decks.sideQuests.quest(it), isStory = false, isLimited = it.restricted) }
+        other = battles.map { Target(it, decks.sideQuests.quest(it), isLimited = it.restricted) }
             .maxByOrNull { target -> target.quest.enemies.sumOf { it.totalHp } }
         last = other
         if (battles.isEmpty()) log("Nothing is known about the enemies of this quest, so no party is chosen for it")
@@ -225,6 +226,9 @@ class StoryParties @Inject constructor(
     fun onLost(battle: String) {
         lost += battle
     }
+
+    /** In this run */
+    internal fun wasLost(battle: String) = battle in lost
 
     /** What was read is about a battle that is over */
     fun forgetPlace() {
@@ -253,7 +257,7 @@ class StoryParties @Inject constructor(
         return known(ownNumber) == null
     }
 
-    /** @return `null` if nothing is known that helps to choose, so that the strongest friend has to go */
+    /** @return `null` if nobody is asked, so that the strongest friend has to go */
     fun chooser(): FriendChooser? {
         choice = null
         isDone = false
@@ -264,83 +268,105 @@ class StoryParties @Inject constructor(
             return null
         }
 
-        if (target != null && (target.isFixed || isChosen)) chooser(target)?.let { return it }
+        return ModelChooser(target)
+    }
+
+    /** What to ask, each simpler than the one before: the next one is only for when that has no answer. */
+    private fun questions(target: Target?) = sequence {
+        val account = accounts.account()
+        fun about(target: Target, party: SeenParty?, mayChange: Boolean) =
+            PartyQuestion(account, target.quest, party, mayChange, wasLost(target.battle.key))
+
+        if (target != null && (target.isFixed || isChosen)) {
+            val current = if (isLeft && !target.isFixed) {
+                seen[ownNumber]
+            } else {
+                (target.fixed ?: account.storyParty).asSeen()
+            }
+            yield(about(target, current, mayChange = !target.isFixed))
+        }
         // Without its party screen, it is the party of the last battle
         val party = if (isOn && !isAgain) known(ownNumber) else null
         if (target?.isFixed == false && party?.isComplete == true) {
             if (party.front < FRONT_LINE) {
-                chooser(target.with(party.members))?.let { return it }
+                yield(about(target, party, mayChange = false))
             } else {
                 // This order is what the player wants, but the model only knows friends who fight from the first turn on
                 logOnce("The support is in the reserve of the party, so nobody knows how likely it is to win")
             }
         }
-
-        return supporterChooser(party)
+        yield(PartyQuestion(account, battle = null, party ?: lastFront(), mayChange = false, wasLost = false))
     }
 
-    private fun chooser(target: Target): FriendChooser? {
-        val limit = accounts.account().partyLimit
-        val wishes = tryFor(target) { wishes(target, limit) } ?: return null
-        log("Next battle: ${target.battle.title} (${target.battle.key})")
-        log(wishes.text(::nameOf))
+    /** Who was in front in the last battle, or else who was put in last. `null` if nobody knows either */
+    private fun lastFront(): SeenParty? {
+        val account = accounts.account()
+        val front = files.lastParty()?.party?.take(FRONT_LINE)?.mapNotNull { files.tables.find(it)?.collectionNo }
+            ?: return account.storyParty.asSeen()
+        val own = front.distinct().mapNotNull { number -> account.servants.find { it.number == number } }
+            .map { PartyMember(it.number, it.level) }
 
-        return object : FriendChooser {
-            override fun tabs(good: List<SupportClass>) = listOf(SupportClass.All) + wishes.tabs(good)
+        return SeenParty(own, front = own.size, isComplete = false)
+    }
 
-            override fun chooseAtOnce(friends: List<StoryFriend>) = tryFor(target) { planWith(friends) }
-                ?.takeIf(wishes::isNear)
-                ?.let {
-                    log("Found somebody as good as that")
-                    use(target, it)
-                }
+    private fun List<PartyMember>.asSeen() = takeIf { it.isNotEmpty() }?.let(SeenParty::put)
 
-            override fun choose(friends: List<StoryFriend>) =
-                tryFor(target) { planWith(friends) }?.let { use(target, it) }
+    /** Asks the [models]. */
+    private inner class ModelChooser(private val target: Target?) : FriendChooser {
+        /** The first one that has an answer */
+        private var question: PartyQuestion? = null
 
-            private fun planWith(friends: List<StoryFriend>): StoryParty {
-                this@StoryParties.friends = friends
+        /** Only if the [question] is about the battle */
+        private val PartyQuestion.title get() = target?.battle?.title?.takeIf { battle != null }
 
-                return plan(target, friends, limit)
+        override fun tabs(good: List<SupportClass>): List<SupportClass>? {
+            for (next in questions(target)) {
+                val asked = next.copy(goodClasses = good)
+                val search = tryFor(asked.title) { models.lookFor(asked) } ?: continue
+                asked.battle?.let { log("Next battle: ${asked.title} (${it.key})") }
+                search.notes.forEach(::log)
+                question = asked
+
+                return search.tabs
             }
 
-            override fun forget() {
-                log("The friend who was chosen is not in the list any more, so the party of before goes")
-                choice = null
-            }
+            return null
         }
-    }
 
-    /** For a battle that nothing better is known for. `null` if there is nobody strong in the [party]. */
-    private fun supporterChooser(party: SeenParty?): FriendChooser? {
-        val levels = accounts.account().servants.associate { it.number to it.level }
-        val front = party?.run { members.take(front).map { it.servant } }
-            ?: files.lastParty()?.party?.take(FRONT_LINE)?.mapNotNull { files.tables.find(it)?.collectionNo }
-            ?: accounts.account().storyParty.take(FRONT_LINE - 1).map { it.servant }
-        val leader = (front - supporters.numbers)
-            .filter { (levels[it] ?: 0) >= SupporterChooser.RAISED }
-            .mapNotNull { decks.deckBook.servant(it, DeckGrowth(levels.getValue(it))) }
-            .filter { it.np.deals }
-            .maxByOrNull { it.atk } ?: return null
-        val names = supporters.of(leader.np.card).take(3).joinToString(transform = ::nameOf)
-        log("Looking for a supporter for the ${leader.np.card} Noble Phantasm of ${nameOf(leader.number)}: $names")
+        override fun chooseAtOnce(friends: List<StoryFriend>) = choose(friends, canLookOn = true)
 
-        return SupporterChooser(leader.np.card, supporters)
-    }
+        override fun choose(friends: List<StoryFriend>) = choose(friends, canLookOn = false)
 
-    private fun use(target: Target, party: StoryParty): StoryFriend {
-        choice = Choice(target, party)
-        party.reasons(::nameOf).forEach(::log)
+        private fun choose(friends: List<StoryFriend>, canLookOn: Boolean): StoryFriend? {
+            val asked = question?.copy(friends = friends, canLookOn = canLookOn) ?: return null
+            if (asked.battle != null) this@StoryParties.friends = friends
+            val answer = tryFor(asked.title) { models.party(asked, costs) } ?: return null
+            if (asked.battle != null && canLookOn) log("Found somebody as good as that")
+            answer.notes.forEach(::log)
+            choice = Choice(asked.title, asked, answer)
 
-        return party.friend
+            return answer.friend
+        }
+
+        override fun forget() {
+            if (question?.battle != null) {
+                log("The friend who was chosen is not in the list any more, so the party of before goes")
+            }
+            choice = null
+        }
     }
 
     private fun nameOf(servant: Int) = accounts.catalog.servants[servant]?.name ?: "No.$servant"
 
-    private fun <T> tryFor(target: Target, choose: () -> T) = try {
-        choose()
-    } catch (e: IllegalArgumentException) {
-        log("No party was chosen for ${target.battle.title}: ${e.message}")
+    /** @param title of the battle. `null` = it isn't about one, and then it is no problem that nobody has an answer */
+    private fun <T> tryFor(title: String?, ask: () -> T) = try {
+        ask()
+    } catch (e: NoAnswerException) {
+        if (title != null) {
+            log("No party was chosen for $title: ${e.message}")
+        } else {
+            logOnce("Nobody to look for: ${e.message}")
+        }
         null
     }
 
@@ -360,7 +386,7 @@ class StoryParties @Inject constructor(
         val known = decks.deckStories.battle(battle.key)
         if (known == null) logOnce("$battle is not known well enough to choose a party for it")
 
-        return known?.let { Target(it, decks.deckStories.quest(it), isStory = true, isLimited = battle.limited) }
+        return known?.let { Target(it, decks.deckStories.quest(it), isLimited = battle.limited) }
     }
 
     /** The one to be ready for. If it isn't certain which one comes, that is the hardest. */
@@ -368,82 +394,6 @@ class StoryParties @Inject constructor(
 
     private val StoryBattle.totalHp
         get() = waves.sumOf { wave -> (wave.front.values + wave.reserve).sumOf { it.maxHp + it.breakBars.sum() } }
-
-    /** @throws IllegalArgumentException if there is no such party */
-    private fun plan(
-        target: Target,
-        friends: List<StoryFriend>,
-        limit: Int?,
-        keep: List<PartyMember> = partyToKeep(target),
-    ) = withPlanner(target) {
-        plan(
-            roster(),
-            target.quest,
-            friends,
-            limitFor(target, limit),
-            keep,
-            isFixed = target.isFixed,
-            raised = accounts.account().raised,
-        )
-    }
-
-    /**
-     * Whether Sheba would send this servant into the front line of a battle, together with friends like the last ones, and with
-     * everybody who was raised before and still waits for that.
-     *
-     * @param account as it would be then
-     */
-    fun wouldFight(servant: Int, battle: DeckStoryBattle, account: Account): Boolean {
-        if (friends.isEmpty()) return true
-        val roster = DeckRoster.of(account, decks.deckBook)
-        val quest = decks.deckStories.quest(battle)
-        val raised = account.raised + servant
-        val now = if (battle.key in lost) emptyList() else account.storyParty
-        val limit = account.partyLimit?.let(::costLimit)
-
-        return try {
-            decks.openDeckNet().use {
-                val planner = StoryPlanner(decks.deckBook, it)
-                fun front(raised: Set<Int>) = planner.plan(roster, quest, friends, limit, now, raised = raised)
-                    .members.take(FRONT_LINE - 1).map { it.servant }.filter { it in raised }
-                val front = front(raised)
-
-                servant in front && front.size > front(raised - servant).size
-            }
-        } catch (_: IllegalArgumentException) {
-            // Then nobody knows
-            true
-        }
-    }
-
-    /** @throws IllegalArgumentException if there is no party for this battle */
-    private fun wishes(target: Target, limit: Int?) = withPlanner(target) {
-        val servants = decks.deckBook.servants(rarity = 5).filter { it in accounts.catalog.servants }
-        val keep = partyToKeep(target)
-
-        wishes(roster(), target.quest, servants, limitFor(target, limit), keep, isFixed = target.isFixed)
-    }
-
-    private fun <T> withPlanner(target: Target, choose: StoryPlanner.() -> T) = decks.openDeckNet().use {
-        val first = if (target.isStory) emptySet() else supporters.numbers
-
-        if (accounts.account().isPartyOutdated) {
-            StoryPlanner(decks.deckBook, it, KEEP_OUTDATED_WITHIN, KEEP_OUTDATED_WITHIN, first).choose()
-        } else {
-            StoryPlanner(decks.deckBook, it, supporters = first).choose()
-        }
-    }
-
-    private fun roster() = DeckRoster.of(accounts.account(), decks.deckBook)
-
-    private fun partyToKeep(target: Target) = target.fixed
-        ?: if (target.battle.key in lost) emptyList() else accounts.account().storyParty
-
-    /** A party that has started already does not cost too much. */
-    private fun limitFor(target: Target, limit: Int?) = limit?.takeUnless { target.isFixed }?.let(::costLimit)
-
-    /** What a party may cost, and what the servants and Craft Essences do */
-    fun costLimit(limit: Int) = DeckLimit(limit) { servant, ce -> costs.of(servant.number, ce?.number) }
 
     // -- into the game ----------------------------------------------------------------------------
 
@@ -453,13 +403,15 @@ class StoryParties @Inject constructor(
      * @param canGoBack whether there is a way back to the support list
      * @return whether to go back there, as the friend was chosen without knowing the party. Nothing else has happened then.
      * @throws ScreenLostException if the game shows something else afterwards, or doesn't show the party that the player has picked
+     * @throws PartyTooSmallException if the party that stays can't start a quest
      */
     fun put(canGoBack: Boolean = false): Boolean {
         inGame = null
         if (isOn && !isDone) {
-            val chosen = choice?.takeUnless { it.target.isFixed }
+            // Without members the party stays
+            val chosen = choice?.takeUnless { it.answer.members.isEmpty() }
             when {
-                chosen != null -> put(chosen.target, chosen.party)
+                chosen != null -> put(chosen)
                 target()?.isLimited == true -> showLimited()
                 look(canGoBack) -> return true
             }
@@ -493,8 +445,10 @@ class StoryParties @Inject constructor(
      */
     private fun look(canGoBack: Boolean): Boolean {
         val number = ownNumber
-        val before = known(number)
-        tell(if (before == null) PartyNews.Looking(number) else PartyNews.Fixed(number, choice?.party?.forecast?.win))
+        // The models may have left another party than the one that was seen last
+        val asked = choice?.question?.takeIf { it.mayChange }
+        val before = if (asked != null) asked.current else known(number)
+        tell(if (before == null) PartyNews.Looking(number) else PartyNews.Fixed(number, choice?.answer?.win))
         if (number != null) show(number)
 
         val name = number?.let { "Party $it" } ?: "The party of the game"
@@ -506,15 +460,13 @@ class StoryParties @Inject constructor(
         val isSame = before != null &&
             (now == null || now == before || (!now.isComplete && members.containsAll(now.members)))
         val party = if (isSame) before else now ?: SeenParty.UNKNOWN
-        if (party.isComplete) {
-            if (party.front < FRONT_LINE - 1) throw PartyTooSmallException(number)
-            inGame = party.members
-        }
+        leave(party, number)
         if (isSame) {
             log("$name goes as it is")
             return false
         }
         seen[number] = party
+        if (asked != null) isLeft = true
         if (number != null) accounts.setOwnParty(number, party)
         log(
             "$name was seen: ${party.members.joinToString { nameOf(it.servant) }}" +
@@ -523,6 +475,13 @@ class StoryParties @Inject constructor(
         if (canGoBack) choice = null
 
         return canGoBack
+    }
+
+    /** This party goes. @throws PartyTooSmallException if it can't start a quest */
+    private fun leave(party: SeenParty, number: Int?) {
+        if (!party.isComplete) return
+        if (party.front < FRONT_LINE - 1) throw PartyTooSmallException(number)
+        inGame = party.members
     }
 
     private fun show(number: Int) = try {
@@ -537,10 +496,12 @@ class StoryParties @Inject constructor(
         button.status = button.status?.copy(party = news)
     }
 
-    private fun put(target: Target, chosen: StoryParty) {
-        var plan = chosen
+    private fun put(chosen: Choice) {
+        var plan = chosen.answer
+        // From now on it is only about the party
+        var question = chosen.question.copy(friends = listOf(plan.friend), canLookOn = false)
         val party = prefs.recommendedParty
-        tell(plan.news(party))
+        tell(plan.news(party, question))
         var before: Int? = null
         try {
             before = walk.number()
@@ -548,7 +509,6 @@ class StoryParties @Inject constructor(
             walk.bringSupportToFront(party)
             val account = accounts.account()
             val known = account.storyParty
-            var keep = partyToKeep(target)
             val there = check.insteadOf(plan.members, known)
             if (there == null) {
                 log("Party $party is the right one already")
@@ -556,17 +516,25 @@ class StoryParties @Inject constructor(
                 return
             }
             // Only what is in the game is a reason not to change it, whatever was put in before
-            val changed = there.support?.takeIf {
-                target.battle.key !in lost
-            }?.let { there.party.changedFrom(known, it, account) }
-            if (changed != null && (changed.isNotEmpty() || plan.isKept)) {
+            val changed = there.support?.takeUnless { question.wasLost }
+                ?.let { there.party.changedFrom(known, it, account) }
+            if (changed != null && (changed.isNotEmpty() || plan.keeps(question))) {
                 log("Somebody has changed party $party, so that one counts as the party of now")
-                keep = changed
-                val new = tryFor(target) { plan(target, listOf(plan.friend), account.partyLimit, changed) }
+                question = question.copy(account = account, current = changed.asSeen())
+                val new = tryFor(chosen.title) { models.party(question, costs) }
                 if (new != null) {
-                    log(new.reasons(::nameOf).last())
-                    tell(new.news(party))
-                    if (new.isKept) {
+                    // The others are about the friend
+                    new.notes.lastOrNull()?.let(::log)
+                    if (new.members.isEmpty()) {
+                        tell(PartyNews.Fixed(party, new.win))
+                        val left = there.party.seen(there.support, account, known)
+                        leave(left, party)
+                        seen[ownNumber] = left
+                        isLeft = true
+                        return
+                    }
+                    tell(new.news(party, question))
+                    if (new.keeps(question)) {
                         hasPut(new.members)
                         return
                     }
@@ -575,7 +543,7 @@ class StoryParties @Inject constructor(
             }
             log("Putting the chosen party into party $party: ${plan.members.joinToString { "No.${it.servant}" }}")
             var put = plan.members
-            walk.putHere(party, known) { limit -> members(target, plan, limit, keep).also { put = it } }
+            walk.putHere(party, known) { limit -> members(question, plan, limit).also { put = it } }
             hasPut(put)
         } catch (e: PartyException) {
             keep(before ?: party, e)
@@ -588,6 +556,7 @@ class StoryParties @Inject constructor(
         accounts.setStoryParty(prefs.recommendedParty, members)
         seen[prefs.recommendedParty] = SeenParty.put(members)
         inGame = members
+        isLeft = false
         chooseMysticCode()
     }
 
@@ -611,10 +580,20 @@ class StoryParties @Inject constructor(
         }
     }
 
-    private fun StoryParty.news(number: Int) = if (isKept) {
-        PartyNews.Kept(number, forecast.win)
+    /**
+     * Whether these [PartyAnswer.members] are those who would go anyway. Levels are left out: somebody may have been
+     * raised since the party was put in.
+     */
+    private fun PartyAnswer.keeps(question: PartyQuestion): Boolean {
+        fun List<PartyMember>.cards() = map { Triple(it.servant, it.craftEssence, it.isFull) }
+
+        return !question.wasLost && members.cards() == question.current?.members?.cards()
+    }
+
+    private fun PartyAnswer.news(number: Int, question: PartyQuestion) = if (keeps(question)) {
+        win?.let { PartyNews.Kept(number, it) } ?: PartyNews.Fixed(number, win = null)
     } else {
-        PartyNews.Changed(number, before?.win, forecast.win)
+        PartyNews.Changed(number, winNow, win)
     }
 
     /** The one from before goes, if the party screen is still there. */
@@ -625,15 +604,16 @@ class StoryParties @Inject constructor(
     }
 
     /** @param limit what the game allows. It grows with the level of the Master */
-    private fun members(target: Target, plan: StoryParty, limit: Int, keep: List<PartyMember>): List<PartyMember> {
+    private fun members(question: PartyQuestion, plan: PartyAnswer, limit: Int): List<PartyMember> {
         if (limit == accounts.account().partyLimit) return plan.members
         accounts.setPartyLimit(limit)
-
-        return try {
-            plan(target, listOf(plan.friend), limit, keep).members
-        } catch (_: IllegalArgumentException) {
-            throw PartyException(PartyProblem.TooExpensive)
+        val new = try {
+            models.party(question.copy(account = accounts.account()), costs)
+        } catch (_: NoAnswerException) {
+            null
         }
+
+        return new?.members?.ifEmpty { null } ?: throw PartyException(PartyProblem.TooExpensive)
     }
 
     private val said = mutableSetOf<String>()
@@ -647,8 +627,5 @@ class StoryParties @Inject constructor(
 
     private companion object {
         const val FRONT_LINE = 3
-
-        /** To change the party takes most of a minute, so not even somebody who was just raised gets in for less than a point. */
-        const val KEEP_OUTDATED_WITHIN = .01
     }
 }
