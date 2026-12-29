@@ -36,7 +36,7 @@ from simulator.quests import load_quest_field, load_quest_rules  # noqa: E402
 from . import quest_row, side_quests, story_party  # noqa: E402
 from .account_scan import SIMULATED_CES  # noqa: E402
 from .mock_battle import quests, story_battles  # noqa: E402
-from .party_setup import Member, cost_limit  # noqa: E402
+from .party_plan import Member, cost_limit  # noqa: E402
 from .spirit_list import default_matcher  # noqa: E402
 from .story_battles import _is_limited  # noqa: E402
 

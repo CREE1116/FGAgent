@@ -36,7 +36,16 @@ class Withdraw @Inject constructor(api: IFgoAutomataApi, private val eyes: Fence
         0.5.seconds.wait()
 
         // The game did not take the tap. The next look finds the button again
-        if ((1..OPENING_LOOKS).all { look -> isButtonInFront().also { if (it && look < OPENING_LOOKS) 0.5.seconds.wait() } }) {
+        if ((1..OPENING_LOOKS).all { look ->
+                isButtonInFront().also {
+                    if (it &&
+                        look < OPENING_LOOKS
+                    ) {
+                        0.5.seconds.wait()
+                    }
+                }
+            }
+        ) {
             return
         }
 

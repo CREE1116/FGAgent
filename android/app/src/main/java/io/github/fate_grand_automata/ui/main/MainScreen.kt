@@ -58,6 +58,11 @@ fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDesti
         if (uri != null) vm.useModel(uri, onDone = page::tell)
     }
 
+    val exportAccount =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            if (uri != null) vm.exportAccount(uri, onDone = page::tell)
+        }
+
     // Android has no callbacks for most of these, so they are checked again whenever the app comes back
     var access by remember { mutableStateOf(PhoneAccess.read(context)) }
     ShizukuListeners(onChange = { access = PhoneAccess.read(context) })
@@ -117,6 +122,8 @@ fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDesti
 
                 // There is no type of its own for models
                 LaplaceApi.MODEL -> pickModel.launch(arrayOf("*/*"))
+
+                LaplaceApi.EXPORT_ACCOUNT -> exportAccount.launch("laplace-account.json")
 
                 LaplaceApi.FGA_SETTINGS -> navigate(MainScreenDestination.FgaSettings)
 

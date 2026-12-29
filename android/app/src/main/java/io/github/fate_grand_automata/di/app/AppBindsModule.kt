@@ -11,6 +11,7 @@ import io.github.fate_grand_automata.scripts.IImageLoader
 import io.github.fate_grand_automata.scripts.ai.ModelFiles
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
 import io.github.fate_grand_automata.scripts.fgagent.RunButton
+import io.github.fate_grand_automata.scripts.fgagent.ScreenAlbum
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckFiles
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyRequest
@@ -19,6 +20,7 @@ import io.github.fate_grand_automata.ui.laplace.MockBattle
 import io.github.fate_grand_automata.util.AndroidAccountFiles
 import io.github.fate_grand_automata.util.AndroidAiFiles
 import io.github.fate_grand_automata.util.ImageLoader
+import io.github.fate_grand_automata.util.KeptScreens
 import io.github.fate_grand_automata.util.StorageProvider
 import javax.inject.Singleton
 
@@ -56,6 +58,10 @@ interface AppBindsModule {
     @Singleton
     @Binds
     fun bindPartyRequest(mock: MockBattle): PartyRequest
+
+    @Singleton
+    @Binds
+    fun bindScreenAlbum(screens: KeptScreens): ScreenAlbum
 
     @Binds
     fun bindRunButton(button: OverlayButton): RunButton

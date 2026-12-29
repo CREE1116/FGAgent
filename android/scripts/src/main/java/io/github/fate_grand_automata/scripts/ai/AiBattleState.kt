@@ -155,7 +155,10 @@ data class AllyState(
     override val hp: Int,
     /** In percent, 100 = one NP */
     val np: Double,
-    /** 0 = ready. Skills that aren't unlocked yet are never ready: the training used 99 for them. */
+    /**
+     * 0 = ready. Skills that aren't unlocked yet are never ready: the training used 99 for them. The turn that the fifth append skill
+     * saves is already left out.
+     */
     val cooldowns: List<Int>,
     /** Passives and Craft Essences are included, see [startingBuffs] */
     override val buffs: List<Buff>,

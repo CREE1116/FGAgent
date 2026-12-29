@@ -8,11 +8,12 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from harness import navigator, party_setup as ps, story_party as sp
+from harness import navigator, party_plan, party_setup as ps, story_party as sp
 from harness.face_cache import Face
 from harness.geometry import Point
 from harness.party_cards import PartyMember
-from harness.party_setup import Member, PartyError, total_cost
+from harness.party_plan import Member, total_cost
+from harness.party_setup import PartyError
 from harness.quest_row import NextQuest
 from harness.roster_scanner import load_roster, save_roster
 from harness.story_battles import load_battles
@@ -221,7 +222,7 @@ def test_somebody_who_is_not_recognised_is_the_one_from_before_if_the_others_are
 
     def is_in(changes, support=2, known=plan.members):
         cards = on_screen(*((slot, *card) for slot, card in sorted((there | changes).items()) if card))
-        return plan.is_in(ps.filled(cards, support, known), support, known)
+        return plan.is_in(party_plan.filled(cards, support, known), support, known)
 
     assert is_in({5: (None, None)}) and is_in({1: (None, ce)})
     assert not is_in({1: (None, None)})  # another craft essence
@@ -238,7 +239,7 @@ def test_the_log_says_what_is_different():
 
     def difference(changes, support=2):
         there = on_screen(*((slot, *card) for slot, card in (cards | changes).items() if card))
-        return ps.difference(party, there, support, party)
+        return party_plan.difference(party, there, support, party)
 
     assert difference({}, None) == "the place of the support is not clear"
     assert difference({5: (None, None)}) == "place 6 has somebody who is not recognised; missing: No.15"

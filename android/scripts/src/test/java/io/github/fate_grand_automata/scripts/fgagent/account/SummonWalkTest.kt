@@ -12,7 +12,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 
-/** The same as `tests/test_summons.py` of FGAgent, on drawn screens and with real ones (`port_account summons`) */
+/** The same as `tests/test_summons.py` of FGAgent, on drawn screens and with real ones (`compare_account summons`) */
 class SummonWalkTest {
     @TestFactory
     fun `real screens as FGAgent reads them`() = AccountSamples.each("summons") { columns ->

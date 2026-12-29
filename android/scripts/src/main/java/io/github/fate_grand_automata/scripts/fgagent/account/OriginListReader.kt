@@ -602,10 +602,6 @@ class OriginListReader(
     private fun hasRightMetal(card: CardInfo, tile: Tile, isServant: Boolean) =
         if (isServant) Metal.isRight(card.rarity, tile) else Metal.of(card.rarity) == tile.metal
 
-    /** With all cores, because a phone needs seconds for a page otherwise */
-    private fun <T, R> List<T>.mapAtOnce(transform: (T) -> R): List<R> =
-        parallelStream().map { transform(it) }.collect(Collectors.toList())
-
     private fun Found.isSure() = card != null && score >= MIN_SCORE
 
     private companion object {
@@ -715,3 +711,7 @@ class OriginListReader(
 /** From one row of a list to the next, at the size at which the cards were measured */
 internal const val PITCH_X = 209.6
 internal const val PITCH_Y = 223.6
+
+/** With all cores, because a phone needs seconds for a page otherwise */
+internal fun <T, R> List<T>.mapAtOnce(transform: (T) -> R): List<R> =
+    parallelStream().map { transform(it) }.collect(Collectors.toList())

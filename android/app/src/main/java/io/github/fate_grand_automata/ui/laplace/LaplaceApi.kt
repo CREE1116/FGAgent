@@ -52,7 +52,7 @@ interface Phone {
 }
 
 /**
- * Answers the pages of `harness/ui`, which the app shows like `harness/app.py` does on the PC. The same questions get
+ * Answers the pages in `assets/laplace`, which `harness/app.py` shows on the PC too. The same questions get
  * answers of the same form. In `state`, `phone` has what only the app needs.
  */
 @Singleton
@@ -360,7 +360,18 @@ class LaplaceApi @Inject constructor(
             ),
         ),
         SettingGroup("진행", "app", partySettings(prefs)),
-        SettingGroup("이 계정만: ${accounts.chosen.name}", "app", accountSettings(prefs)),
+        SettingGroup(
+            "이 계정만: ${accounts.chosen.name}",
+            "app",
+            accountSettings(prefs) + listOfNotNull(
+                ActionSetting(
+                    EXPORT_ACCOUNT,
+                    "계정 내보내기",
+                    "읽어 둔 서번트, 예장, 아이템을 파일로 저장합니다. PC의 시뮬레이터에서 쓸 수 있습니다",
+                    "저장",
+                ).takeIf { accounts.exists },
+            ),
+        ),
         SettingGroup("화면", "app", lookSettings(prefs)),
         SettingGroup(
             "이 폰",
@@ -397,6 +408,7 @@ class LaplaceApi @Inject constructor(
         const val BUNDLED_MODEL = "model_reset"
         const val BUNDLED_DECK_MODEL = "deck_model_reset"
         const val CHECK_DATA = "check_data"
+        const val EXPORT_ACCOUNT = "export_account"
         const val FGA_SETTINGS = "fga_settings"
         const val FGA_SCRIPTS = "fga_scripts"
         const val FGA_HELP = "fga_help"

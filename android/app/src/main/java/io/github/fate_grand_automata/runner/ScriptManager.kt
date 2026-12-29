@@ -31,11 +31,13 @@ import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
 import io.github.fate_grand_automata.scripts.fgagent.AiScript
+import io.github.fate_grand_automata.scripts.fgagent.LostScreen
 import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
 import io.github.fate_grand_automata.scripts.fgagent.account.AiAccount
 import io.github.fate_grand_automata.scripts.fgagent.account.EssenceWalk
 import io.github.fate_grand_automata.scripts.fgagent.account.MissionGoal
+import io.github.fate_grand_automata.scripts.fgagent.account.ServantChange
 import io.github.fate_grand_automata.scripts.fgagent.account.WeeklyMission
 import io.github.fate_grand_automata.scripts.fgagent.party.AiParty
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyProblem
@@ -295,6 +297,8 @@ class ScriptManager @Inject constructor(
             is AiAccount.ExitException -> {
                 val msg = accountMessage(e)
                 RunLog.add("${AiAccount.MARK} $msg")
+                // The message only has the first ones
+                e.changes.drop(SHOWN_CHANGES).forEach { RunLog.add(changeText(it)) }
                 // The other one only comes for cards that were not there before
                 if (e.saved.isNotEmpty() && e.account.unclear.isNotEmpty()) {
                     messages.notify(ScriptNotify.UnclearCards(e.account.unclear.size))
@@ -506,6 +510,14 @@ class ScriptManager @Inject constructor(
 
             AiScript.ExitReason.TooManyDefeats -> context.getString(R.string.free_quests_too_many_defeats)
 
+            is AiScript.ExitReason.Repeated -> context.getString(R.string.farm_done, reason.times)
+
+            AiScript.ExitReason.NotRepeatable -> context.getString(R.string.farm_not_repeatable)
+
+            AiScript.ExitReason.NewCraftEssence -> context.getString(R.string.farm_new_ce)
+
+            AiScript.ExitReason.FirstReward -> context.getString(R.string.farm_first_reward)
+
             is AiScript.ExitReason.DailyDone -> dailyMessage(reason)
 
             is AiScript.ExitReason.NotReady -> context.getString(R.string.ai_battle_not_ready, reason.cause?.message)
@@ -612,7 +624,28 @@ class ScriptManager @Inject constructor(
         val at = context.getString(R.string.account_stopped_at, e.at)
             .takeIf { e.reason != AiAccount.ExitReason.Done && e.at.isNotEmpty() }
 
-        return (listOfNotNull(result, at) + saved + listOfNotNull(unclear)).joinToString("\n")
+        val changes = e.changes.take(SHOWN_CHANGES).map(::changeText)
+        val more = (e.changes.size - changes.size).takeIf { it > 0 }
+            ?.let { context.getString(R.string.account_more_changes, it) }
+
+        return (listOfNotNull(result, at) + saved + changes + listOfNotNull(more, unclear)).joinToString("\n")
+    }
+
+    /** "+ Merlin", or "Merlin: Level 80 → 90, NP 1 → 2" */
+    private fun changeText(change: ServantChange): String {
+        val name = accountFiles.catalog.servants[change.now.number]?.name ?: "No.${change.now.number}"
+        if (change.before == null) return "+ $name"
+        val steps = change.steps.joinToString { (kind, before, now) ->
+            val what = when (kind) {
+                ServantChange.Kind.Level -> R.string.account_change_level
+                ServantChange.Kind.Np -> R.string.account_change_np
+                ServantChange.Kind.Skills -> R.string.account_change_skills
+                ServantChange.Kind.Appends -> R.string.account_change_appends
+            }
+            "${context.getString(what)} $before → $now"
+        }
+
+        return "$name: $steps"
     }
 
     private fun partyMessage(e: AiParty.ExitException): String {
@@ -650,7 +683,7 @@ class ScriptManager @Inject constructor(
 
     private fun getEntryPoint(entryPoint: ScriptEntryPoint): EntryPoint = when (preferences.scriptMode) {
         ScriptModeEnum.Battle -> entryPoint.battle()
-        ScriptModeEnum.AiBattle -> entryPoint.aiBattle()
+        ScriptModeEnum.AiBattle -> if (preferences.battleTimes == 1) entryPoint.aiBattle() else entryPoint.aiFarm()
         ScriptModeEnum.AiStory -> entryPoint.aiStory()
         ScriptModeEnum.AiFreeQuests -> entryPoint.aiFreeQuests()
         ScriptModeEnum.AiInterludes -> entryPoint.aiInterludes()
@@ -850,6 +883,7 @@ class ScriptManager @Inject constructor(
             runEntryPoint(
                 screenshotService = screenshotService,
                 entryPointProvider = { getEntryPoint(hiltEntryPoint) },
+                lostScreen = hiltEntryPoint.lostScreen(),
             )
         }
 
@@ -866,7 +900,11 @@ class ScriptManager @Inject constructor(
         }
     }
 
-    private suspend fun runEntryPoint(screenshotService: ScreenshotService, entryPointProvider: () -> EntryPoint) {
+    private suspend fun runEntryPoint(
+        screenshotService: ScreenshotService,
+        entryPointProvider: () -> EntryPoint,
+        lostScreen: LostScreen,
+    ) {
         if (scriptState !is ScriptState.Stopped) {
             return
         }
@@ -893,6 +931,7 @@ class ScriptManager @Inject constructor(
             scriptExitListener = {
                 // Runs on the script's thread once it stopped using the resources, and also when
                 // the service's scope was already canceled
+                lostScreen.keep(it)
                 releaseRunResources()
                 onScriptExit(it)
             }
@@ -901,6 +940,8 @@ class ScriptManager @Inject constructor(
         scriptState = ScriptState.Started(entryPoint, recording)
         accountFiles.isRunning = true
         accountFiles.isReading = entryPoint is AiAccount
+        // It may change what the account has
+        if (entryPoint !is AiAccount) accountFiles.memory.clear()
         mock.isPutting = entryPoint is AiParty
         uiStateHolder.uiState = ScriptRunnerUIState.Running
 
@@ -951,5 +992,10 @@ class ScriptManager @Inject constructor(
         if (status is AutoBattle.ExitException) {
             scope.launch { showBattleExit(service, status) }
         }
+    }
+
+    private companion object {
+        /** How many servants the message after a scan names */
+        const val SHOWN_CHANGES = 8
     }
 }

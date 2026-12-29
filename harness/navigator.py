@@ -29,7 +29,8 @@ from .party_reader import (
     PartySlotRead, choose_best_support_class, party_places, party_support_slot, read_party_from_frames, support_tab,
 )
 from .party_cards import read_members, read_mystic_code, with_party
-from .party_setup import PartyError, PartyWalk, difference, filled
+from .party_plan import difference, filled
+from .party_setup import PartyError, PartyWalk
 from .policy import may_eat
 from .quest_row import NextQuest, read_quest
 from .recorder import FrameRecorder

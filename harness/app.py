@@ -33,7 +33,7 @@ from .config import APPLES, SPENDABLE, STOPS, SUPPORT_TABS, BridgeConfig, Config
 from .face_cache import DEFAULT_DIR, load_faces
 from .item_list import item_names
 from .mock_battle import EFFORT, quests, story_battles
-from .party_setup import CE_COST, MASH, SERVANT_COST, SLOTS
+from .party_plan import CE_COST, MASH, SERVANT_COST, SLOTS
 from .roster_scanner import _collection_no, load_roster
 from .vision import ASSETS
 
@@ -43,7 +43,8 @@ if str(ROOT) not in sys.path:
 
 from server.dashboard import HarnessBusy, HarnessRunner  # noqa: E402  (stands beside this package)
 
-UI = Path(__file__).with_name("ui")
+UI = ROOT / "android/app/src/main/assets/laplace"  # the pages of the app, which this shows too
+MANIFEST = Path(__file__).with_name("app.webmanifest")  # for installing the page from a browser, so the app has none
 MAX_BODY = 64 * 1024
 FACE_FILE = re.compile(r"f_\d+\.png")
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml",
@@ -623,8 +624,9 @@ def make_handler(app: App, key: str = ""):
             self._answer(gets[path])
 
         def _page(self, path: str) -> None:
-            file = UI / (path.lstrip("/") or "index.html")
-            if file.resolve().parent != UI.resolve() or file.suffix not in TYPES or not file.is_file():
+            name = path.lstrip("/") or "index.html"
+            file = MANIFEST if name == MANIFEST.name else UI / name
+            if (file != MANIFEST and file.resolve().parent != UI.resolve()) or file.suffix not in TYPES or not file.is_file():
                 return self._send(404, b"not found", "text/plain")
             self._send(200, file.read_bytes(), f"{TYPES[file.suffix]}; charset=utf-8", "no-cache")
 

@@ -38,10 +38,11 @@ class AccountScanner @Inject constructor(
         }
     }
 
-    fun read(part: AccountPart, read: AccountWalk.() -> Account) {
-        val report = button.scan ?: return showing(lists = 0) { read(part, read) }
+    /** @param memory where the lists are kept until all of them are read */
+    fun read(part: AccountPart, read: AccountWalk.() -> Account, memory: ScanMemory = ScanMemory()) {
+        val report = button.scan ?: return showing(lists = 0) { read(part, read, memory) }
         val before = files.account()
-        val account = AccountWalk(screen, readers, before, report).read()
+        val account = AccountWalk(screen, readers, before, report, memory).read()
         val now = TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis())
 
         files.save(account.copy(readAt = account.readAt + (part to now)))
@@ -65,11 +66,14 @@ class AccountScanner @Inject constructor(
     fun readChanges() {
         if (button.scan == null) return showing(AccountWalk.SERVANT_LISTS) { readChanges() }
 
-        read(AccountPart.Servants, if (files.account().isComplete) AccountWalk::changes else AccountWalk::servants)
+        read(
+            AccountPart.Servants,
+            if (files.account().isComplete) AccountWalk::changes else AccountWalk::servants,
+        )
     }
 
     /** Which Mystic Codes the account has. Those that the model doesn't know are only in the log. */
-    fun readMysticCodes() = read(AccountPart.MysticCodes) {
+    fun readMysticCodes() = read(AccountPart.MysticCodes, {
         val (known, others) = equipment.owned().partition(MysticCodeBook::isKnown)
         say(
             "마스터 예장: ${known.joinToString().ifEmpty { "없음" }}" +
@@ -77,7 +81,7 @@ class AccountScanner @Inject constructor(
         )
 
         files.account().copy(mysticCodes = known)
-    }
+    })
 
     private fun say(text: String) = messages.log(ScriptLog.FgAgent("${AiAccount.MARK} $text"))
 }

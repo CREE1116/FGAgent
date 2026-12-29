@@ -239,8 +239,7 @@ class ComebackModelsTest {
     @Test
     fun `no answer after the third time`() {
         val raised = listOf("raise 7 20", "raise 7 25", "raise 7 30")
-        fun failing(e: Exception) =
-            Game(FakeModels(next = { if (it.mayRaise) NextStep.RaiseLevel(OWN) else throw e }))
+        fun failing(e: Exception) = Game(FakeModels(next = { if (it.mayRaise) NextStep.RaiseLevel(OWN) else throw e }))
         for (game in listOf(Game(fakes(NextStep.RaiseLevel(OWN))), failing(IllegalArgumentException("Nobody knows")))) {
             Comeback(everything, game).grow(BATTLE, turns = 7)
             assertEquals(raised + "story", game.done)

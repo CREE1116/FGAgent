@@ -26,6 +26,9 @@ interface AccountFiles {
     /** What the next run reads */
     var scan: AccountScan
 
+    /** What the last scan of everything had read when it was stopped */
+    val memory: ScanMemory get() = ScanMemory()
+
     /** An empty one if nothing was read yet */
     fun account(): Account
 

@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
+import io.github.fate_grand_automata.scripts.ai.AppendSkills
 import io.github.fate_grand_automata.scripts.ai.Buff
 import io.github.fate_grand_automata.scripts.ai.CraftEssenceInfo
 import io.github.fate_grand_automata.scripts.ai.MysticCodeInfo
@@ -34,6 +35,10 @@ data class BattleSetup(
     @SerialName("np_levels") val npLevels: List<Int> = emptyList(),
     /** Levels of the three skills of each servant. Level 10 if it isn't given. */
     @SerialName("skill_levels") val skillLevels: List<List<Int>> = emptyList(),
+    /** Levels of the second append skill, which gives NP at the start. 0 = locked, or not known as with a support. */
+    val append2: List<Int> = emptyList(),
+    /** The same for the fifth one, which shortens the first cooldowns */
+    val append5: List<Int> = emptyList(),
     /** Keys of [ServantTables.craftEssences], "" = none or one that isn't in there */
     val ces: List<String> = emptyList(),
     /** Key of [ServantTables.mysticCodes]. Without one, no master skill is used. */
@@ -115,6 +120,8 @@ data class BattleSetup(
             new.copy(
                 npLevels = names.indices.map { levels[it]?.np ?: new.npLevels[it] },
                 skillLevels = names.indices.map { levels[it]?.skills ?: new.skillLevels[it] },
+                append2 = names.indices.map { levels[it]?.append2 ?: new.append2[it] },
+                append5 = names.indices.map { levels[it]?.append5 ?: new.append5[it] },
                 ces = if (isSameParty &&
                     seen.all { it == null }
                 ) {
@@ -172,6 +179,8 @@ data class BattleSetup(
             place?.let { skillLevels.getOrNull(it) }
                 ?: List(SKILLS) { SkillInfo.MAX_LEVEL }
         },
+        append2 = from.map { place -> place?.let { append2.getOrNull(it) } ?: 0 },
+        append5 = from.map { place -> place?.let { append5.getOrNull(it) } ?: 0 },
         ces = from.map { place -> place?.let { ces.getOrNull(it) }.orEmpty() },
         choiceSkills = choiceSkills.filterKeys { it in names },
     )
@@ -214,6 +223,10 @@ class BattlePlan(val setup: BattleSetup, tables: ServantTables) {
         /** By skill, 0-based */
         val choices: Map<Int, SkillChoice>,
         val startingBuffs: List<Buff>,
+        /** In percent, from the Craft Essence and the second append skill */
+        val startingNp: Double,
+        /** How many skills per battle are ready a turn earlier, each only once */
+        val reloads: Int,
     ) {
         /** How many turns it takes until the skill is ready again */
         fun cooldown(skill: Int) = servant.skills.getOrNull(skill)?.cooldown(skillLevels[skill]) ?: UNKNOWN_COOLDOWN
@@ -258,12 +271,16 @@ class BattlePlan(val setup: BattleSetup, tables: ServantTables) {
                 craftEssence = craftEssences[i],
                 choices = choices(setup.party[i], servant),
                 startingBuffs = buffs[i],
+                startingNp = (craftEssences[i]?.np ?: 0).toDouble() + AppendSkills.startNp(setup.append2.level(i)),
+                reloads = AppendSkills.reloads(setup.append5.level(i)),
             )
         }
         mysticCode = setup.mysticCode.takeIf { it.isNotBlank() }?.let { key ->
             tables.mysticCodes[key] ?: throw BattleSetupException("There is no Mystic Code called '$key'")
         }
     }
+
+    private fun List<Int>.level(member: Int) = getOrElse(member) { 0 }.coerceIn(0, MAX_SKILL_LEVEL)
 
     private fun choices(name: String, servant: ServantInfo): Map<Int, SkillChoice> {
         val overrides = setup.choiceSkills[name].orEmpty()

@@ -202,6 +202,7 @@ fun LaplaceLauncher(
                     run == LaplaceRun.Battle -> {
                         if (problem == null) {
                             Note(stringResource(R.string.ai_battle_sees_party))
+                            BattleTimes(prefs)
                             PartyChoice(prefs, accountFiles, ScriptModeEnum.AiBattle)
                             Versions(aiFiles)
                         } else {
@@ -386,6 +387,23 @@ private fun StoryFacts(prefs: IPreferences, accountFiles: AndroidAccountFiles) {
             },
         ),
     )
+}
+
+/** How often to play the quest that is open. Once every time the sheet opens, so that nothing is farmed by accident. */
+@Composable
+private fun BattleTimes(prefs: IPreferences) {
+    var times by remember { mutableIntStateOf(1.also { prefs.battleTimes = it }) }
+    val untilNoAp = stringResource(R.string.laplace_battle_no_end)
+
+    Counter(stringResource(R.string.laplace_battle_times), times, 0..MAX_TIMES, { if (it == 0) untilNoAp else "$it" }) {
+        times = it
+        prefs.battleTimes = it
+    }
+    if (times != 1) {
+        Note(stringResource(R.string.laplace_battle_times_note))
+        MissionRewards(prefs)
+        Apples(prefs.freeQuestApples)
+    }
 }
 
 /** How often to clear each kind, and how hard they may be. Kept at once, so that the run finds it. */

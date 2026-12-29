@@ -68,6 +68,9 @@ interface IPreferences {
 
     val daily: IDailyPreferences
 
+    /** How often the model plays the quest that the player has opened. 0 = until the AP and the apples for it have run out */
+    var battleTimes: Int
+
     /** Whether the rewards of the master missions are taken after such quests, and before Saint Quartz is used for a summon */
     var receivesMissionRewards: Boolean
 

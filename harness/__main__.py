@@ -25,7 +25,8 @@ from .logging_fmt import emit, emit_plan, emit_turn, output
 from .loop import BattleLoop
 from .menus import SECTIONS, MenuStep, go_to_menu
 from .navigator import NavResult, Navigator
-from .party_setup import Member, PartyWalk, cost_limit, own_members, planned_members
+from .party_plan import Member, cost_limit, own_members, planned_members
+from .party_setup import PartyWalk
 from .policy import guarded
 from .recorder import FrameRecorder
 from .roster_scanner import (

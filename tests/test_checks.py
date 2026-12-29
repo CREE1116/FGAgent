@@ -42,6 +42,9 @@ def test_lines_of_the_app_itself_are_read_too_also_over_midnight():
     lines = run_log.parse(["23:59:50 Hand: Arts(3)", "00:00:10 Won in 3 turns", "something else"])
     assert [line.text for line in lines] == ["Hand: Arts(3)", "Won in 3 turns"]
     assert (lines[1].time - lines[0].time).total_seconds() == 20
+    # The file that is left after the app was closed has the date too
+    dated = run_log.parse(["2026-12-29 23:59:50 Hand: Arts(3)", "2026-12-30 00:00:10 Won in 3 turns"])
+    assert dated == lines
 
 
 def test_who_was_raised_has_to_fight():

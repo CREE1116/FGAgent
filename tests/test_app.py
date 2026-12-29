@@ -498,6 +498,9 @@ def test_calls_over_http(app):
         assert call("POST", "/api/run", [1])[0] == 400 and call("GET", "/api/nothing")[0] == 404
         for path in ("/api/face/..%2f..%2fconfig.json", "/api/face/f_1.png", "/../app.py", "/app.py", "/..%5capp.py"):
             assert call("GET", path)[0] == 404
+        # The pages are those of the Android app. Only the file for installing them from a browser is not there
+        assert b"app.webmanifest" in call("GET", "/")[1] and call("GET", "/app.js")[0] == 200
+        assert call("GET", "/app.webmanifest")[1]["short_name"] == "라플라스"
 
 
 def test_other_sites_and_devices_without_the_key_are_refused(app):

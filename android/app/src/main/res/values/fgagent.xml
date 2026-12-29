@@ -72,6 +72,13 @@
     <string name="laplace_battle">This battle</string>
     <string name="laplace_farm">Farming</string>
     <string name="laplace_story_about">Finds the next part of the story and goes on through its battles and talks.</string>
+    <string name="farm_done">Cleared this quest %1$d times.</string>
+    <string name="farm_not_repeatable">Stopped, because the game does not offer this quest again.</string>
+    <string name="farm_new_ce">Stopped, because there is a new Craft Essence.</string>
+    <string name="farm_first_reward">Stopped, because there was a reward for clearing this quest for the first time.</string>
+    <string name="laplace_battle_times">Times</string>
+    <string name="laplace_battle_no_end">Until AP runs out</string>
+    <string name="laplace_battle_times_note">Starts the same quest again after each win. Stops after a defeat, or if the game does not offer the quest again.</string>
     <string name="laplace_battle_about">Plays the battle on the screen to its end.</string>
     <string name="laplace_farm_about">Repeats a quest with the skills in the order of a battle script of FGA. The AI does not play here yet.</string>
     <string name="laplace_account">Read the account</string>
@@ -106,6 +113,11 @@
     <string name="account_unreadable">Something could not be read for certain, so this part was not saved. Please try again. %1$s</string>
     <string name="account_stopped_at">Where it stopped: %1$s</string>
     <string name="account_servants">Servants: %1$d</string>
+    <string name="account_change_level">Level</string>
+    <string name="account_change_np">NP</string>
+    <string name="account_change_skills">Skills</string>
+    <string name="account_change_appends">Append skills</string>
+    <string name="account_more_changes">…and %1$d more servants. See the log in Laplace.</string>
     <string name="account_ces">Craft Essences: %1$d kinds</string>
     <string name="account_items">Items: %1$d kinds</string>
     <string name="account_mystic_codes">Mystic Codes: %1$d kinds</string>

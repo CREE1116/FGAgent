@@ -34,6 +34,7 @@ class AiParts @Inject constructor(
     val connectionRetry: ConnectionRetry,
     val button: RunButton,
     val windows: WindowCloser,
+    val loading: LoadingScreen,
 )
 
 /**
@@ -84,6 +85,13 @@ abstract class AiScript(
 
         /** One after the other */
         data object TooManyDefeats : ExitReason()
+
+        // Of a quest that the player has chosen: it was cleared as often as it should be, the game does not offer it again, or there
+        // is something that the player wants to see
+        class Repeated(val times: Int) : ExitReason()
+        data object NotRepeatable : ExitReason()
+        data object NewCraftEssence : ExitReason()
+        data object FirstReward : ExitReason()
 
         /**
          * @param givenUp what was not cleared as often as it should be, because it is not there today or too hard. `null` if there was nothing to do
@@ -543,12 +551,14 @@ abstract class AiScript(
 
     /** @param isFirst whether the run has just been started, maybe from another menu */
     private fun waitForScreen(isFirst: Boolean): Screen {
-        val start = TimeSource.Monotonic.markNow()
+        var start = TimeSource.Monotonic.markNow()
         var looked = start
+        var loadsSince: TimeSource.Monotonic.ValueTimeMark? = null
         var wait = if (isFirst) FIRST_UNKNOWN_FOR else UNKNOWN_FOR
         var before: Screen? = null
         while (start.elapsedNow() < patience) {
-            val screen = useSameSnapIn { currentScreen() }
+            var isLoading = false
+            val screen = useSameSnapIn { currentScreen() ?: null.also { isLoading = parts.loading.isShown() } }
             // For a moment, a Noble Phantasm can look like the button that skips a story
             val isSure = screen != Screen.Story || player == null || before == screen
             before = screen
@@ -557,6 +567,17 @@ abstract class AiScript(
 
                 parts.connectionRetry.needsToRetry() -> parts.connectionRetry.retry()
 
+                // What comes next gets its full time, but this must not last forever either
+                isLoading -> {
+                    val now = TimeSource.Monotonic.markNow()
+                    val since = loadsSince ?: now.also { loadsSince = it }
+                    if (since.elapsedNow() >= patience) {
+                        throw ScreenLostException("The game was still loading after $patience")
+                    }
+                    start = now
+                    looked = now
+                }
+
                 // Animations and movies take longer than that too, but have no X
                 Screen.Help in screens && looked.elapsedNow() >= wait -> {
                     if (player != null || !parts.windows.leaveMenu()) parts.windows.close()
@@ -564,6 +585,7 @@ abstract class AiScript(
                     wait = UNKNOWN_FOR
                 }
             }
+            if (!isLoading) loadsSince = null
             300.milliseconds.wait()
         }
 

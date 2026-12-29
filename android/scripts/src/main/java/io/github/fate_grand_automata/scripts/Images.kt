@@ -111,6 +111,7 @@ enum class Images(val path: String) {
     AutoParty("auto_party.png"),
     ConfirmParty("confirm_party.png"),
     TouchScreen("touch_screen.png"),
+    LoadingTips("loading_tips.png"),
     ToTitle("to_title.png"),
     TitleLink("title_link.png"),
     ContinueBattle("continue_battle.png"),

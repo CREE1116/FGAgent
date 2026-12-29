@@ -33,7 +33,10 @@ class BoundaryTest {
 
     @Test
     fun `finds what is used, but not what is only written about`() {
-        assertEquals(setOf("scripts.ai.sheba"), modelsIn("import io.github.fate_grand_automata.scripts.ai.sheba.DeckNet"))
+        assertEquals(
+            setOf("scripts.ai.sheba"),
+            modelsIn("import io.github.fate_grand_automata.scripts.ai.sheba.DeckNet"),
+        )
         assertEquals(setOf("Models"), modelsIn("class Walk(private val models: Models)"))
         assertEquals(setOf("openDeckNet"), modelsIn("pick(\"*/*\"); files.openDeckNet().use { } /* */"))
         assertEquals(emptySet(), modelsIn("/** Like [Models] */ // or CurrentModels\nval models: CheckedModels"))
@@ -56,7 +59,10 @@ class BoundaryTest {
         )
 
         val MODEL_SIDE = setOf(
-            "/scripts/ai/laplace/", "/scripts/ai/sheba/", "/scripts/ai/trismegistus/", "/scripts/ai/CurrentModels.kt",
+            "/scripts/ai/laplace/",
+            "/scripts/ai/sheba/",
+            "/scripts/ai/trismegistus/",
+            "/scripts/ai/CurrentModels.kt",
             "/scripts/contract/",
         )
 
@@ -67,10 +73,19 @@ class BoundaryTest {
             "ScriptsModule.kt" to setOf("Models", "CurrentModels"),
             "AppBindsModule.kt" to setOf("ModelFiles"),
             "AndroidAiFiles.kt" to setOf(
-                "ModelFiles", "scripts.ai.laplace", "scripts.ai.sheba", "openPolicy", "openDeckNet", "openGrowthNet",
+                "ModelFiles",
+                "scripts.ai.laplace",
+                "scripts.ai.sheba",
+                "openPolicy",
+                "openDeckNet",
+                "openGrowthNet",
             ),
             "GameData.kt" to setOf(
-                "scripts.ai.laplace", "scripts.ai.sheba", "scripts.ai.trismegistus", "openDeckNet", "openGrowthNet",
+                "scripts.ai.laplace",
+                "scripts.ai.sheba",
+                "scripts.ai.trismegistus",
+                "openDeckNet",
+                "openGrowthNet",
             ),
             "MockBattle.kt" to setOf("scripts.ai.sheba", "scripts.ai.trismegistus", "openDeckNet", "openGrowthNet"),
         )

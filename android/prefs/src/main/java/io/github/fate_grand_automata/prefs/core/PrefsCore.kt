@@ -104,6 +104,9 @@ class PrefsCore @Inject constructor(
     /** How often to clear each kind of daily quests, and the recommended level of the hardest one to try */
     val dailyQuests = DailyQuest.Kind.entries.associateWith { maker.int("daily_quests_${it.name.lowercase()}", 1) }
     val dailyLevel = maker.int("daily_level", 40)
+
+    /** How often the quest that the player has opened is played. 0 = until the AP has run out */
+    val battleTimes = maker.int("battle_times", 1)
     val fillsWeeklyMissions = maker.bool("fills_weekly_missions", true)
     val receivesMissionRewards = maker.bool("receives_mission_rewards", true)
 

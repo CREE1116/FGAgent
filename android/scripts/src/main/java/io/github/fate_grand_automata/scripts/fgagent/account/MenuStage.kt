@@ -46,6 +46,15 @@ class MenuPicture(val screen: Pixels) {
     val stage = MenuStage((screen.width / scale).round())
     internal val gray by lazy { GrayImage.of(screen) }
 
+    /** The darkest colour of each pixel: white text stands out from any colour, also with a red glow around it. */
+    internal val whites by lazy {
+        GrayImage(
+            screen.width,
+            screen.height,
+            FloatArray(screen.width * screen.height) { white(it % screen.width, it / screen.width).toFloat() },
+        )
+    }
+
     /** The part with its upper left corner at [x] and [y] */
     internal fun crop(x: Int, y: Int, width: Int, height: Int): GrayImage {
         val left = x.coerceIn(0, stage.width)

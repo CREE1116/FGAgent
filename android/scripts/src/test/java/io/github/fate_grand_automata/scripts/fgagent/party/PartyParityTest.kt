@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-/** The party screen has to read the same here as in FGAgent (`python -m harness.port_account party`). */
+/** The party screen has to read the same here as in FGAgent (`python -m harness.compare_account party`). */
 open class PartyParityTest {
     private val readers by lazy { PartyReaders.of(AccountSamples.readers, AccountSamples.pictures("item_digits")) }
 

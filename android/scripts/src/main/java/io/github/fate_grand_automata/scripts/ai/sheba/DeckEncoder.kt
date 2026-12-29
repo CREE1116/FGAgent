@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.scripts.ai.sheba
 
+import io.github.fate_grand_automata.scripts.ai.AppendSkills
 import io.github.fate_grand_automata.scripts.fgagent.decks.ARTS
 import io.github.fate_grand_automata.scripts.fgagent.decks.BUSTER
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckBook
@@ -212,8 +213,8 @@ class DeckEncoder(private val book: DeckBook, private val quest: DeckQuest) {
             if (s.np.deals && !s.np.aoe) 1.0 else 0.0,
             if (s.np.deals) 0.0 else 1.0,
             s.np.mult / 10,
-            startNp(s.growth.append2),
-            reloads(s.growth.append5) / 3.0,
+            AppendSkills.startNp(s.growth.append2),
+            AppendSkills.reloads(s.growth.append5) / 3.0,
             share { enemy -> s.deck.map { rules.cardDamage(1.0, it, s, enemy) }.average() },
             s.deck.map { rules.refund(s, it) }.average() / 100,
             s.deck.count { it == BUSTER } / s.deck.size.toDouble(),
@@ -513,22 +514,6 @@ class DeckEncoder(private val book: DeckBook, private val quest: DeckQuest) {
         private val GIVEN = setOf("ONE_ALLY", "ALL_ALLIES", "OTHER_ALLIES", "NOT_ONE_ALLY") + FOES
 
         private fun logHp(hp: Double) = log10(max(hp, 1.0)) / 6
-
-        /** NP at the start of a battle from the second append skill */
-        private fun startNp(level: Int) = when (level) {
-            0 -> 0.0
-            10 -> 20.0
-            else -> 9.0 + level
-        }
-
-        /** How many skills per battle are ready a turn earlier thanks to the fifth append skill */
-        private fun reloads(level: Int) = if (level ==
-            0
-        ) {
-            0
-        } else {
-            1 + (if (level >= 6) 1 else 0) + (if (level == 10) 1 else 0)
-        }
 
         private operator fun DoubleArray.plus(other: DoubleArray) = DoubleArray(size) { this[it] + other[it] }
         private operator fun DoubleArray.minus(other: DoubleArray) = DoubleArray(size) { this[it] - other[it] }

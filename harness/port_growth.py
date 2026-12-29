@@ -19,7 +19,7 @@ import numpy as np
 from . import port_decks as pd
 from .growth import as_step, decide, farm_level, outlook, rate_pickups
 from .materials import ASCENSIONS, STEP, ascension_cost, ascensions_done, open_skills, skill_cost
-from .party_setup import default_matcher
+from .spirit_list import default_matcher
 
 QUESTS = 40  # story battles besides the bosses
 MEMBERS = (1, 3, 5, 8, 14, 25)  # how many servants an account has

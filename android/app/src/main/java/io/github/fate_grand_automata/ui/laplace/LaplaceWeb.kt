@@ -80,7 +80,7 @@ class LaplacePage {
 }
 
 /**
- * The pages of `harness/ui`, which are in the assets. Nothing is loaded from anywhere else, and what the pages ask for is
+ * The pages in `assets/laplace`. Nothing is loaded from anywhere else, and what the pages ask for is
  * answered by [LaplaceApi].
  *
  * @param onLeave the user goes back from the first page

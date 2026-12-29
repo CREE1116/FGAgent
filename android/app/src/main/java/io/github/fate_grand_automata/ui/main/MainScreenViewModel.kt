@@ -22,6 +22,7 @@ import io.github.fate_grand_automata.scripts.fgagent.BattleSetupException
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.ui.laplace.LaplaceApi
 import io.github.fate_grand_automata.util.AiModel
+import io.github.fate_grand_automata.util.AndroidAccountFiles
 import io.github.fate_grand_automata.util.AndroidAiFiles
 import io.github.fate_grand_automata.util.StorageProvider
 import io.github.fate_grand_automata.util.SupportImageExtractor
@@ -33,6 +34,7 @@ import timber.log.Timber
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 @HiltViewModel
 class MainScreenViewModel @Inject constructor(
@@ -41,6 +43,7 @@ class MainScreenViewModel @Inject constructor(
     val storageProvider: StorageProvider,
     val laplace: LaplaceApi,
     private val aiFiles: AndroidAiFiles,
+    private val accounts: AndroidAccountFiles,
     @ApplicationContext context: Context,
 ) : ViewModel() {
     private val resolver = context.contentResolver
@@ -103,6 +106,25 @@ class MainScreenViewModel @Inject constructor(
             } catch (e: BattleSetupException) {
                 Timber.w(e, "Not a model")
                 e.message.orEmpty()
+            }
+            onDone(message)
+        }
+    }
+
+    /** For `python -m harness.app_account` */
+    fun exportAccount(file: Uri, onDone: (String) -> Unit) {
+        viewModelScope.launch {
+            val message = try {
+                withContext(Dispatchers.IO) {
+                    // Without the t, the end of a longer file would stay
+                    val stream = resolver.openOutputStream(file, "wt") ?: throw IOException("Can't open $file")
+                    stream.writer().use { it.write(accounts.account().toJson()) }
+                }
+                "계정을 파일로 저장했습니다"
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Timber.w(e, "The account can't be exported")
+                "파일로 저장하지 못했습니다. 다른 폴더를 골라 다시 해 주세요"
             }
             onDone(message)
         }

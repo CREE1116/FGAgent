@@ -77,6 +77,9 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
     /** The word on that button on the maps of the Ordeal Call, on its globe, and where a party is chosen for a battle */
     GoBack(Point(105, 42, Side.Left)),
 
+    /** The word on the button for the news, which only the Terminal has */
+    OpenNews(Point(112, 34, Side.Left)),
+
     /** The button below [CloseList] if an interlude led to this place. It goes straight back to the list of them. */
     ToInterludes(Point(75, 180, Side.Left)),
 
@@ -133,6 +136,7 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
             ToTerminal -> "to_terminal"
             CloseList -> "close_list"
             GoBack -> "go_back"
+            OpenNews -> "open_news"
             ToInterludes -> "to_interludes"
             EntrySkills -> "entry_skill"
             EntryAppends -> "entry_append"
@@ -260,6 +264,9 @@ class MenuFinder(pictures: Map<String, Pixels>) {
             findTitle(picture, MenuMark.TitleParty) ==
                 null
         }
+
+        // During an event, the points for its rewards are where the title would be
+        mark == MenuMark.TitleTerminal -> findTitle(picture, mark) ?: find(picture, MenuMark.OpenNews)
 
         mark.isTitle -> findTitle(picture, mark)
 

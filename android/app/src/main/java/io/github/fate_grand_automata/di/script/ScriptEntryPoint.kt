@@ -13,9 +13,11 @@ import io.github.fate_grand_automata.scripts.entrypoints.AutoSkillUpgrade
 import io.github.fate_grand_automata.scripts.entrypoints.SupportImageMaker
 import io.github.fate_grand_automata.scripts.fgagent.AiBattle
 import io.github.fate_grand_automata.scripts.fgagent.AiDaily
+import io.github.fate_grand_automata.scripts.fgagent.AiFarm
 import io.github.fate_grand_automata.scripts.fgagent.AiFreeQuests
 import io.github.fate_grand_automata.scripts.fgagent.AiInterludes
 import io.github.fate_grand_automata.scripts.fgagent.AiStory
+import io.github.fate_grand_automata.scripts.fgagent.LostScreen
 import io.github.fate_grand_automata.scripts.fgagent.account.AiAccount
 import io.github.fate_grand_automata.scripts.fgagent.party.AiParty
 import io.github.fate_grand_automata.scripts.models.SkillUpgradeState
@@ -27,6 +29,7 @@ import io.github.lib_automata.ScreenshotManager
 interface ScriptEntryPoint {
     fun battle(): AutoBattle
     fun aiBattle(): AiBattle
+    fun aiFarm(): AiFarm
     fun aiStory(): AiStory
     fun aiFreeQuests(): AiFreeQuests
     fun aiInterludes(): AiInterludes
@@ -44,6 +47,8 @@ interface ScriptEntryPoint {
     fun skill(): AutoSkillUpgrade
 
     fun autoDetect(): AutoDetect
+
+    fun lostScreen(): LostScreen
 
     /** Shared by auto-detection, the skill launcher and [AutoSkillUpgrade] within one run. */
     fun skillUpgradeState(): SkillUpgradeState

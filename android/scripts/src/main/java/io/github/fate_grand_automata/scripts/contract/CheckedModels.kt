@@ -91,11 +91,16 @@ class CheckedModels @Inject constructor(private val models: Models) : AutoClosea
 
         return when (step) {
             NextStep.Fight -> true
+
             // At its highest level it needs an ascension first
             is NextStep.RaiseLevel -> mayRaise && owned(step.servant)?.let { it.level < it.maxLevel } == true
+
             is NextStep.Ascend -> mayUseMaterials && owned(step.servant) != null
-            is NextStep.RaiseSkill -> mayUseMaterials &&
-                owned(step.servant)?.let { step.skill in openSkills(it.skills, it.lockedSkills) } == true
+
+            is NextStep.RaiseSkill ->
+                mayUseMaterials &&
+                    owned(step.servant)?.let { step.skill in openSkills(it.skills, it.lockedSkills) } == true
+
             is NextStep.Farm -> isLost && if (step.kind == DailyQuest.Kind.Training) {
                 // The whole list is scrolled through for each of them
                 mayUseMaterials &&
@@ -104,7 +109,9 @@ class CheckedModels @Inject constructor(private val models: Models) : AutoClosea
             } else {
                 mayRaise && step.classes.isEmpty()
             }
+
             is NextStep.Summon -> isLost && summon != null && step.banner == null
+
             is NextStep.GiveUp -> isLost
         }
     }

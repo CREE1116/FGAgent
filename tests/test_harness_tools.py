@@ -18,7 +18,7 @@ from harness.client import BridgeClient
 from harness.daily_quests import Quest
 from harness.config import BridgeConfig, load_config
 from harness.formation import open_party_slot, select_mystic_code, switch_party_preset
-from harness.party_setup import Member
+from harness.party_plan import Member
 from harness.geometry import Geometry, Point
 from harness.locations import Locations
 from harness.mcp_server import McpServer

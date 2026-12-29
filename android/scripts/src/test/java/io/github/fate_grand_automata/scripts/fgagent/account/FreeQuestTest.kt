@@ -530,6 +530,8 @@ class FreeQuestTest {
             .filter { AccountSamples.readers.menus.find(AccountSamples.picture(file), it) != null }
 
         assertEquals(listOf(MenuMark.TitleTerminal), marks("free_quests-06.png"))
+        // The points for the rewards of an event are where the title was
+        assertEquals(listOf(MenuMark.TitleTerminal), marks("terminal-event-00.png"))
         assertEquals(listOf(MenuMark.CloseList), marks("free_quests-02.png"))
         assertEquals(listOf(MenuMark.ToTerminal), marks("free_quests-00.png"))
     }

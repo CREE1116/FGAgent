@@ -11,6 +11,7 @@ import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountScan
+import io.github.fate_grand_automata.scripts.fgagent.account.ScanMemory
 import io.github.fate_grand_automata.scripts.fgagent.account.UnclearCard
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyMember
 import io.github.fate_grand_automata.scripts.fgagent.party.SeenParty
@@ -57,6 +58,13 @@ class AndroidAccountFiles @Inject constructor(
     @Volatile
     var changes = 0
         private set
+
+    private var remembered: Pair<File, ScanMemory>? = null
+
+    /** Each account has its own. */
+    override val memory
+        @Synchronized get() = remembered?.takeIf { it.first == book.folder }?.second
+            ?: ScanMemory().also { remembered = book.folder to it }
 
     val exists get() = file.isFile
 

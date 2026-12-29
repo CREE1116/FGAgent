@@ -38,12 +38,40 @@ class AccountReaders(
     /** The QP on one of the screens of the Enhance menu */
     fun qp(picture: MenuPicture) = enhance.qp(picture)?.let { items.count(picture, it.x, it.y, QP_SIZE) }
 
+    /**
+     * The first number of "371 / 900" on a [tab] of the Spirit Origin List. The text is in the middle, so the place of the number
+     * depends on how long it is.
+     */
+    internal fun total(picture: MenuPicture, tab: Point): Int? {
+        val left = picture.stage.x(tab)
+        fun number(x: Double) = items.count(picture, left + x, tab.y + TAB_NUMBER_Y, QP_SIZE, picture.whites)
+
+        return (1..4).firstNotNullOfOrNull { digits ->
+            TAB_SHIFTS.firstNotNullOfOrNull { shift ->
+                val more = (digits - 3) * TAB_DIGIT / 2 + shift
+                val total = number(TAB_TOTAL + more)?.takeIf { it.toString().length == digits }
+                val most = total?.let { number(TAB_MOST + more) }
+
+                total?.takeIf { most != null && most >= it }
+            }
+        }
+    }
+
     /** What the skill or the ascension on the screen takes */
     fun neededQp(picture: MenuPicture) = enhance.neededQp(picture)?.let { items.count(picture, it.x, it.y, QP_SIZE) }
 
     companion object {
         /** How much smaller its digits are than in the list of items */
         private const val QP_SIZE = 1.23
+
+        // The last digits of both numbers, right of the middle of the tab, if the first has three digits
+        private const val TAB_NUMBER_Y = 21.5
+        private const val TAB_TOTAL = -23.5
+        private const val TAB_MOST = 58.5
+        private const val TAB_DIGIT = 16.5
+
+        /** The game puts the text on whole pixels */
+        private val TAB_SHIFTS = listOf(0.0, -1.5, 1.5, -3.0, 3.0)
 
         /**
          * @param pictures all in a folder for the Korean server, in gray
@@ -87,12 +115,14 @@ class AccountReaders(
  *
  * @param saved the account that will be updated
  * @param report hears what is being read now
+ * @param memory has the lists of servants that were read by a scan that was stopped
  */
 open class AccountWalk(
     screen: MenuScreen,
     protected val readers: AccountReaders,
     private val saved: Account,
     private val report: ScanReport,
+    private val memory: ScanMemory = ScanMemory(),
 ) : MenuWalk(screen, readers.menus) {
     override val closesDialogs = true
 
@@ -284,6 +314,9 @@ open class AccountWalk(
         servants: Int? = null,
         isEnough: ((List<ListPage>) -> Boolean)? = null,
     ): List<ListPage> {
+        val early = EarlyReading {
+            if (cards == null) readers.lists.read(it, layout) else readers.lists.read(it, layout, cards)
+        }
         val reader = PageReader(
             screen,
             layout,
@@ -292,11 +325,10 @@ open class AccountWalk(
             servants = servants,
             ::uncover,
             look = { picture, tile -> readers.lists.look(picture, layout, tile) },
-        ) {
-            if (cards == null) readers.lists.read(it, layout) else readers.lists.read(it, layout, cards)
-        }
+            read = early::of,
+        )
         report.restart()
-        ListScroller(screen, readers.lists, layout, ::uncover).forEachPage { firstRow, picture ->
+        ListScroller(screen, readers.lists, layout, ::uncover, early::begin).forEachPage { firstRow, picture ->
             val took = measureTimeMillis { reader.add(firstRow, picture) }
             val share = when {
                 expected != null -> reader.cards / expected.coerceAtLeast(1).toDouble()
@@ -327,6 +359,26 @@ open class AccountWalk(
     }
 
     /**
+     * All cards of the open tab of the Spirit Origin List. Rows of embers look the same, so a row can be missed or read twice. The
+     * game says on the tab how many cards there are.
+     *
+     * @throws ScanException if it was another number twice, for example because the player has set a filter
+     */
+    private fun wholeTab(tab: Point, cards: CardBook? = null): Cards {
+        var size = 0
+        var total = 0
+        repeat(TAB_READS) {
+            val seen = collect(pages(ListLayout.Origins, cards), ListLayout.Origins)
+            size = seen.size
+            total = steady { readers.total(it, tab) } ?: return seen.also { report.note("게임에 적힌 카드 수를 읽지 못했습니다") }
+            if (size == total) return seen
+            report.note("${size}장을 읽었는데 게임에는 ${total}장이 있습니다")
+        }
+
+        throw ScanException("$size cards were read, but the game has $total. Is a filter on?")
+    }
+
+    /**
      * All cards of the open list. It may be in any order, and the cards show what they are sorted by: a date or the ATK instead
      * of the level. So the order can't stay as it is.
      */
@@ -336,8 +388,13 @@ open class AccountWalk(
         cards: CardBook? = null,
         places: SortPlaces = sortPlaces(title),
     ) = sorted(title, places.keys.first(), first = null, places) {
-        collect(pages(layout, cards), layout)
-            .answered(if (cards == null) AccountPart.Servants else AccountPart.CraftEssences)
+        val seen = if (title == TitleOrigins) {
+            wholeTab(if (cards == null) SERVANT_TAB else CE_TAB, cards)
+        } else {
+            collect(pages(layout, cards), layout)
+        }
+
+        seen.answered(if (cards == null) AccountPart.Servants else AccountPart.CraftEssences)
     }
 
     /** The cards of the open list that are above level 1, or NP level 1 */
@@ -396,38 +453,64 @@ open class AccountWalk(
         return saved.with(ServantChanges(newest, bySkill, byAppend, byNp))
     }
 
-    /** All servants */
+    /** All servants. A list that a stopped scan has read is not even opened. */
     fun servants(): Account {
-        toOrigins()
-        openTab(SERVANT_TAB)
-        val byLevel = originsSorted(BY_LEVEL, SortedByLevel) {
-            report.begin("서번트 레벨, 재료")
-            collect(pages(ListLayout.Origins), ListLayout.Origins).answered()
+        val byLevel = once("서번트 레벨, 재료") { name ->
+            openServantTab()
+            originsSorted(BY_LEVEL, SortedByLevel) {
+                report.begin(name)
+                wholeTab(SERVANT_TAB).answered()
+            }
         }
         check(byLevel)
-        val byNp = originsSorted(BY_NP, SortedByNp) {
-            report.begin("서번트 보구 단계")
-            val servants = byLevel.values.count { !it.isMaterial }
-            val pages = pages(ListLayout.Origins, expected = servants, servants = servants) {
-                it.last().tiles.all { tile -> tile.isMaterial || tile.card == null }
+        val byNp = once("서번트 보구 단계") { name ->
+            openServantTab()
+            originsSorted(BY_NP, SortedByNp) {
+                report.begin(name)
+                val servants = byLevel.values.count { !it.isMaterial }
+                val pages = pages(ListLayout.Origins, expected = servants, servants = servants) {
+                    it.last().tiles.all { tile -> tile.isMaterial || tile.card == null }
+                }
+                collect(pages, ListLayout.Origins, servantsOnly = true).answered()
             }
-            collect(pages, ListLayout.Origins, servantsOnly = true).answered()
         }
 
-        toMenu(TitleEnhance, ENHANCE)
-        enter(EntrySkills, TitleSkills)
-        openServants(TitleSkills, ListLayout.Skills)
-        report.begin("서번트 스킬")
-        val newest = newest(emptyList(), NEWEST)
-        val bySkill = all(TitleSkills, ListLayout.Skills)
-        toMenu(TitleEnhance, ENHANCE)
-        enter(EntryAppends, TitleAppends)
-        openServants(TitleAppends, ListLayout.Appends)
-        report.begin("서번트 어펜드 스킬")
-        val byAppend = all(TitleAppends, ListLayout.Appends)
+        // Two orders of one list. They are read again together.
+        var newest = memory.list(NEWEST_LIST).orEmpty()
+        val bySkill = once("서번트 스킬") { name ->
+            toMenu(TitleEnhance, ENHANCE)
+            enter(EntrySkills, TitleSkills)
+            openServants(TitleSkills, ListLayout.Skills)
+            report.begin(name)
+            newest = newest(emptyList(), NEWEST).also { memory.add(NEWEST_LIST, it) }
+            all(TitleSkills, ListLayout.Skills)
+        }
+        val byAppend = once("서번트 어펜드 스킬") { name ->
+            toMenu(TitleEnhance, ENHANCE)
+            enter(EntryAppends, TitleAppends)
+            openServants(TitleAppends, ListLayout.Appends)
+            report.begin(name)
+            all(TitleAppends, ListLayout.Appends)
+        }
         toMenu(TitleEnhance, ENHANCE)
 
         return saved.with(ServantLists(byLevel, byNp, bySkill, byAppend, newest))
+    }
+
+    private fun openServantTab() {
+        toOrigins()
+        openTab(SERVANT_TAB)
+    }
+
+    /** @param read begins the report on the list with its [name], once the list is open */
+    private fun once(name: String, read: (String) -> Cards): Cards {
+        memory.list(name)?.let { cards ->
+            report.skip(name)
+
+            return cards
+        }
+
+        return read(name).also { memory.add(name, it) }
     }
 
     /** Only the list by level, for the embers. The quests for them and most summons change nothing else. */
@@ -436,7 +519,7 @@ open class AccountWalk(
         openTab(SERVANT_TAB)
         val cards = originsSorted(BY_LEVEL, SortedByLevel) {
             report.begin("강화 재료")
-            collect(pages(ListLayout.Origins), ListLayout.Origins)
+            wholeTab(SERVANT_TAB)
         }
         check(cards)
 
@@ -491,6 +574,8 @@ open class AccountWalk(
         /** Where the plus is, on a screen without a servant */
         val NO_SERVANT = Point(296, 610)
         private const val SIZE_LOOKS = 3
+        private const val TAB_READS = 2
+        private const val NEWEST_LIST = "newest"
 
         private val MY_ROOM = Point(1713, 895)
 
@@ -534,6 +619,8 @@ internal class ItemScroller(
     private val uncover: (picture: MenuPicture, isList: Boolean) -> Boolean = { _, _ -> false },
     private val onRead: (items: Int, share: Double?) -> Unit = { _, _ -> },
 ) {
+    private val early = EarlyReading(reader::read)
+
     private class Look(val picture: MenuPicture, val cards: List<Point>, val bar: IntRange?) {
         fun isSame(other: Look) = cards.size == other.cards.size && isNear(bar?.first, other.bar?.first) &&
             cards.zip(other.cards).all { (a, b) -> a.x == b.x && isNear(a.y, b.y) } &&
@@ -567,14 +654,17 @@ internal class ItemScroller(
 
     private fun look(): Look {
         var before = emptyList<Point>()
+        var first: MenuPicture? = null
         repeat(SETTLE_LOOKS) {
-            val picture = screen.look()
-            val cards = reader.cards(picture)
-            if (uncover(picture, cards.isNotEmpty())) {
+            val now = screen.look()
+            val cards = reader.cards(now)
+            if (uncover(now, cards.isNotEmpty())) {
                 before = emptyList()
                 return@repeat
             }
             if (cards.isNotEmpty() && cards == before) {
+                // The first of the two, because it is already being read
+                val picture = first ?: now
                 val shift = picture.stage.shift(Side.Middle)
                 val bar = picture.barHandle(
                     BAR_X.first + shift..BAR_X.last + shift,
@@ -584,6 +674,8 @@ internal class ItemScroller(
                 return Look(picture, cards, bar)
             }
             before = cards
+            first = now
+            if (cards.isNotEmpty()) early.begin(now)
             screen.wait(SETTLE_WAIT)
         }
 
@@ -665,7 +757,7 @@ internal class ItemScroller(
 
     fun items(): List<ItemCard> {
         var look = toTop()
-        var items = reader.read(look.picture)
+        var items = early.of(look.picture)
         var ignored = 0
         var skips = 0
         var hasMoved = false
@@ -694,13 +786,13 @@ internal class ItemScroller(
                 if (now.isSame(look)) return@repeat
                 ignored = 0
                 look = now
-                join(items, reader.read(look.picture))?.let { items = it }
+                join(items, early.of(look.picture))?.let { items = it }
                 return@repeat
             }
             ignored = 0
             hasMoved = true
             look = next
-            val longer = join(items, reader.read(look.picture))
+            val longer = join(items, early.of(look.picture))
             isTooFar = longer == null
             if (longer == null && ++skips > MAX_SKIPS) throw ScanException("Some items were skipped while scrolling")
             items = longer ?: items

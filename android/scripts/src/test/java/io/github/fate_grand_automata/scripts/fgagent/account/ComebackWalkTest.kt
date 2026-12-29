@@ -18,7 +18,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 
-/** The ways that the app takes after a lost battle, on drawn screens and with real ones from FGAgent (`port_account comeback`) */
+/** The ways that the app takes after a lost battle, on drawn screens and with real ones from FGAgent (`compare_account comeback`) */
 class ComebackWalkTest {
     private val reader by lazy { DailyQuestReader(AccountSamples.pictures("daily")) }
 

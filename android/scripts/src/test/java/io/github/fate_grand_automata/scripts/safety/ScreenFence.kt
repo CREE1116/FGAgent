@@ -23,6 +23,7 @@ private val PICTURES by lazy {
         Images.Withdraw to "Kr/withdraw.png",
         Images.Retry to "Kr/retry.png",
         Images.Stamina to "En/stamina.png",
+        Images.LoadingTips to "En/loading_tips.png",
     ).mapValues { (_, file) -> BattleSamples.asset(file) }
 }
 
@@ -47,24 +48,25 @@ internal class ScreenFence(private val screen: MenuScreen) {
     fun check(x: Int, y: Int) = fence.check(Location(x.toScript(), y.toScript()))
 
     private fun Int.toScript() = (this * 4 / 3.0).roundToInt()
+}
 
-    private fun Pixels.find(image: Images, place: Region): Seen? {
-        // The pictures are for a screen 720 pixels high
-        val scale = height / 720.0
-        val part = GrayImage.of(
-            this,
-            (place.x / 2 * scale).roundToInt(),
-            (place.y / 2 * scale).roundToInt(),
-            (place.width / 2 * scale).roundToInt(),
-            (place.height / 2 * scale).roundToInt(),
-        ).resizeArea(place.width / 2, place.height / 2)
-        val picture = GrayImage.of(PICTURES.getValue(image))
-        val at = picture.findFast(part)?.takeIf { it.score >= if (image == Images.Stamina) 0.7 else 0.8 } ?: return null
-        val found = (0 until picture.height).flatMap { y -> (0 until picture.width).map { x -> part[at.x + x, at.y + y] } }
+/** What the fence sees of this picture on a screen */
+internal fun Pixels.find(image: Images, place: Region): Seen? {
+    // The pictures are for a screen 720 pixels high
+    val scale = height / 720.0
+    val part = GrayImage.of(
+        this,
+        (place.x / 2 * scale).roundToInt(),
+        (place.y / 2 * scale).roundToInt(),
+        (place.width / 2 * scale).roundToInt(),
+        (place.height / 2 * scale).roundToInt(),
+    ).resizeArea(place.width / 2, place.height / 2)
+    val picture = GrayImage.of(PICTURES.getValue(image))
+    val at = picture.findFast(part)?.takeIf { it.score >= if (image == Images.Stamina) 0.7 else 0.8 } ?: return null
+    val found = (0 until picture.height).flatMap { y -> (0 until picture.width).map { x -> part[at.x + x, at.y + y] } }
 
-        return Seen(
-            Region(place.x + at.x * 2, place.y + at.y * 2, picture.width * 2, picture.height * 2),
-            found.average() / picture.mean(),
-        )
-    }
+    return Seen(
+        Region(place.x + at.x * 2, place.y + at.y * 2, picture.width * 2, picture.height * 2),
+        found.average() / picture.mean(),
+    )
 }

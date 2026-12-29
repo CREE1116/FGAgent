@@ -110,8 +110,10 @@ data class Account(
     /** Only then is it enough to read what changed. */
     val isComplete get() = AccountPart.Servants in readAt
 
-    /** What the party screen shows of an own servant, `null` if the account doesn't have it */
-    fun levels(servant: Int) = servants.firstOrNull { it.number == servant }?.let { ServantLevels(it.skills, it.np) }
+    /** What a battle needs to know about an own servant, `null` if the account doesn't have it */
+    fun levels(servant: Int) = servants.firstOrNull { it.number == servant }?.let {
+        ServantLevels(it.skills, it.np, append2 = it.appends.getOrNull(1), append5 = it.appends.getOrNull(4))
+    }
 
     /** Whether there is a servant who is new, or has something higher than [before] */
     fun isStrongerThan(before: Account): Boolean {

@@ -11,7 +11,7 @@ FGO 스토리를 스스로 미는 휴대폰 앱입니다. PC 없이 휴대폰 �
 |---|---|
 | `scripts/.../scripts/fgagent`, `hud`, `safety` | 하네스에서 옮긴 것: 화면 읽기, 스토리, 파티, 계정, 안전 규칙 |
 | `scripts/.../scripts/ai` | 모델에 넣을 값 계산과 ONNX 실행 |
-| `app` | 앱 화면(`harness/ui`와 같은 파일), 오버레이, 안드로이드 연결 |
+| `app` | 앱 화면(`assets/laplace`, PC 화면도 씀), 오버레이, 안드로이드 연결 |
 | 나머지 `scripts`, `libautomata`, `prefs` | 대부분 FGA 코드 |
 
 ## 새 서번트가 나왔을 때: 초상화 다시 만들기

@@ -108,6 +108,17 @@ class ListScrollTest {
         }
     }
 
+    /** It was so on an account with 21 equal rows of embers. The bar had gone by 24 pixels of 13.8 each. */
+    @Test
+    fun `the scroll bar knows better than rows that look the same`() {
+        val byBar = 8446.8 + 24 * 13.8
+
+        assertEquals(null, ListScroller.choose(listOf(8446.8 + 117.6), 8446.8 + 357, byBar))
+        assertEquals(8787.8, ListScroller.choose(listOf(8564.4, 8787.8, 9011.4), 8446.8 + 357, byBar))
+        // Without a bar there is nothing better
+        assertEquals(8564.4, ListScroller.choose(listOf(8564.4), 8446.8 + 357, null))
+    }
+
     /** A new account has a few servants and then nothing but embers, and the first swipe already ends at the bottom. */
     @Test
     fun `the length of the handle tells the rows of a short list`() {

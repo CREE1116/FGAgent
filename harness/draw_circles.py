@@ -1,6 +1,7 @@
-"""Draws the summoning circles at the top of the settings (`harness/ui/circle-*.webp`), which mesh like the wheels of a clock.
+"""Draws the summoning circles at the top of the settings (`circle-*.webp` of the app),
+which mesh like the wheels of a clock.
 
-    python -m harness.draw_circles        # then python -m harness.port_ui android/app/src/main/assets/laplace
+    python -m harness.draw_circles
 
 They are pictures and not SVG because of their light: every line glows, and fades out around its circle. Each circle is a file
 of its own, as the page turns them. Files that differ between the looks end in -2 (light) and -1 (dark), as in `draw_ui.py`.
@@ -14,7 +15,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-UI = Path(__file__).with_name("ui")
+UI = Path(__file__).parents[1] / "android/app/src/main/assets/laplace"
 SHARP = 3  # pixels of the file for one of the page, enough for a phone
 FINE = 3  # pixels that are drawn for one of the file
 AROUND = 12  # room for the light around a circle

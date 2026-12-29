@@ -131,6 +131,8 @@ class PreferencesImpl @Inject constructor(val prefs: PrefsCore, private val comp
         override var fillsWeekly by prefs.fillsWeeklyMissions
     }
 
+    override var battleTimes by prefs.battleTimes
+
     override var receivesMissionRewards by prefs.receivesMissionRewards
 
     override val waitBeforeTurn by prefs.waitBeforeTurn.map { it.milliseconds }

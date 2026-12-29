@@ -24,11 +24,20 @@ data class ServantLevels(
     /** 1 for a skill that is still locked */
     val skills: List<Int>? = null,
     val np: Int? = null,
+    /** Of the second and the fifth append skill, 0 = locked. Only the account knows them. */
+    val append2: Int? = null,
+    val append5: Int? = null,
 ) {
+    /** Whether everything is known that the party screen shows */
     val isComplete get() = skills != null && np != null
 
     /** What this one doesn't know comes from [other]. */
-    fun orElse(other: ServantLevels?) = ServantLevels(skills ?: other?.skills, np ?: other?.np)
+    fun orElse(other: ServantLevels?) = ServantLevels(
+        skills ?: other?.skills,
+        np ?: other?.np,
+        append2 ?: other?.append2,
+        append5 ?: other?.append5,
+    )
 
     companion object {
         // Skills are unlocked in this order

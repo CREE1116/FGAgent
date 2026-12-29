@@ -196,6 +196,53 @@ class BattleMemoryTest {
         assertEquals(listOf(0.0, 90.0, 100.0), memory.turn().front.map { it!!.np })
     }
 
+    /** Every skill of these two takes at least 5 turns */
+    private fun withAppends(append2: Int, append5: Int) = BattleMemory(
+        BattlePlan(
+            BattleSetup(listOf("2", "17"), append2 = listOf(append2), append5 = listOf(append5)),
+            tables,
+        ),
+    )
+
+    @Test
+    fun theSecondAppendSkillGivesNpAtTheStart() {
+        battle.allyNp = listOf(null, null, null)
+        for ((level, np) in listOf(0 to 0.0, 1 to 10.0, 9 to 18.0, 10 to 20.0)) {
+            val memory = withAppends(level, 0)
+            assertEquals(listOf(np, 0.0), memory.turn().front.take(2).map { it!!.np }, "level $level")
+            // It was used up by now, or nobody knows
+            assertEquals(0.0, memory.turn().front[0]!!.np)
+        }
+    }
+
+    @Test
+    fun theFifthAppendSkillShortensTheFirstCooldowns() {
+        for ((level, reloads) in listOf(0 to 0, 1 to 1, 5 to 1, 6 to 2, 9 to 2, 10 to 3)) {
+            val memory = withAppends(0, level)
+            val full = memory.turn().front[0]!!.servant.skills.map { it.cooldown(10) }
+            for (skill in 0..2) memory.skillUsed(0, skill, isRefused = false)
+
+            assertEquals(
+                full.mapIndexed { skill, turns -> if (skill < reloads) turns - 1 else turns },
+                memory.state(hand).front[0]!!.cooldowns,
+                "level $level",
+            )
+            // Each skill only once
+            memory.skillUsed(0, 0, isRefused = false)
+            assertEquals(full[0], memory.state(hand).front[0]!!.cooldowns[0], "level $level")
+        }
+    }
+
+    @Test
+    fun aSkillThatWasUsedBeforeHadItsShorterCooldown() {
+        val memory = withAppends(0, 1)
+        battle.onCooldown += 0 to 0
+        val full = memory.turn().front[0]!!.servant.skills.map { it.cooldown(10) }
+        memory.skillUsed(0, 1, isRefused = false)
+
+        assertEquals(full[1], memory.state(hand).front[0]!!.cooldowns[1])
+    }
+
     @Test
     fun hpIsMeasuredAgainstTheFirstLook() {
         val memory = memory()

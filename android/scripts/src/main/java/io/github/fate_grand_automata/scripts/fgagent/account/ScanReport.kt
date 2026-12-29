@@ -53,6 +53,17 @@ class ScanReport(
         say(list)
     }
 
+    /** The next list was already read by the scan before this one. */
+    @Synchronized
+    fun skip(what: String) {
+        step++
+        say("${if (steps > 1) "$step/$steps " else ""}$what: 조금 전에 읽었습니다")
+        isBetween = true
+    }
+
+    /** Something worth knowing about the open list, for the log */
+    fun note(text: String) = say("${list.ifEmpty { title }}: $text")
+
     /** The same list again, from its top */
     @Synchronized
     fun restart() {

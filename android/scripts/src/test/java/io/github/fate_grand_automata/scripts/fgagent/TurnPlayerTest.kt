@@ -78,11 +78,8 @@ class TurnPlayerTest {
     private fun player(policy: PolicyInference, setup: BattleSetup = party, story: List<StoryBattle> = emptyList()) =
         player(modelsWith(policy), setup, story)
 
-    private fun player(
-        models: Models,
-        setup: BattleSetup = party,
-        story: List<StoryBattle> = emptyList(),
-    ) = TurnPlayer(BattlePlan(setup, tables), CheckedModels(models), battle, story) { log += it }
+    private fun player(models: Models, setup: BattleSetup = party, story: List<StoryBattle> = emptyList()) =
+        TurnPlayer(BattlePlan(setup, tables), CheckedModels(models), battle, story) { log += it }
 
     @Test
     fun skillsThenCards() {

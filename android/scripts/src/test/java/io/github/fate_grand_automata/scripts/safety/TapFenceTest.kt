@@ -348,10 +348,17 @@ class TapFenceTest {
         assertEquals(1, Regex("""\(swiper: FencedSwiper\): Swiper\b""").findAll(module).count())
         assertEquals(
             setOf(
-                "Clicker.kt", "Swiper.kt", "GestureService.kt",
-                "AccessibilityGestures.kt", "ShizukuGestures.kt", "OverlayButton.kt", "ScriptsModule.kt",
+                "Clicker.kt",
+                "Swiper.kt",
+                "GestureService.kt",
+                "AccessibilityGestures.kt",
+                "ShizukuGestures.kt",
+                "OverlayButton.kt",
+                "ScriptsModule.kt",
             ),
-            sources.filter { "GestureService" in it.readText().replace("AccessibilityService", "") }.map { it.name }.toSet(),
+            sources.filter {
+                "GestureService" in it.readText().replace("AccessibilityService", "")
+            }.map { it.name }.toSet(),
         )
         assertEquals(
             setOf("Clicker.kt", "Swiper.kt", "TapFence.kt"),

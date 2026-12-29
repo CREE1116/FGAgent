@@ -1,6 +1,7 @@
 """Reads what a run of the app has written into its log, and tells what looks wrong in it.
 
-It takes the output of `adb logcat` or the lines of "실행 기록" in the settings of the app. Some checks know a certain mistake. Others
+It takes the output of `adb logcat`, the lines of "실행 기록" in the settings of the app, or `run.log` of the app, which is in
+`Android/data/<app>/files/fgagent/log` on the phone. Some checks know a certain mistake. Others
 only see that something is out of the ordinary, such as a long silence or the same line again and again, so that also a mistake that
 nobody has thought of shows up.
 """
@@ -24,7 +25,7 @@ NEAR = 0.5  # points of a party that is not worth a change
 SURE = 90  # % expected, so that a defeat says that the forecast is wrong
 
 _LOGCAT = re.compile(r"^(?:\d{4}-)?(\d\d-\d\d \d\d:\d\d:\d\d\.\d+)\s+\S*[VDIWEF]/([\w$.]+)\s*\(\s*(\d+)\): (.*)$")
-_APP = re.compile(r"^(\d\d:\d\d:\d\d) (.*)$")
+_APP = re.compile(r"^(?:\d{4}-\d\d-\d\d )?(\d\d:\d\d:\d\d) (.*)$")
 _TURN = re.compile(r"^Turn (\d+), wave (\d+)/(\d+) \| (.*)$")
 _MEMBER = re.compile(r"^(\w+) (\d+) NP(\d+) \[([\d, ]+)\]$")
 _BEFORE = re.compile(r"지금 파티는 (\d+)%에 ([\d.]+)점(?:, 새로 짜면 (\d+)%에 ([\d.]+)점)?")

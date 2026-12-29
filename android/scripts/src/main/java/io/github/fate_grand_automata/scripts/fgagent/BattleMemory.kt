@@ -205,6 +205,9 @@ class BattleMemory(private val plan: BattlePlan, private val story: StoryFinder?
         /** This turn. If a tap gets lost, the icon still looks ready, and the model would pick the skill forever. */
         private val used = mutableSetOf<Int>()
 
+        /** Skills whose cooldown was already a turn shorter, thanks to an append skill */
+        private val reloaded = mutableSetOf<Int>()
+
         /** Was in front when a turn ended */
         var hasPlayed = false
 
@@ -231,6 +234,7 @@ class BattleMemory(private val plan: BattlePlan, private val story: StoryFinder?
             if (ready == null) {
                 // Used before we came into this battle, or not unlocked
                 cooldowns[skill] = if (icon.look == null) NEVER_READY else 1
+                if (icon.look != null) reloaded += skill
                 return
             }
 
@@ -242,7 +246,9 @@ class BattleMemory(private val plan: BattlePlan, private val story: StoryFinder?
         }
 
         fun skillUsed(skill: Int, isRefused: Boolean) {
-            cooldowns[skill] = member.cooldown(skill)
+            val cooldown = member.cooldown(skill)
+            val isShorter = !isRefused && cooldown > 1 && reloaded.size < member.reloads && reloaded.add(skill)
+            cooldowns[skill] = if (isShorter) cooldown - 1 else cooldown
             used += skill
             if (isRefused) refused += skill
         }
@@ -257,7 +263,7 @@ class BattleMemory(private val plan: BattlePlan, private val story: StoryFinder?
             return AllyState(
                 servant = servant,
                 hp = hp ?: fullHp,
-                np = (np ?: if (hasPlayed) 0 else craftEssence?.np ?: 0).toDouble(),
+                np = np?.toDouble() ?: if (hasPlayed) 0.0 else member.startingNp,
                 cooldowns = cooldowns.toList(),
                 buffs = member.startingBuffs,
                 craftEssence = craftEssence,

@@ -329,8 +329,7 @@ class ComebackRecordingTest {
             override val isUnderway get() = comeback.isUnderway
             override fun onDefeat(battle: String?) = comeback.onDefeat(battle)
             override fun prepare() = comeback.prepare()
-            override fun onWin(battle: String, isSlow: Boolean) =
-                comeback.grow(battle, turns = if (isSlow) SLOW else 1)
+            override fun onWin(battle: String, isSlow: Boolean) = comeback.grow(battle, turns = if (isSlow) SLOW else 1)
 
             override fun report() = with(comeback) {
                 "$defeats defeats, raised $raised, farmed $farmed, summons $summons and $quartzSummons"
@@ -424,8 +423,7 @@ class ComebackRecordingTest {
 
         val nothing = ComebackRules(maxDefeats = 3, mayRaise = false)
         val materials = ComebackRules(maxDefeats = 3, mayRaise = true, mayUseMaterials = true)
-        fun summons(vararg kinds: SummonKind) =
-            ComebackRules(maxDefeats = 3, mayRaise = true, summons = kinds.toList())
+        fun summons(vararg kinds: SummonKind) = ComebackRules(maxDefeats = 3, mayRaise = true, summons = kinds.toList())
         val points = summons(SummonKind.FriendPoints)
         val saintQuartz = summons(SummonKind.SaintQuartz)
 
@@ -651,8 +649,7 @@ class ComebackRecordingTest {
             }
         }
 
-        private fun pattern(pixels: Pixels) =
-            mockk<Pattern>(relaxUnitFun = true) { every { pixels() } returns pixels }
+        private fun pattern(pixels: Pixels) = mockk<Pattern>(relaxUnitFun = true) { every { pixels() } returns pixels }
 
         private val accounts = mockk<AccountFiles> {
             every { catalog } returns AccountSamples.catalog

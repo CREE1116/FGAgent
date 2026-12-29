@@ -90,7 +90,9 @@ class TapFence @Inject constructor(
             if (allows(eyes.look(), taps)) return
         }
 
-        throw ForbiddenTapException("Refused to tap ${taps.joinToString()}: it could cost Saint Quartz or Command Spells")
+        throw ForbiddenTapException(
+            "Refused to tap ${taps.joinToString()}: it could cost Saint Quartz or Command Spells",
+        )
     }
 
     private fun allows(find: (Images, Region) -> Seen?, taps: Array<out Location>): Boolean {
@@ -120,7 +122,8 @@ class TapFence @Inject constructor(
         Region(-700, quartz.region.center.y - 140, 1390, 280).xFromCenter()
     }
 
-    private fun around(at: Location, width: Int, height: Int) = Region(at.x - width / 2, at.y - height / 2, width, height)
+    private fun around(at: Location, width: Int, height: Int) =
+        Region(at.x - width / 2, at.y - height / 2, width, height)
 
     private operator fun Region.contains(at: Location) = at.x in x until right && at.y in y until bottom
 

@@ -52,7 +52,8 @@ from .materials import Cost
 from .menus import SECTIONS, MenuStep
 from .navigator import RECOMMEND_TIMEOUT_S, Navigator
 from .party_reader import party_support_slot, read_party_from_frames
-from .party_setup import PartyWalk, cost_limit, member
+from .party_plan import cost_limit, member
+from .party_setup import PartyWalk
 from .policy import GuardedDevice, allowed_apples, check_spending
 from .raising import ascend, ascension_price, raise_skill, skill_price
 from .roster_scanner import load_roster

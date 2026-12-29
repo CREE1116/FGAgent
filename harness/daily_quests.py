@@ -13,11 +13,10 @@ import numpy as np
 
 from .account_walk import TERMINAL, MenuWalk
 from .executor import ScreenLost
+from .materials import CLASSES, DAILY_LEVELS as LEVELS
 from .vision import ASSETS, Frame, locations_for, screen_name
 
 KINDS = {"embers": (0, 6), "training": (33, 45), "qp": (14, 30)}  # hue of the banner; training = gems and pieces
-CLASSES = ("saber", "archer", "lancer", "rider", "caster", "assassin", "berserker")
-LEVELS = (5, 10, 25, 40, 60, 80)
 
 # On a screen of 1920x1080, from the upper left corner of a banner at x = 937
 TITLE = slice(1480, 1680)  # part of the title line, whose background has the plain colour

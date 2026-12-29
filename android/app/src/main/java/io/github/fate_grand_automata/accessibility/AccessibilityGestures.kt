@@ -15,6 +15,7 @@ import io.github.lib_automata.Waiter
 import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 import javax.inject.Inject
+import kotlin.system.measureTimeMillis
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -109,11 +110,14 @@ class AccessibilityGestures @Inject constructor(
     override fun swipe(start: Location, end: Location) = runBlocking {
         Timber.d("swipe $start, $end")
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            swipe8(start, end)
-        } else {
-            swipe7(start, end)
+        val took = measureTimeMillis {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                swipe8(start, end)
+            } else {
+                swipe7(start, end)
+            }
         }
+        Timber.d("The swipe took $took ms")
     }
 
     override fun click(location: Location, times: Int) = runBlocking {

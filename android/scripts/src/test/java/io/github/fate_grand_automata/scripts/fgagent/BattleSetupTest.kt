@@ -121,6 +121,20 @@ class BattleSetupTest {
     }
 
     @Test
+    fun appendSkillsStayWithTheirServant() {
+        val party = BattleSetup(listOf("11", "3", "2"), append2 = listOf(1, 2, 3), append5 = listOf(4, 5, 6))
+        val seen = party.with(cards("2", "15", "11"), mapOf(1 to ServantLevels(append2 = 9, append5 = 10)), tables)
+
+        assertEquals(listOf(3, 9, 1), seen.append2)
+        assertEquals(listOf(6, 10, 4), seen.append5)
+        assertEquals(seen, BattleSetup.parse(seen.toJson()))
+        assertEquals(listOf(12.0, 18.0, 10.0), BattlePlan(seen, tables).members.map { it.startingNp })
+        assertEquals(listOf(2, 3, 1), BattlePlan(seen, tables).members.map { it.reloads })
+        // Nobody knows those of a support
+        assertEquals(listOf(1, 2, 0), party.withNewSupport(listOf("11", "3", "15"), tables)!!.append2)
+    }
+
+    @Test
     fun aSetupIsNotNeeded() {
         val seen = BattleSetup(emptyList()).with(cards("mash_base", "351"), emptyMap(), tables)
 

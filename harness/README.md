@@ -370,12 +370,12 @@ FGA처럼 **게임 위에 뜨는 버튼**에서 시작하고 멈춥니다. 계�
 
 `bridge.enabled`, `policy.spend`, `policy.apples`처럼 거의 바꾸지 않는 것은 설정 파일에만 있습니다.
 
-- 화면(`harness/ui/`)은 JSON API(`harness/app.py`의 `App`)만 부릅니다. `App`은 HTTP를 모르므로 다른 껍데기에서도 같은 화면을 쓸 수 있습니다.
+- 화면(`android/app/src/main/assets/laplace/`)은 JSON API(`harness/app.py`의 `App`)만 부릅니다. `App`은 HTTP를 모르므로 다른 껍데기에서도 같은 화면을 쓸 수 있습니다.
 - **시작을 누르면 실제로 터치합니다.** 하네스를 따로 실행한 프로그램으로 돌리며, 한 번에 하나만 돕니다.
 - `bridge.enabled`가 `true`인데 모델 서버가 꺼져 있으면 `server/bridge_server.py`를 함께 켭니다(약 1초). 이때 쓸 모델은 `bridge.model`이고 기본은 v9입니다. 파일만 바꿔 적으면 다른 모델로 싸웁니다. 켜지 못하면 화면에 알리고 정해진 규칙으로 싸웁니다.
   이때는 스킬을 쓰지 않습니다. 이미 켜져 있는 서버는 그대로 쓰고, 앱을 끌 때도 직접 켠 서버만 끕니다.
 - `--lan`은 암호화되지 않습니다. 믿을 수 있는 네트워크에서만 쓰세요. 휴대폰 브라우저의 화면에는 시작 버튼이 없습니다.
-- 휴대폰 앱(Laplace)도 이 화면을 그대로 씁니다. `harness/ui`를 고친 뒤에는 `python -m harness.port_ui android/app/src/main/assets/laplace`로 복사하고 앱을 다시 빌드하세요.
+- 휴대폰 앱(Laplace)과 같은 파일입니다. 고친 뒤에는 앱을 다시 빌드하세요.
 - 휴대폰 앱은 PC와 연결하지 않습니다. 계정은 게임에서 직접 읽고, 파티 추천은 앱에 든 `deck_net.onnx`로 계산합니다. 새 서번트가 나오거나 시뮬레이터, `sheba/deck_net.py`,
   `sheba/deck_builder.py`가 바뀌면 앱이 쓰는 자료를 다시 만들고 앱을 빌드하세요.
 
@@ -384,7 +384,7 @@ FGA처럼 **게임 위에 뜨는 버튼**에서 시작하고 멈춥니다. 계�
 .\.venv\Scripts\python.exe -m harness.port_decks assets android/app/src/main/assets     # 서번트, 예장, 스토리 적의 수치
 ```
 
-- `port_account samples`와 `port_decks samples`는 비교 시험에 쓰는 자료를 만듭니다. 앱이 파이썬과 같은 값을 내는지 `AccountParityTest`와 `DeckParityTest`가 확인합니다.
+- `compare_account samples`와 `port_decks samples`는 비교 시험에 쓰는 자료를 만듭니다. 앱이 파이썬과 같은 값을 내는지 `AccountParityTest`와 `DeckParityTest`가 확인합니다.
 - `port_growth android/scripts/src/test/resources/growth`는 트리스메기스투스용 비교 자료를 만들고, `GrowthParityTest`가 확인합니다.
 
 ### 딜레이

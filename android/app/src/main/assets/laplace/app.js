@@ -1,8 +1,8 @@
 // What is done between games: the account, mock battles and settings. Runs start from the button over the game
-// (harness/overlay.py). Everything the screens show and do goes through the JSON API of harness/app.py.
+// of the app. LaplaceApi.kt answers the calls of the screens, and `state.phone` has what only a phone needs: permissions, and
+// the switch for the button over the game.
 //
-// The Android app shows the same pages. There, LaplaceApi.kt answers the calls, and `state.phone` has what only a phone
-// needs: permissions, and the switch for the button over the game. After a change: python -m harness.port_ui
+// The window on the PC shows these same files. There, harness/app.py answers the calls.
 
 // -- helpers ------------------------------------------------------------------------------------
 const $ = (id) => document.getElementById(id);

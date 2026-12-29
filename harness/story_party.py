@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from .party_cards import PartyMember
-from .party_setup import Member, ce_number, cost_limit, member, staying
+from .party_plan import Member, ce_number, cost_limit, member, staying
 from .roster_scanner import PARTY_OUTDATED, load_roster, remember
 from .spirit_list import default_matcher
 from .story_battles import StoryBattle
