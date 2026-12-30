@@ -32,10 +32,7 @@ import kotlin.math.sign
  * Maintains a 16 KB (1 x 4 x 32 x 32) associative GDN memory matrix across battle turns and automatically resets it
  * whenever a new battle starts (turn 1, wave 1, no selected cards after a later turn/wave).
  */
-class ChaldeasV2Policy(
-    model: ByteArray,
-    private val lookup: V2Lookup,
-) : PolicyInference {
+class ChaldeasV2Policy(model: ByteArray, private val lookup: V2Lookup) : PolicyInference {
     private val environment = OrtEnvironment.getEnvironment()
     private val session = OrtSession.SessionOptions().use { options ->
         options.setIntraOpNumThreads(2)
@@ -80,65 +77,61 @@ class ChaldeasV2Policy(
         )
     }
 
-    private fun scoreAction(
-        action: AiAction,
-        state: AiBattleState,
-        legal: List<AiAction>,
-        logits: FloatArray,
-    ): Float = when (action) {
-        is AiAction.ServantSkill -> {
-            val idx = 336 + action.servantIdx.coerceIn(0, 2) * 27 +
-                action.skillIdx.coerceIn(0, 2) * 9 +
-                action.allyTargetIdx.coerceIn(0, 2) * 3
-            logits[idx]
-        }
-
-        is AiAction.MasterSkill -> {
-            val idx = 417 + action.skillIdx.coerceIn(0, 2) * 9 +
-                action.allyTargetIdx.coerceIn(0, 2) * 3
-            logits[idx]
-        }
-
-        is AiAction.OrderChange -> {
-            val ocSlot = (state.mysticCode?.orderChangeSkill ?: 2).coerceIn(0, 2)
-            val idx = 417 + ocSlot * 9 +
-                action.frontIdx.coerceIn(0, 2) * 3 +
-                action.backIdx.coerceIn(0, 2)
-            logits[idx]
-        }
-
-        is AiAction.SetTarget -> {
-            val idx = 450 + action.enemyIdx.coerceIn(0, 5)
-            logits[idx]
-        }
-
-        is AiAction.CommandCard, is AiAction.NoblePhantasm -> {
-            val slot = cardSlotOf(action)
-            val picked = state.selected.map(::pickedSlotOf)
-            val allowed = buildSet {
-                addAll(picked)
-                for (a in legal) {
-                    if (a is AiAction.CommandCard || a is AiAction.NoblePhantasm) add(cardSlotOf(a))
-                }
+    private fun scoreAction(action: AiAction, state: AiBattleState, legal: List<AiAction>, logits: FloatArray): Float =
+        when (action) {
+            is AiAction.ServantSkill -> {
+                val idx = 336 + action.servantIdx.coerceIn(0, 2) * 27 +
+                    action.skillIdx.coerceIn(0, 2) * 9 +
+                    action.allyTargetIdx.coerceIn(0, 2) * 3
+                logits[idx]
             }
-            var best = Float.NEGATIVE_INFINITY
-            val triples = lookup.triples
-            for (i in triples.indices) {
-                val t = triples[i]
-                val t0 = t[0]
-                val t1 = t[1]
-                val t2 = t[2]
-                if (t0 !in allowed || t1 !in allowed || t2 !in allowed) continue
-                val matches = when (picked.size) {
-                    0 -> t0 == slot
-                    1 -> t0 == picked[0] && t1 == slot
-                    else -> t0 == picked[0] && t1 == picked[1] && t2 == slot
-                }
-                if (matches && logits[i] > best) best = logits[i]
+
+            is AiAction.MasterSkill -> {
+                val idx = 417 + action.skillIdx.coerceIn(0, 2) * 9 +
+                    action.allyTargetIdx.coerceIn(0, 2) * 3
+                logits[idx]
             }
-            if (best == Float.NEGATIVE_INFINITY) -1e6f else best
+
+            is AiAction.OrderChange -> {
+                val ocSlot = (state.mysticCode?.orderChangeSkill ?: 2).coerceIn(0, 2)
+                val idx = 417 + ocSlot * 9 +
+                    action.frontIdx.coerceIn(0, 2) * 3 +
+                    action.backIdx.coerceIn(0, 2)
+                logits[idx]
+            }
+
+            is AiAction.SetTarget -> {
+                val idx = 450 + action.enemyIdx.coerceIn(0, 5)
+                logits[idx]
+            }
+
+            is AiAction.CommandCard, is AiAction.NoblePhantasm -> {
+                val slot = cardSlotOf(action)
+                val picked = state.selected.map(::pickedSlotOf)
+                val allowed = buildSet {
+                    addAll(picked)
+                    for (a in legal) {
+                        if (a is AiAction.CommandCard || a is AiAction.NoblePhantasm) add(cardSlotOf(a))
+                    }
+                }
+                var best = Float.NEGATIVE_INFINITY
+                val triples = lookup.triples
+                for (i in triples.indices) {
+                    val t = triples[i]
+                    val t0 = t[0]
+                    val t1 = t[1]
+                    val t2 = t[2]
+                    if (t0 !in allowed || t1 !in allowed || t2 !in allowed) continue
+                    val matches = when (picked.size) {
+                        0 -> t0 == slot
+                        1 -> t0 == picked[0] && t1 == slot
+                        else -> t0 == picked[0] && t1 == picked[1] && t2 == slot
+                    }
+                    if (matches && logits[i] > best) best = logits[i]
+                }
+                if (best == Float.NEGATIVE_INFINITY) -1e6f else best
+            }
         }
-    }
 
     private fun cardSlotOf(action: AiAction): Int = when (action) {
         is AiAction.CommandCard -> action.handIdx.coerceIn(0, 4)
@@ -273,7 +266,9 @@ class ChaldeasV2Policy(
             session.run(tensors, OUTPUTS).use { res ->
                 val outLogits = FloatArray(457).also { (res["logits"].get() as OnnxTensor).floatBuffer.get(it) }
                 val outVal = FloatArray(2).also { (res["value"].get() as OnnxTensor).floatBuffer.get(it) }
-                val outState = FloatArray(GDN_STATE_SIZE).also { (res["state_out"].get() as OnnxTensor).floatBuffer.get(it) }
+                val outState = FloatArray(GDN_STATE_SIZE).also {
+                    (res["state_out"].get() as OnnxTensor).floatBuffer.get(it)
+                }
                 return Triple(outLogits, outVal, outState)
             }
         } finally {
@@ -298,7 +293,9 @@ class ChaldeasV2Policy(
         unitAttr[uIdx] = (info?.attr ?: attrIdOf(ally.servant.attribute)) % 16
 
         val base = uIdx * UNIT_NUMBERS
-        val npReady = ally.np >= 100.0 && ally.buffs.none { it.kind == BuffKind.NP_SEAL || it.kind == BuffKind.STUN || it.kind == BuffKind.CHARM }
+        val npReady =
+            ally.np >= 100.0 &&
+                ally.buffs.none { it.kind == BuffKind.NP_SEAL || it.kind == BuffKind.STUN || it.kind == BuffKind.CHARM }
         val canAct = ally.buffs.none { it.kind == BuffKind.STUN || it.kind == BuffKind.CHARM }
         unitNumbers[base + 0] = small(1f) // exists
         unitNumbers[base + 1] = small(90f) // level
@@ -314,13 +311,19 @@ class ChaldeasV2Policy(
         unitNumbers[base + 13] = small(if (ally.noblePhantasm.features(ally.npLevel)[0] > 0.5f) 1f else 0f)
         for (k in 0 until 3) {
             val cd = ally.cooldowns.getOrElse(k) { 99 }
-            val ready = cd == 0 && ally.buffs.none { it.kind == BuffKind.SKILL_SEAL || it.kind == BuffKind.STUN || it.kind == BuffKind.CHARM }
+            val ready =
+                cd == 0 &&
+                    ally.buffs.none {
+                        it.kind == BuffKind.SKILL_SEAL || it.kind == BuffKind.STUN ||
+                            it.kind == BuffKind.CHARM
+                    }
             unitNumbers[base + 15 + k] = small(cd.toFloat())
             unitNumbers[base + 18 + k] = small(if (ready) 1f else 0f)
             unitNumbers[base + 26 + k] = small(ally.skillLevels.getOrElse(k) { 10 }.toFloat())
         }
         unitNumbers[base + 21] = small(if (ally.buffs.any { it.kind == BuffKind.GUTS }) 1f else 0f)
-        unitNumbers[base + 22] = small(if (ally.buffs.any { it.kind == BuffKind.INVULN || it.kind == BuffKind.SPECIAL_INVULN }) 1f else 0f)
+        unitNumbers[base + 22] =
+            small(if (ally.buffs.any { it.kind == BuffKind.INVULN || it.kind == BuffKind.SPECIAL_INVULN }) 1f else 0f)
         unitNumbers[base + 23] = small(if (ally.buffs.any { it.kind == BuffKind.EVADE }) 1f else 0f)
         unitNumbers[base + 24] = small(ally.buffs.size.toFloat())
         unitNumbers[base + 29] = small(ally.npLevel.toFloat())
@@ -361,20 +364,15 @@ class ChaldeasV2Policy(
         unitNumbers[base + 13] = small(if (foe.npAoe) 1f else 0f)
         unitNumbers[base + 14] = small(foe.breakBarsRemaining.toFloat())
         unitNumbers[base + 21] = small(if (foe.buffs.any { it.kind == BuffKind.GUTS }) 1f else 0f)
-        unitNumbers[base + 22] = small(if (foe.buffs.any { it.kind == BuffKind.INVULN || it.kind == BuffKind.SPECIAL_INVULN }) 1f else 0f)
+        unitNumbers[base + 22] =
+            small(if (foe.buffs.any { it.kind == BuffKind.INVULN || it.kind == BuffKind.SPECIAL_INVULN }) 1f else 0f)
         unitNumbers[base + 23] = small(if (foe.buffs.any { it.kind == BuffKind.EVADE }) 1f else 0f)
         unitNumbers[base + 24] = small(foe.buffs.size.toFloat())
         unitNumbers[base + 25] = small((foe.critRate * 1000.0).toFloat())
         fillBuffs(foe.buffs, uIdx, isEnemy = true, buffs = buffs, buffAmount = buffAmount)
     }
 
-    private fun fillBuffs(
-        list: List<Buff>,
-        uIdx: Int,
-        isEnemy: Boolean,
-        buffs: IntArray,
-        buffAmount: FloatArray,
-    ) {
+    private fun fillBuffs(list: List<Buff>, uIdx: Int, isEnemy: Boolean, buffs: IntArray, buffAmount: FloatArray) {
         val count = minOf(list.size, MAX_BUFFS)
         for (i in 0 until count) {
             val b = list[i]
