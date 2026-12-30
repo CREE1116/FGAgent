@@ -18,14 +18,23 @@ import kotlin.time.Duration.Companion.milliseconds
  * The end is where the bar says so, or where the list comes back to when it was pushed up a little and swiped down again.
  *
  * This is a port of `harness/list_scroll.py` in FGAgent.
+ *
+ * @param onLook gets each picture that may be the next page, before it is certain that the list stands still
  */
 class ListScroller(
     private val screen: MenuScreen,
     private val reader: OriginListReader,
     private val layout: ListLayout,
     private val uncover: (picture: MenuPicture, isList: Boolean) -> Boolean = { _, _ -> false },
+    private val onLook: (MenuPicture) -> Unit = {},
 ) {
-    private class Look(val picture: MenuPicture, val tiles: List<Tile>, val bar: IntRange?) {
+    /** @param first the picture before, on which the list stood still already */
+    private class Look(
+        val picture: MenuPicture,
+        val tiles: List<Tile>,
+        val bar: IntRange?,
+        val first: MenuPicture = picture,
+    ) {
         val top = tiles[0].y
     }
 
@@ -51,8 +60,11 @@ class ListScroller(
                 return@repeat
             }
             val look = if (tiles.isEmpty()) null else Look(picture, tiles, layout.barHandle(picture))
-            if (look != null && before != null && isSame(look, before)) return look
+            // The first of the two pictures is already being read. The list can still be up to two pixels off on it, so it is not the
+            // one to compare with the next page.
+            before?.let { if (look != null && isSame(look, it)) return Look(picture, look.tiles, look.bar, it.picture) }
             before = look
+            if (look != null) onLook(picture)
             screen.wait(SETTLE_WAIT)
         }
 
@@ -60,6 +72,9 @@ class ListScroller(
             "This is not a list with ${layout.columns} cards in a row, or it does not stand still",
         )
     }
+
+    /** The page that is open now, without scrolling */
+    fun standing() = look().picture
 
     /** The list once it has moved, or stands still for longer than the game ever hangs */
     private fun lookAfter(before: Look): Look {
@@ -168,7 +183,7 @@ class ListScroller(
         var isUnsure = false
         // Where the list didn't go on, while it is pushed up to see whether it takes swipes at all
         var bottom: Double? = null
-        if (!onPage(0, last.picture)) return
+        if (!onPage(0, last.first)) return
 
         repeat(MAX_PAGES) {
             val by = if (isDown) by else -PUSH_UP
@@ -195,7 +210,7 @@ class ListScroller(
             }
             last = look
             places += Place(offset, look.bar)
-            if (isDown && !onPage(((offset - (top - look.top)) / PITCH_Y).roundToInt(), look.picture)) return
+            if (isDown && !onPage(((offset - (top - look.top)) / PITCH_Y).roundToInt(), look.first)) return
             isDown = true
         }
 
@@ -235,7 +250,7 @@ class ListScroller(
         val byBar = perPixel(places, look)?.let { far.offset + (look.bar!!.first - far.bar!!.first) * it }
         // A swipe ends early at the bottom
         if (byBar != null && abs(byBar - guess) > PITCH_Y / 4) guess = byBar
-        moves.minByOrNull { abs(far.offset + it - guess) }?.let { guess = far.offset + it }
+        choose(moves.map { far.offset + it }, guess, byBar)?.let { guess = it }
         val offset = ((guess - phase) / PITCH_Y).round() * PITCH_Y + phase
         val isClear = byBar != null && (hasMovedBar(places) || abs(offset - byBar) < PITCH_Y / 4)
 
@@ -262,46 +277,57 @@ class ListScroller(
         }
     }
 
-    private companion object {
+    internal companion object {
+        /**
+         * Which of the [places] that the pages allow is the right one. Rows of embers look the same, so that the right one can be
+         * missing there, for example because of the light that moves over the cards. The scroll bar is only off by a few pixels, which
+         * is less than half a row even in a long list.
+         */
+        fun choose(places: List<Double>, guess: Double, byBar: Double?) = places
+            .filter { byBar == null || abs(it - byBar) < BAR_SURE * PITCH_Y }
+            .minByOrNull { abs(it - guess) }
+
+        private const val BAR_SURE = 0.75
+
         /** Of a card, at the size at which they were measured */
-        const val ROW_HEIGHT = 201
-        const val SPARE = 0.90
+        private const val ROW_HEIGHT = 201
+        private const val SPARE = 0.90
 
         /** Where a swipe starts, above the end of the list */
-        const val FROM_BOTTOM = 80
-        const val MAX_WAY_UP = 620
-        const val NUDGE = 150
+        private const val FROM_BOTTOM = 80
+        private const val MAX_WAY_UP = 620
+        private const val NUDGE = 150
 
         /** Must be less than a swipe down, to come back to the end */
-        const val PUSH_UP = 150
-        const val SETTLE_LOOKS = 25
-        val SETTLE_WAIT = 200.milliseconds
+        private const val PUSH_UP = 150
+        private const val SETTLE_LOOKS = 25
+        private val SETTLE_WAIT = 200.milliseconds
 
         /** Pixels that the list may seem to move while it stands still */
-        const val STILL = 2
-        const val MAX_PAGES = 250
+        private const val STILL = 2
+        private const val MAX_PAGES = 250
 
         /** The game can hang for a moment. Then the list only moves when it already looks as if a swipe did nothing. */
-        val LATE = 1500.milliseconds
+        private val LATE = 1500.milliseconds
 
         /** Swipes in a row that the game may ignore before the end of the list */
-        const val MAX_IGNORED = 5
-        const val BAR_SLACK = 5
+        private const val MAX_IGNORED = 5
+        private const val BAR_SLACK = 5
 
         /** The handle is this close to where it should end: worth a look whether this is the end */
-        const val NEAR_END = 40
+        private const val NEAR_END = 40
 
         /** That the handle has gone, to tell from it how far the list goes per pixel */
-        const val MIN_BAR_WAY = 40
+        private const val MIN_BAR_WAY = 40
 
         /** It never gets shorter than 68, however long the list is */
-        const val MIN_LONG_HANDLE = 120
+        private const val MIN_LONG_HANDLE = 120
 
         // To compare two pages: every so many pixels, and how much a point may differ. The right number of rows gives 0.76 or
         // more on real lists. Wrong ones stay below 0.75, except between rows of embers.
-        const val STEP = 12
-        const val MAX_DIFFERENCE = 25
-        const val MIN_MATCH = 0.7
-        const val MATCH_LEAD = 0.08
+        private const val STEP = 12
+        private const val MAX_DIFFERENCE = 25
+        private const val MIN_MATCH = 0.7
+        private const val MATCH_LEAD = 0.08
     }
 }

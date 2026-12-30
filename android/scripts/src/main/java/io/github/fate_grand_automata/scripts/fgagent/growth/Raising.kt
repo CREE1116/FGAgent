@@ -1,10 +1,11 @@
 package io.github.fate_grand_automata.scripts.fgagent.growth
 
-import io.github.fate_grand_automata.scripts.fgagent.AP_FOR_A_BATTLE
+import io.github.fate_grand_automata.scripts.contract.Ahead
+import io.github.fate_grand_automata.scripts.contract.NextAnswer
+import io.github.fate_grand_automata.scripts.contract.NextStep
+import io.github.fate_grand_automata.scripts.contract.NoAnswerException
 import io.github.fate_grand_automata.scripts.fgagent.FarmQuest
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
-import kotlin.math.ceil
-import kotlin.math.min
 
 /** What [Raising] needs of the game */
 interface RaisingGame : RaiseGame {
@@ -17,16 +18,20 @@ interface RaisingGame : RaiseGame {
     /** The battles of the story to get strong enough for, in order */
     fun goals(): List<String>
 
-    /** Whether the account can clear it */
-    fun isEasy(quest: FarmQuest): Boolean
+    /**
+     * Asks a model what to do next for this battle, see [Ahead]. What it says has passed the checks of the contract.
+     *
+     * @throws NoAnswerException if there is no valid answer
+     */
+    fun ask(battle: String, ahead: Ahead): NextAnswer
 
     /** Opens it up to the choice of a support. @return `false` if it isn't there now */
     fun open(quest: FarmQuest): Boolean
 }
 
 /**
- * Raises servants without a lost battle: Trismegistus says for one battle of the story after the other whom to raise. What is
- * missing for that is farmed where it drops the most for its AP.
+ * Raises servants without a lost battle: a model says for one battle of the story after the other whom to raise, and what to farm
+ * for that.
  *
  * The battles are played by the script. So [openNext] ends with a quest that is open, and has to be called again when that is
  * over.
@@ -53,10 +58,7 @@ class Raising(private val game: RaisingGame) {
     private val goals = ArrayDeque<String>()
     private val quests = mutableListOf<FarmQuest>()
 
-    /** What [RaisingGame.isEasy] said, since somebody was raised */
-    private val easy = mutableMapOf<FarmQuest, Boolean>()
-
-    /** Daily quests for embers and QP are only played below these levels: harder ones were lost, or are not there. */
+    /** Daily quests for these are only played below these levels: harder ones were lost, or are not there. */
     private val tooHard = mutableMapOf<DailyQuest.Kind, Int>()
     private var farm: Farm? = null
 
@@ -88,25 +90,22 @@ class Raising(private val game: RaisingGame) {
         }
         while (true) {
             val goal = goals.firstOrNull() ?: return false
-            val advice = game.advise(goal, GrowthState.MAX_LOSSES, mayUseMaterials = true)
-            if (advice.helps && advice.servant != null) {
-                game.log("For $goal: ${advice.name}")
-                when (raiser.raise(advice)) {
-                    Raiser.Result.Raised -> easy.clear()
-
-                    Raiser.Result.Outdated -> Unit
-
-                    Raiser.Result.Failed -> {
-                        game.log("Nobody is raised any more, as the game does not do it")
-                        goals.clear()
-                    }
-                }
-                continue
+            val answer = game.ask(goal, Ahead(quests.toList(), DAILIES.filter { levelOf(it) != null }.toSet()))
+            (answer.notes + answer.note).filter { it.isNotEmpty() }.forEach(game::log)
+            when (val step = answer.step) {
+                NextStep.Fight, is NextStep.GiveUp -> goals.removeFirst()
+                is NextStep.Farm -> farm = daily(step)
+                is NextStep.Collect -> farm = collect(step)
+                else -> raise(step)
             }
-            farm = farm(advice)
             if (farm != null) return true
-            goals.removeFirst()
         }
+    }
+
+    private fun raise(step: NextStep) {
+        if (raiser.raise(step) != Raiser.Result.Failed) return
+        game.log("Nobody is raised any more, as the game does not do it")
+        goals.clear()
     }
 
     private fun begin() {
@@ -136,23 +135,15 @@ class Raising(private val game: RaisingGame) {
 
     // -- farming ----------------------------------------------------------------------------------
 
-    private fun farm(advice: GrowthAdvice): Farm? {
-        val kind = when (advice.action) {
-            GrowthAction.FarmEmbers -> DailyQuest.Kind.Embers
-            GrowthAction.FarmQp -> DailyQuest.Kind.Qp
-            else -> null
-        }
-        if (advice.helps && kind != null) daily(kind, advice.farmLevel)?.let { return it }
+    /** The hardest one up to [highest] that was not lost */
+    private fun levelOf(kind: DailyQuest.Kind, highest: Int = Int.MAX_VALUE) =
+        DailyQuest.LEVELS.lastOrNull { it <= highest && it < (tooHard[kind] ?: Int.MAX_VALUE) }
 
-        return advice.missing.firstNotNullOfOrNull {
-            if (it.items.isEmpty()) daily(DailyQuest.Kind.Qp, advice.farmLevel) else materials(it.items)
-        }
-    }
-
-    private fun daily(kind: DailyQuest.Kind, highest: Int): Farm? {
-        val level =
-            DailyQuest.LEVELS.lastOrNull { it <= highest && it < (tooHard[kind] ?: Int.MAX_VALUE) } ?: return null
-        val quest = game.openDaily(kind, level, emptyList())
+    /** `null` if there is none. It is not asked for again then */
+    private fun daily(step: NextStep.Farm): Farm? {
+        val kind = step.kind
+        val level = levelOf(kind, step.maxLevel)
+        val quest = level?.let { game.openDaily(kind, it, emptyList()) }
         if (quest == null) {
             tooHard[kind] = 0
             return null
@@ -162,42 +153,19 @@ class Raising(private val game: RaisingGame) {
         return Farm(kind, quest.level, quest = null, DAILY_TIMES) { game.openDaily(kind, level, emptyList()) != null }
     }
 
-    /** @param items all that is missing for one ascension or skill. Only if every one of them can be got here */
-    private fun materials(items: Map<String, Int>): Farm? {
-        while (true) {
-            val useful = quests.filter { quest -> items.keys.any { quest.gives(it) } }
-                .sortedByDescending { value(it, items) }
-            if (!items.keys.all { key -> useful.any { it.gives(key) && isEasy(it) } }) return null
-            val quest = useful.first(::isEasy)
-            if (game.open(quest)) {
-                val times = items.filterKeys {
-                    quest.gives(it)
-                }.minOf { (key, need) -> need / quest.drops.getValue(key) }
-                game.log("Missing: ${items.entries.joinToString { "${it.key} ${it.value}" }}. Farming ${quest.label}")
-
-                return Farm(DailyQuest.Kind.Training, level = null, quest, ceil(times).toInt().coerceIn(1, MAX_TIMES)) {
-                    game.open(quest)
-                }
-            }
+    private fun collect(step: NextStep.Collect): Farm? {
+        val quest = step.quest
+        if (!game.open(quest)) {
             quests -= quest
+            return null
         }
+
+        return Farm(DailyQuest.Kind.Training, level = null, quest, step.times) { game.open(quest) }
     }
-
-    private fun isEasy(quest: FarmQuest) = easy.getOrPut(quest) { game.isEasy(quest) }
-
-    private fun FarmQuest.gives(item: String) = (drops[item] ?: 0.0) >= MIN_DROP
-
-    /** Which share of what is missing it brings, for its price */
-    private fun value(quest: FarmQuest, items: Map<String, Int>) =
-        items.entries.sumOf { (key, need) -> min(quest.drops[key] ?: 0.0, need.toDouble()) / need } /
-            (quest.ap + AP_FOR_A_BATTLE)
 
     private companion object {
         /** To read the account takes about as long as a battle. */
         const val DAILY_TIMES = 3
-        const val MAX_TIMES = 10
-
-        /** What comes less often than once in twenty clears is not farmed. */
-        const val MIN_DROP = .05
+        val DAILIES = listOf(DailyQuest.Kind.Embers, DailyQuest.Kind.Qp)
     }
 }

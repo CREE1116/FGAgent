@@ -1,0 +1,43 @@
+What was checked: files 1 to 4 and keeps() compile against the current classes, legalActions() equals ActionMask56 on 200,000 random states, and a throwaway program confirmed that the checks refuse 26 kinds of wrong answers and let a broken model's exception through in lookFor, party and next. What was not: the Dagger wiring, the adapter and all of steps 2 to 5 exist only as a plan. No Gradle and no project tests were run.
+
+For the user to know: that Saint Quartz is only spent if there is no other way to raise somebody, and if the pickup helps, is promised in the text of the switch, but it depends on the model. The harness only guarantees the switch, the order (Friend Points first), the amount, a banner that was really read, and 3 times per battle.
+
+AiBattleState is reused, so habits of today's battle model stay in the question: waves are cut into threes, stars are spread evenly over the hand, unassignedStars is always 0, and ServantInfo carries the coded features of that model. A new battle model works with it but sees a distorted number of waves. Clean this up before training the next battle model, or when the Gradle modules are split.
+
+In act any exception counts as no answer. Today only errors of the battle net itself do; one while its input is built ends the run. A broken battle adapter would then look like a weak player, so the log lines 'No skills:' and 'Cards by priority:' matter.
+
+IllegalArgumentException also covers bugs that happen to throw it, e.g. a failed require() in an adapter, NumberFormatException or SerializationException. For the current party model that is the same as today, but an adapter for JSON has to turn a broken reply into another exception on purpose.
+
+unfinished (the servant who is still being raised after wins) is now checked at the next question instead of right after the raise. If party or friends changed in between, somebody else may be raised after a win. This is the one known way in which behaviour can differ, besides log lines.
+
+No answer to 'what next' after a win ends the run, as today. It would be kinder to go on with the story, but that is a change of behaviour and should be the user's decision.
+
+An answer without members can cost one trip back to the support list if nobody has seen the party yet, because look() does that for fixed parties too. It happens once at most (hasGoneBack), and never with the current model.
+
+Kept or changed is worked out by the harness. If the comparison included levels, every raise would show the party as changed; that is why keeps() ignores them. Give it a test.
+
+Question 3 hides a known battle (battle = null) if the party is not completely known or the earlier questions failed. That is exactly today's behaviour, but a better model could use the battle there.
+
+One judgement of the current model stays in the harness for now: with the friend in the reserve, question 2 is left out, because Sheba only knows friends who fight from the first turn on.
+
+Order of log lines: 'Next battle' and the wanted friends are now logged after the support list is open and not before. The texts stay the same. 'Nobody to look for' is new, at most once per reason and run.
+
+While looking, a model only gets the friends who are new in view, so it can't stop early for one of an earlier view. This keeps today's choice exactly and needs no memory in the model.
+
+The wave lists for parties and those for battles differ for 177 of 1,334 battles (counted in an earlier step). The cause is not known. A new model must not take battle.waves.size for the number on the screen.
+
+The model can't choose the Mystic Code or the option of a skill with several; both are fixed lists in the harness today. Either would be a new optional answer field.
+
+A swap to another kind of model also touches :app: GameData.check, AndroidAiFiles.useModel, MockBattle, ModelVersions and the settings page still know three models. Until they are changed, new game data without the three current ONNX files can't be installed.
+
+Left out because nothing uses it today: a transport and time limits for JSON, a version constant in Kotlin, AP and apples, the battle key in 'what now', model names, and a score that has to be given.
+
+REVIEW, result: all 18 problems are real in the code and none was rejected as a whole. The two about empty members and the two about banners are the same problem each and have one fix.
+
+REVIEW, part not taken over: to allow a summon only if `step.kind == summons.firstOrNull()`. The list became one `summon` and the kind left the answer, which makes the wrong order impossible to say instead of refusing it. That also settles the third quartz summon, together with setting `summon` directly for the question with banners.
+
+REVIEW, part not taken over: to move openDeckNet in step 3 with new mocks. It moves in step 4 together with openGrowthNet, so step 3 leaves StoryComeback and wouldFight alone. RaisedFightTest still needs the new constructor parameter in step 3 and is listed there.
+
+REVIEW, part not taken over: that the harness writes its own line about win chance and party change for the log checks. It would double lines that the current model writes already and change what the checks count. Instead the rules say that these two checks depend on the texts of the current party model.
+
+REVIEW, part not taken over: a time limit in the harness. No model today can hang in that way (all run in the process), so it is a rule for the adapter that needs it.

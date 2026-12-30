@@ -54,6 +54,20 @@ class Locations @Inject constructor(
     /** Where the game asks for a tap anywhere: on its title, and when a servant got something new in the story */
     val touchScreenRegion = Region(-200, 1270, 640, 150).xFromCenter()
 
+    /** The word TIPS on the screen that is shown while the game loads */
+    val loadingTipsRegion = Region(-200, 300, 416, 172).xFromCenter()
+
+    /** Where the game says that it goes to its title, e.g. for new data. It has one button. Only measured on the Korean server */
+    val toTitleRegion = Region(-700, 560, 1400, 300).xFromCenter()
+    val toTitleClick = Location(0, 1127).xFromCenter()
+
+    /** On the title, after the game was closed in a battle: whether to go on with it. The other button gives the AP back. */
+    val continueBattleRegion = Region(-360, 170, 720, 160).xFromCenter()
+    val continueBattleClick = Location(400, 1104).xFromCenter()
+
+    /** The buttons on the title of the game, at its lower left end. A tap anywhere else starts the game. */
+    val titleLinkRegion = Region(0, 1180, 900, 220)
+
     /** Closes a quest list and leaves a map. On the Terminal, it opens the news. */
     val menuBackClick = Location(184 + edge, 87)
 

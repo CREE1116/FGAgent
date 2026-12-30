@@ -7,10 +7,12 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
+import io.github.fate_grand_automata.scripts.fgagent.account.AccountValue
 import io.github.fate_grand_automata.scripts.fgagent.account.CardInfo
 import io.github.fate_grand_automata.scripts.fgagent.account.Catalog
 import io.github.fate_grand_automata.scripts.fgagent.account.OwnedCraftEssence
 import io.github.fate_grand_automata.scripts.fgagent.account.OwnedServant
+import io.github.fate_grand_automata.scripts.fgagent.account.ServantDetails
 import io.github.fate_grand_automata.scripts.fgagent.account.UnclearCard
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -60,6 +62,87 @@ class CardAnswerTest {
         )
         assertThat(after.unclear).isEqualTo(listOf(essence))
         assertThat(after.answers).isEqualTo(mapOf(AccountPart.Servants to mapOf(2 to 3)))
+    }
+
+    @Test
+    fun aServantWithoutWhatTheBuildLeavesOut() {
+        val values = AccountValue.allBut("appendSkills,skills")
+        val said = Json.parseToJsonElement("""{"number": 3, "level": 90, "max_level": 100, "np_level": 2}""").jsonObject
+        val after = CardAnswer(catalog, said, values).about(account, servant)
+
+        assertThat(after.servants)
+            .isEqualTo(
+                listOf(OwnedServant(3, 90, 100, 2, unread = setOf(AccountValue.Skills, AccountValue.AppendSkills))),
+            )
+        val page = AccountPage(catalog, values).toJson(after)
+        val names = Json.parseToJsonElement("""["skill_levels", "append_skills"]""")
+        assertThat(page["left_out"]).isEqualTo(names)
+        assertThat(page.getValue("servants").jsonArray[0].jsonObject["unread"]).isEqualTo(names)
+    }
+
+    private val copy = OwnedServant(3, 50, 60)
+    private val owned = OwnedServant(
+        3, 1, 80, 1, listOf(1, 1, 1), listOf(2, 3), cards = 2,
+        details = ServantDetails(codes = listOf(0, 7, 0, 0, 0)), others = listOf(copy),
+    )
+
+    private fun details(hp: Int = 1000, upgrades: String = "[0, 1, 0]") =
+        """, "fou_hp": $hp, "fou_atk": 20, "skill_upgrades": $upgrades, "np_upgrades": 1}"""
+
+    private fun correct(text: String, servant: OwnedServant = owned, values: Set<AccountValue> = AccountValue.ALL) =
+        CardAnswer(catalog, Json.parseToJsonElement(text).jsonObject, values)
+            .correct(account.copy(servants = listOf(OwnedServant(2), servant)))
+
+    /** What the user can't see on the page is not lost. */
+    @Test
+    fun aServantOfTheAccount() {
+        val after = correct(levels(3).dropLast(1) + details())
+
+        assertThat(after.servants).isEqualTo(
+            listOf(
+                OwnedServant(2),
+                OwnedServant(
+                    3, 90, 100, 2, listOf(10, 6, 1), listOf(3), listOf(0, 10, 0, 0, 0), 2,
+                    ServantDetails(1000, 20, listOf(0, 1, 0), 1, listOf(0, 7, 0, 0, 0)), listOf(copy),
+                ),
+            ),
+        )
+        assertThat(after.unclear).isEqualTo(account.unclear)
+    }
+
+    @Test
+    fun aServantWhoWasNeverOpened() {
+        val nothing = """, "fou_hp": 0, "fou_atk": 0, "skill_upgrades": [0, 0, 0], "np_upgrades": 0}"""
+        val new = owned.copy(details = null)
+
+        assertThat(correct(levels(3).dropLast(1) + nothing, new).servants[1].details).isEqualTo(null)
+        assertThat(correct(levels(3).dropLast(1) + details(), new).servants[1].details)
+            .isEqualTo(ServantDetails(1000, 20, listOf(0, 1, 0), 1, unread = setOf(AccountValue.CommandCodes)))
+    }
+
+    /** The page doesn't ask for them, and what was read before stays. */
+    @Test
+    fun aServantWithoutTheDetails() {
+        val values = AccountValue.allBut("fous,rankUps")
+        val read = ServantDetails(500, 500, listOf(1, 0, 0))
+        val after = correct(levels(3), owned.copy(details = read), values)
+
+        assertThat(after.servants[1].details).isEqualTo(read)
+        assertThat(AccountPage(catalog, values).toJson(after)["left_out"])
+            .isEqualTo(Json.parseToJsonElement("""["fous", "upgrades"]"""))
+    }
+
+    @Test
+    fun whatAServantCanNotBe() {
+        for (text in listOf(
+            levels(99).dropLast(1) + details(),
+            levels(3),
+            levels(3).dropLast(1) + details(hp = 2001),
+            levels(3).dropLast(1) + details(upgrades = "[0, 5, 0]"),
+            levels(3, level = 101).dropLast(1) + details(),
+        )) {
+            assertFailure { correct(text) }.isInstanceOf(LaplaceException::class)
+        }
     }
 
     @Test

@@ -40,4 +40,33 @@ class AccountTest {
         assertFalse(old.isPartyOutdated)
         assertTrue(Account.parse(old.copy(isPartyOutdated = true).toJson()).isPartyOutdated)
     }
+
+    /** Otherwise somebody who was raised would only get in if that makes a big difference. */
+    @Test
+    fun `a party that stays after a raise is still outdated`() {
+        val (old, new) = listOf(12, 17).map { listOf(PartyMember(it, 50)) }
+        val account = Account(storyParty = old, isPartyOutdated = true)
+
+        assertTrue(account.withStoryParty(15, old).isPartyOutdated)
+        assertFalse(account.withStoryParty(15, new).isPartyOutdated)
+        assertFalse(Account(storyParty = old).withStoryParty(15, old).isPartyOutdated)
+        assertEquals(new, account.withStoryParty(15, new).ownParties.getValue(15).members)
+    }
+
+    /** The roster of FGAgent has the same field. */
+    @Test
+    fun `Mystic Codes come with and without levels`() {
+        val account = Account(mysticCodes = listOf("chaldea", "arctic"))
+
+        assertEquals(account, Account.parse(account.toJson()))
+        assertEquals(account, Account.parse("""{"mystic_codes": ["chaldea", "arctic"]}"""))
+        assertEquals(account, Account.parse("""{"mystic_codes": {"chaldea": 6, "arctic": 10}}"""))
+    }
+
+    @Test
+    fun `finished chapters are kept in the account`() {
+        assertEquals(emptyMap(), Account.parse("""{"servants":[]}""").doneChapters)
+        val done = mapOf("100" to "0f3a", "record_1_5" to "ffee")
+        assertEquals(done, Account.parse(Account(doneChapters = done).toJson()).doneChapters)
+    }
 }

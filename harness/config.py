@@ -233,6 +233,7 @@ class StoryConfig:
     # The party model chooses the friend and the own servants for each battle, and they are put into `recommended_party`.
     # Needs the account that was read into the roster file
     auto_party: bool = True
+    auto_mystic_code: bool = True  # with that party, also put on the best Mystic Code that the account has
     # In every mode: if the first look at a wave fits a battle of the story database, its enemies are used instead of `waves`
     recognize_battles: bool = True
     # How many lost tries of one battle to go on from: withdraw, raise somebody or farm for it as far as `policy.spend` allows,
@@ -246,6 +247,7 @@ class StoryConfig:
         _count("story.max_steps", self.max_steps, 1)
         _flag("story.auto_pick_support", self.auto_pick_support)
         _flag("story.auto_party", self.auto_party)
+        _flag("story.auto_mystic_code", self.auto_mystic_code)
 
 
 @dataclass

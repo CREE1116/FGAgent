@@ -2,8 +2,11 @@ package io.github.fate_grand_automata.data
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.github.fate_grand_automata.scripts.ai.OnnxBattlePolicy
 import io.github.fate_grand_automata.scripts.ai.ServantTables
+import io.github.fate_grand_automata.scripts.ai.laplace.OnnxBattlePolicy
+import io.github.fate_grand_automata.scripts.ai.sheba.DeckNet
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthNet
+import io.github.fate_grand_automata.scripts.fgagent.BattleNames
 import io.github.fate_grand_automata.scripts.fgagent.FaceBook
 import io.github.fate_grand_automata.scripts.fgagent.MissionFiles
 import io.github.fate_grand_automata.scripts.fgagent.QuestAtlas
@@ -12,11 +15,9 @@ import io.github.fate_grand_automata.scripts.fgagent.StoryBattle
 import io.github.fate_grand_automata.scripts.fgagent.account.Catalog
 import io.github.fate_grand_automata.scripts.fgagent.account.MissionBook
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckBook
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckNet
 import io.github.fate_grand_automata.scripts.fgagent.decks.DeckStories
 import io.github.fate_grand_automata.scripts.fgagent.decks.SideQuests
 import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthCosts
-import io.github.fate_grand_automata.scripts.fgagent.growth.GrowthNet
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -70,11 +71,13 @@ class GameData @Inject constructor(@ApplicationContext context: Context) : GameF
         craftEssenceFaces
         materialFaces
         questLetters
+        battleNames
         missions
         deckBook
         deckStories
         sideQuests
         growthCosts
+        modelBook
         openDeckNet().close()
         openGrowthNet().close()
         OnnxBattlePolicy.load(null) { files.open(it) }.close()
@@ -96,6 +99,8 @@ class GameParts(private val files: GameFiles) {
     val craftEssenceFaces get() = FaceBook(files.read("faces/ces.bin"))
     val materialFaces get() = FaceBook(files.read("faces/materials.bin"))
     val questLetters get() = QuestLetters(files.read("quests/letters.bin"))
+    val battleNames
+        get() = BattleNames(text("account/battle_names.json"), QuestLetters(files.read("faces/name_letters.bin")))
     val missions
         get() = MissionFiles(
             MissionBook(text("quests/missions.json")),
@@ -107,9 +112,11 @@ class GameParts(private val files: GameFiles) {
     val sideQuests get() = SideQuests.parse(text("decks/quests.json"))
     val growthCosts get() = GrowthCosts.parse(text("account/costs.json"))
 
-    fun openDeckNet() = DeckNet(files.read("ai/deck_net.onnx"))
+    val modelBook get() = ModelBook.parse(text("ai/models.json"))
 
-    fun openGrowthNet() = GrowthNet(files.read("ai/trismegistus_mlp_v2.onnx"))
+    fun openDeckNet() = DeckNet(files.read(DECK_NET))
+
+    fun openGrowthNet() = GrowthNet(files.read(GROWTH_NET))
 
     /** @param file one of those in [STORY] */
     fun storyBattles(file: String) = StoryBattle.parse(text("$STORY/$file"))
@@ -117,5 +124,7 @@ class GameParts(private val files: GameFiles) {
     companion object {
         const val STORY = "story"
         const val FACES = "faces/faces.bin"
+        const val DECK_NET = "ai/deck_net.onnx"
+        const val GROWTH_NET = "ai/trismegistus_mlp_v2.onnx"
     }
 }

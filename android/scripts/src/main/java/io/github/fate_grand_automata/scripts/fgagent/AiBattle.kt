@@ -27,6 +27,10 @@ class AiBattle @Inject constructor(exitManager: ExitManager, api: IFgoAutomataAp
             Screen.Story,
         ),
     ) {
+    override val isGimmick get() = prefs.isGimmickBattle
+
+    override val isRehearsal get() = prefs.isRehearsal
+
     override fun on(screen: Screen): ExitReason? = when (screen) {
         Screen.Results -> ExitReason.Won
 

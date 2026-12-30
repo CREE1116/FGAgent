@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Pictures of battles with what FGAgent reads from them (`python -m harness.port_samples`).
@@ -70,6 +71,7 @@ object BattleSamples {
     private fun Pixels.covered(during: RunActivity): Pixels {
         val shape = cover?.invoke(during) ?: return this
         val unit = height.toFloat() / RunLine.UNITS
+        val edge = (RunLine.LIGHT * unit).roundToInt()
         val line = RunLine(width / unit)
         val center = line.center(shape)
         val columns = line.left(shape)..line.right(shape, hasWins = true)
@@ -79,7 +81,20 @@ object BattleSamples {
                 val (right, down) = x / unit to y / unit
                 val isButton = shape.isRound && abs(right - center) <= RunLine.RADIUS &&
                     down <= RunLine.MIDDLE + RunLine.RADIUS
-                if (!isButton && (right !in columns || down > shape.height)) continue
+                val isLine = isButton || (right in columns && down <= shape.height)
+                if (!isLine) {
+                    val isLit = minOf(x, y, minOf(width - 1 - x, height - 1 - y)) < edge
+                    if (isLit) {
+                        for (alpha in lights(x, y, edge)) {
+                            for (c in 0..2) {
+                                val i = (y * width + x) * 3 + c
+                                val old = data[i].toInt() and 0xFF
+                                data[i] = (old + (LIGHT[c] - old) * alpha).toInt().toByte()
+                            }
+                        }
+                    }
+                    continue
+                }
                 // As much like letters as anything can be
                 val color = if (x / 3 % 2 == 0 && y in 8..24) 255 else 20
                 for (c in 0..2) data[(y * width + x) * 3 + c] = color.toByte()
@@ -88,6 +103,16 @@ object BattleSamples {
 
         return Pixels(width, height, data)
     }
+
+    /** Blue first */
+    private val LIGHT = intArrayOf(255, 215, 122)
+
+    /** The windows at two edges lie over each other in the corners. */
+    private fun Pixels.lights(x: Int, y: Int, edge: Int) =
+        listOf(x, y, width - 1 - x, height - 1 - y).filter { it < edge }.map {
+            RunLine.LIGHT_ALPHA * (edge - it - .5f) /
+                edge
+        }
 
     fun load(file: File, channels: Int = 3): Pixels {
         val raster = ImageIO.read(file).raster

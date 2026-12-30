@@ -35,7 +35,7 @@ from .vision import ASSETS
 
 log = logging.getLogger("harness")
 
-PARTS = ("servants", "ces", "resources")  # methods of AccountWalk
+PARTS = ("servants", "ces", "resources", "mystic_codes")  # methods of AccountWalk, and the last one is one of EquipmentWalk
 UPDATE = "changes"  # one more: only the servants that are new or have grown. In two minutes instead of nine
 EMBERS = "embers"  # and the cards that raise servants, without the servants
 WIDTH = 1920
@@ -56,8 +56,8 @@ PLACES: dict[str, tuple[int, int] | None] = {
     "help_close": (1845, 27), "news_close": (1696, 42), "notice_close": (860, 805), "menu_close": (1690, 680),
     "entry_skill": None, "entry_append": None, "entry_items": None, "entry_level": None, "entry_ascension": None,
     "title_gate": (1405, 5), "title_daily": (1490, 5), "entry_gate": None, "entry_daily": None,
-    "title_choose_servant": (1460, 5), "title_choose_ce": (1370, 5), "party_cancel": (150, 1022), "cancel_party": (790, 60),
-    "to_terminal": (37, 28), "close_list": (37, 28)}
+    "title_choose_servant": (1460, 5), "title_choose_ce": (1370, 5), "title_equipment": (1410, 5), "party_cancel": (150, 1022), "cancel_party": (790, 60),
+    "to_terminal": (37, 28), "close_list": (37, 28), "news_button": (122, 36)}
 # The first and last column of every letter in the samples of the titles. The menus look different in the first part of the
 # story: another background, and the letters stand closer. So each letter is looked for on its own.
 LETTERS: dict[str, tuple[tuple[int, int], ...]] = {
@@ -76,6 +76,7 @@ LETTERS: dict[str, tuple[tuple[int, int], ...]] = {
     "title_gate": ((10, 84), (89, 152), (166, 240), (271, 334), (350, 410), (424, 497)),
     "title_daily": ((4, 78), (89, 151), (192, 254), (265, 338), (344, 412)),
     "title_choose_servant": ((18, 80), (99, 158), (182, 246), (277, 340), (358, 419)),
+    "title_equipment": ((13, 89), (100, 173), (190, 248), (303, 377), (393, 453)),
     "title_choose_ce": ((14, 77), (94, 154), (176, 240), (255, 325), (361, 424), (442, 503))}
 # Right letters score 0.75 or more, the lowest in front of a bright background. A wrong title always has one below 0.5
 MIN_LETTER, MIN_LETTERS = 0.6, 0.75  # each letter, and all of a title on average
@@ -133,7 +134,9 @@ def find(image: np.ndarray, name: str) -> tuple[int, int] | None:
         # The thin word in front of "편성" on the party screen is not always seen as one
         if name == "title_formation" and _find_title(gray, _sample("title_party"), "title_party"):
             return None
-        return _find_title(gray, sample, name)
+        middle = _find_title(gray, sample, name)
+        # During some events the button for their rewards is where the title of the Terminal was
+        return find(image, "news_button") if middle is None and name == "title_terminal" else middle
     h, w = sample.shape
     if (place := PLACES[name]) is not None:
         x0, y0 = place[0] - 3, place[1] - 3
@@ -358,7 +361,8 @@ class MenuWalk:
         raise ScreenLost("The notices on the Terminal do not end")
 
     def _open_entry(self, name: str, menu: str = "title_enhance") -> None:
-        for by in (0, -600, -600, 450, 450, 450, 450):
+        # How many entries there are depends on the account, e.g. new ones have a special ascension
+        for by in (0, *[-600] * 5, *[450] * 8):
             if by:
                 self._swipe_menu(by)
             self._wait_for(menu)
@@ -735,14 +739,28 @@ def scan_into_roster(path: Path, device: Device, parts: Sequence[str] = PARTS, *
     walk = AccountWalk(device, **options)
     for part in parts:
         walk.saved = load_roster(path)
-        read = getattr(walk, part)()
+        read = read_mystic_codes(device, **options) if part == "mystic_codes" else getattr(walk, part)()
         old, roster = load_roster(path), load_roster(path)
         roster = (merge_into_roster(roster, **read) if part == "servants" else
                   merge_changes(roster, **read) if part == UPDATE else
                   roster | {"_materials": count_materials(read)} if part == EMBERS else
+                  roster | {"mystic_codes": read} if part == "mystic_codes" else
                   merge_ces(roster, read) if part == "ces" else merge_resources(roster, **read))
         save_roster(path, roster)
         yield part, old, roster
+
+
+def read_mystic_codes(device: Device, **options: Any) -> list[str]:
+    """The keys of those that the simulator knows. The others are only told."""
+    from . import mystic_codes
+    from .equipment_walk import EquipmentWalk  # that one starts from here
+
+    walk = EquipmentWalk(device, **options)
+    known, others = [], []
+    for key in walk.owned():
+        (known if mystic_codes.is_known(key) else others).append(key)
+    walk.say(f"마스터 예장: {', '.join(known) or '없음'}" + (f", 시뮬레이터가 모르는 것 {len(others)}개" if others else ""))
+    return known
 
 
 def _is_open(image: np.ndarray, tab: tuple[int, int]) -> bool:

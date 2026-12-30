@@ -154,8 +154,9 @@ Copy-Item harness/config.example.json harness_config.json   # 파티, 적, 게�
 게임이 터미널, 지도, 퀘스트 목록에 붙이는 NEXT 표시를 따라 다음 스토리 퀘스트에 들어가 컷신, 서포트, 전투, 결과를 차례로 처리하고 다음 퀘스트로 넘어갑니다.
 전투 중간에 나오는 컷신도 처리합니다. 한국 서버에서는 터미널의 공지와 처음 들어간 화면의 안내를 오른쪽 위 X로 닫고, "화면을 터치해 주세요"가 나오면 누릅니다. 표시가 안 보이면 목록을 넘기거나 뒤로 나가서 찾고, 그래도 없으면 멈춥니다 (`harness/story_menu.py`).
 
-- 설정: `"story": { "skip_cutscenes": true, "max_steps": 200, "auto_pick_support": true, "auto_party": true }`. `max_steps`는 처리할 화면 수입니다.
+- 설정: `"story": { "skip_cutscenes": true, "max_steps": 200, "auto_pick_support": true, "auto_party": true, "auto_mystic_code": true }`. `max_steps`는 처리할 화면 수입니다.
 - **전투마다 프렌드와 파티를 시바(파티 모델)가 골라 넣습니다.** 버튼을 누를 필요가 없습니다. 끄려면 `story.auto_party: false`.
+- **그 파티에 가진 마스터 예장 중 가장 좋은 것도 입힙니다.** 순서는 `harness/mystic_codes.py`의 `PRIORITY`이고, 가진 것은 `roster --scan mystic_codes`로 읽습니다(읽은 적이 없으면 처음 넣을 때 봅니다). 끄려면 `story.auto_mystic_code: false`.
   1. 퀘스트 목록에서 NEXT가 붙은 줄의 이름과 진행 화살표를 읽어 어느 전투인지 압니다 (`harness/quest_row.py`). 정해지지 않으면 그 퀘스트에서 가장 어려운 전투로 봅니다.
   2. 이 전투에 가장 좋은 5성 서번트들을 먼저 정한 뒤(1~3초), 서포트 목록에서 그만큼 좋은 프렌드를 찾습니다 (`harness/story_party.py`).
      전체 탭, 찾는 서번트가 가장 많은 클래스 탭, 게임이 유리하다고 표시한 클래스 탭 순서로, 탭마다 네 번까지 스크롤합니다(스토리 게스트만 보이는 화면은 세지 않음).
@@ -369,12 +370,12 @@ FGA처럼 **게임 위에 뜨는 버튼**에서 시작하고 멈춥니다. 계�
 
 `bridge.enabled`, `policy.spend`, `policy.apples`처럼 거의 바꾸지 않는 것은 설정 파일에만 있습니다.
 
-- 화면(`harness/ui/`)은 JSON API(`harness/app.py`의 `App`)만 부릅니다. `App`은 HTTP를 모르므로 다른 껍데기에서도 같은 화면을 쓸 수 있습니다.
+- 화면(`android/app/src/main/assets/laplace/`)은 JSON API(`harness/app.py`의 `App`)만 부릅니다. `App`은 HTTP를 모르므로 다른 껍데기에서도 같은 화면을 쓸 수 있습니다.
 - **시작을 누르면 실제로 터치합니다.** 하네스를 따로 실행한 프로그램으로 돌리며, 한 번에 하나만 돕니다.
 - `bridge.enabled`가 `true`인데 모델 서버가 꺼져 있으면 `server/bridge_server.py`를 함께 켭니다(약 1초). 이때 쓸 모델은 `bridge.model`이고 기본은 v9입니다. 파일만 바꿔 적으면 다른 모델로 싸웁니다. 켜지 못하면 화면에 알리고 정해진 규칙으로 싸웁니다.
   이때는 스킬을 쓰지 않습니다. 이미 켜져 있는 서버는 그대로 쓰고, 앱을 끌 때도 직접 켠 서버만 끕니다.
 - `--lan`은 암호화되지 않습니다. 믿을 수 있는 네트워크에서만 쓰세요. 휴대폰 브라우저의 화면에는 시작 버튼이 없습니다.
-- 휴대폰 앱(Laplace)도 이 화면을 그대로 씁니다. `harness/ui`를 고친 뒤에는 `python -m harness.port_ui android/app/src/main/assets/laplace`로 복사하고 앱을 다시 빌드하세요.
+- 휴대폰 앱(Laplace)과 같은 파일입니다. 고친 뒤에는 앱을 다시 빌드하세요.
 - 휴대폰 앱은 PC와 연결하지 않습니다. 계정은 게임에서 직접 읽고, 파티 추천은 앱에 든 `deck_net.onnx`로 계산합니다. 새 서번트가 나오거나 시뮬레이터, `sheba/deck_net.py`,
   `sheba/deck_builder.py`가 바뀌면 앱이 쓰는 자료를 다시 만들고 앱을 빌드하세요.
 
@@ -383,7 +384,7 @@ FGA처럼 **게임 위에 뜨는 버튼**에서 시작하고 멈춥니다. 계�
 .\.venv\Scripts\python.exe -m harness.port_decks assets android/app/src/main/assets     # 서번트, 예장, 스토리 적의 수치
 ```
 
-- `port_account samples`와 `port_decks samples`는 비교 시험에 쓰는 자료를 만듭니다. 앱이 파이썬과 같은 값을 내는지 `AccountParityTest`와 `DeckParityTest`가 확인합니다.
+- `compare_account samples`와 `port_decks samples`는 비교 시험에 쓰는 자료를 만듭니다. 앱이 파이썬과 같은 값을 내는지 `AccountParityTest`와 `DeckParityTest`가 확인합니다.
 - `port_growth android/scripts/src/test/resources/growth`는 트리스메기스투스용 비교 자료를 만들고, `GrowthParityTest`가 확인합니다.
 
 ### 딜레이
@@ -537,6 +538,40 @@ print(Navigator(cfg, Executor(open_device(), cfg), "story", on_unknown=ask_vlm).
 | `turn_XX.json` | 인식 결과, `/v1/decide` 요청과 응답 원문, 실행한 행동 |
 
 같은 폴더를 다시 쓰면 덮어쓰므로 전투마다 다른 폴더를 쓰세요.
+
+## 이상한 행동 찾기: `checks`
+
+사람이 옆에서 보지 않아도 앱과 모델의 실수를 찾습니다. 찾기만 하고 고치지는 않습니다.
+
+```powershell
+.\.venv\Scripts\python.exe -m harness.checks play --minutes 30
+.\.venv\Scripts\python.exe -m harness.checks log 기록.txt
+.\.venv\Scripts\python.exe -m harness.checks missed --minutes 5
+```
+
+| 명령 | 하는 일 |
+|---|---|
+| `play` | 에뮬레이터에서 앱과 게임을 켜고 스토리를 돌린 뒤 기록을 검사함. `--apk`를 주면 그 앱을 먼저 설치 |
+| `log` | 이미 있는 기록을 검사함. `adb logcat -v time`의 출력이나 앱의 `실행 기록`을 붙여 넣은 파일. `잘못`이 있으면 끝날 때 1을 돌려줌 |
+| `missed` | 시뮬레이터에서 모델이 고른 것보다 나은 선택이 있었는지 찾음. PC의 코어를 두 개만 남기고 모두 씀 |
+
+**`play`**
+- 휴대폰에는 쓸 수 없습니다. 에뮬레이터만 받습니다.
+- 지면 바로 앱을 끕니다. 그대로 두면 앱의 설정에 따라 성정석으로 소환할 수 있기 때문입니다. PC와 연결이 끊겨도 에뮬레이터 안에서 따로 지켜봅니다.
+- 시작할 때는 정해진 자리를 차례로 누릅니다(1920x1080, 스토리 모드가 골라져 있어야 함). 앱의 화면이 바뀌면 `play.py`의 `START_*`를 고치세요.
+- 기록, 멈춘 화면의 그림, 결과는 `debug_run_checks/날짜_시각/`에 남습니다. 계정 화면이 들어 있으므로 git에는 올라가지 않습니다.
+
+**`log`가 보는 것**
+- 아는 실수: 키우고 다음 스토리 전투에 안 씀, 거의 같은 점수로 파티를 바꿈, 두 파티를 왔다 갔다 함, 이길 줄 알았는데 짐, 웨이브마다 4턴 넘게 걸림, 찬 보구를 3턴째 안 씀, 여러 판 내내 안 쓰는 스킬, 웨이브 숫자가 거꾸로 감
+- 모르는 실수: 90초 넘게 아무 일도 없음, 같은 줄이 4번 넘게 나옴, 앱이 스스로 적은 오류
+- 끝에는 시간이 어디에 많이 갔는지도 나옵니다.
+
+**`missed`가 하는 일**
+- 모델이 전투 중에 고른 순간마다 다른 행동을 전부 해 보고, 그 뒤를 모델이 끝까지 여러 번(기본 8판) 두게 합니다. 무엇이 실수인지 미리 정해 두지 않습니다.
+- 가장 나은 행동은 반쪽의 판으로 고르고, 얼마나 나은지는 나머지 반쪽으로 잽니다. 한쪽으로만 재면 운 좋은 행동이 늘 나아 보입니다.
+- 전투의 종류(`--kinds`): `supports`(더블 서포터, 후열에 오베론), `front`(오베론이 앞줄), `story`(스토리 보스), `newbie`(약한 계정), `normal`, `farm`
+- 한 번의 실수가 아니라, 여러 전투에서 되풀이되는 버릇만 알려 줍니다. 행동의 종류, 자리, 효과, 서번트마다 따로 셉니다.
+- 시뮬레이터가 게임과 다른 점은 찾지 못합니다. 나온 버릇은 고치기 전에 더 많은 판으로 다시 재 보세요.
 
 ## 턴 진행
 

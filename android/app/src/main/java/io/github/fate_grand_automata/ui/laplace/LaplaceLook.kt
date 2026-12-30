@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * The look of the pages (`harness/ui/app.css`), for what the app itself draws over the game: white plates with notched corners
+ * The look of the pages (`assets/laplace/app.css`), for what the app itself draws over the game: white plates with notched corners
  * and an edge of pale gold, long hexagons, and diamonds.
  */
 object LaplaceLook {

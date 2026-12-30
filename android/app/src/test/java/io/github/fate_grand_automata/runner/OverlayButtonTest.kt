@@ -16,6 +16,10 @@ class OverlayButtonTest {
                 done += "swipe"
             }
 
+            override fun hold(location: Location) {
+                done += "hold"
+            }
+
             override fun click(location: Location, times: Int) {
                 done += "click $times"
                 check(times < 9)
@@ -51,6 +55,17 @@ class OverlayButtonTest {
         assertFailsWith<IllegalStateException> { gestures.click(Location(48, 1008), 9) }
 
         assertEquals("back", done.last())
+    }
+
+    @Test
+    fun `it lets every kind of gesture through`() {
+        show()
+        val below = Location(48, 1008)
+        gestures.swipe(below, Location(960, 540))
+        gestures.slide(below, Location(960, 540))
+        gestures.hold(below)
+
+        assertEquals(listOf("swipe", "swipe", "hold").flatMap { listOf("through", it, "back") }, done)
     }
 
     @Test

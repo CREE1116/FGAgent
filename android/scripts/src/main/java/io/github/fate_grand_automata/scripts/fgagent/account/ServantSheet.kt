@@ -27,21 +27,49 @@ class ServantSheet {
     private val skills: List<Int>? get() = (1..SKILLS).map { own[it]?.level ?: return null }
     private val appendLevels: List<Int>? get() = (1..APPENDS).map { appends[it] ?: return null }
 
-    /** `null` if not all of it could be read */
-    fun servant(number: Int, level: Int, maxLevel: Int): OwnedServant? {
-        val top = head ?: return null
-        val upgrades = (1..SKILLS).map { own[it]?.upgrades ?: return null }
+    /** Whether there is nothing more to scroll for. The command codes are further down than all the rest. */
+    fun isComplete(values: Set<AccountValue>) = AccountValue.CommandCodes !in values &&
+        (np != null || AccountValue.NpLevels !in values) &&
+        (skills != null || (AccountValue.Skills !in values && AccountValue.RankUps !in values)) &&
+        (appendLevels != null || AccountValue.AppendSkills !in values)
+
+    /** @param before the same servant until now. @param values what is needed. @return `null` if not all of it could be read */
+    fun servant(
+        number: Int,
+        level: Int,
+        maxLevel: Int,
+        before: OwnedServant? = null,
+        values: Set<AccountValue> = AccountValue.ALL,
+    ): OwnedServant? {
+        val top = head
+        if (top == null && (AccountValue.Fous in values || AccountValue.RankUps in values)) return null
+        val upgrades = (1..SKILLS).map { own[it]?.upgrades }
         // The top says how many there are
-        if (upgrades.sum() != top.doneSkills) return null
+        if (AccountValue.RankUps in values && upgrades.sumOf { it ?: return null } != top?.doneSkills) return null
+        val details = ServantDetails(
+            top?.fouHp ?: 0,
+            top?.fouAtk ?: 0,
+            upgrades.map { it ?: 0 },
+            top?.doneNp ?: 0,
+            codes,
+        )
 
         return OwnedServant(
             number,
             level,
             maxLevel,
-            np ?: return null,
-            appends = appendLevels ?: return null,
-            details = ServantDetails(top.fouHp, top.fouAtk, upgrades, top.doneNp, codes),
-        ).withSkills(skills ?: return null)
+            np ?: if (AccountValue.NpLevels in values) return null else 1,
+            appends = appendLevels ?: if (AccountValue.AppendSkills in values) return null else List(APPENDS) { 0 },
+            details = details.keeping(before?.details, values),
+        ).withSkills(
+            skills ?: if (AccountValue.Skills in
+                values
+            ) {
+                return null
+            } else {
+                List(SKILLS) { 1 }
+            },
+        ).keeping(before, values)
     }
 
     /** For the user to fill in */

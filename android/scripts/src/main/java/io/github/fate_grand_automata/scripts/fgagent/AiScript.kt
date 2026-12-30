@@ -3,13 +3,14 @@ package io.github.fate_grand_automata.scripts.fgagent
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
-import io.github.fate_grand_automata.scripts.ai.PolicyInference
+import io.github.fate_grand_automata.scripts.contract.CheckedModels
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
 import io.github.fate_grand_automata.scripts.fgagent.account.MissionRewards
 import io.github.fate_grand_automata.scripts.fgagent.account.ScanException
 import io.github.fate_grand_automata.scripts.fgagent.account.WeeklyMission
 import io.github.fate_grand_automata.scripts.modules.ConnectionRetry
+import io.github.fate_grand_automata.scripts.safety.RehearsalException
 import io.github.lib_automata.EntryPoint
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.Location
@@ -26,6 +27,7 @@ import kotlin.time.TimeSource
 @ScriptScope
 class AiParts @Inject constructor(
     val files: AiFiles,
+    val models: CheckedModels,
     val game: LiveBattleGame,
     val caster: SkillCaster,
     val questStart: QuestStart,
@@ -33,6 +35,7 @@ class AiParts @Inject constructor(
     val connectionRetry: ConnectionRetry,
     val button: RunButton,
     val windows: WindowCloser,
+    val loading: LoadingScreen,
 )
 
 /**
@@ -55,6 +58,9 @@ abstract class AiScript(
         data object Defeated : ExitReason()
         data object TooManyTurns : ExitReason()
         data object NoSupport : ExitReason()
+
+        /** The party that the player has picked can't start a quest. @param number `null` = the one that the game shows */
+        class PartyTooSmall(val number: Int?) : ExitReason()
         data object OutOfAp : ExitReason()
         data object InventoryFull : ExitReason()
 
@@ -81,11 +87,24 @@ abstract class AiScript(
         /** One after the other */
         data object TooManyDefeats : ExitReason()
 
+        // Of a quest that the player has chosen: it was cleared as often as it should be, the game does not offer it again, or there
+        // is something that the player wants to see
+        class Repeated(val times: Int) : ExitReason()
+        data object NotRepeatable : ExitReason()
+        data object NewCraftEssence : ExitReason()
+        data object FirstReward : ExitReason()
+
         /**
          * @param givenUp what was not cleared as often as it should be, because it is not there today or too hard. `null` if there was nothing to do
          * @param weekly the weekly missions that are still open, as there is no quest for them here. `null` if they were left out
          */
         class DailyDone(val givenUp: Set<DailyQuest.Kind>?, val weekly: List<WeeklyMission>?) : ExitReason()
+
+        /** Nothing was done. @param steps what it would have done in this turn, up to an Order Change */
+        class Rehearsed(val steps: List<RehearsedStep>) : ExitReason()
+
+        /** There was no turn to be seen for a rehearsal. */
+        data object NotRehearsable : ExitReason()
         data object Abort : ExitReason()
 
         /** The party or the model can't be used */
@@ -98,7 +117,7 @@ abstract class AiScript(
     }
 
     /**
-     * What was done after battles of the story that were lost.
+     * What was done after battles of the story: servants are also raised after those that were won, the rest is for lost ones.
      *
      * @param raises how often a servant got a higher level, a better skill or an ascension
      * @param summons how many times ten with Friend Points
@@ -137,6 +156,13 @@ abstract class AiScript(
      * @param maxVisits how often to deal with it in a row before giving up
      */
     enum class Screen(val maxVisits: Int = 15) {
+        /** The game has new data, or it is a new day, so it goes to its title. This can come up over any screen. */
+        ToTitle,
+
+        /** Whether to go on with the battle in which the game was closed. The title is behind it. */
+        ContinueBattle,
+        Title,
+
         /** An explanation, with an X at the top right. The marks of the other screens can be seen next to it. */
         Help,
         Battle(Int.MAX_VALUE),
@@ -197,6 +223,9 @@ abstract class AiScript(
     /** From the party screen of this quest, `null` if that wasn't seen */
     private var setup: BattleSetup? = null
 
+    /** Whether one was chosen for the battle that comes. A quest that is repeated has no party screen after that. */
+    private var isNewSupport = false
+
     protected val wins get() = totals.wins
 
     /** That were begun */
@@ -222,7 +251,7 @@ abstract class AiScript(
     protected open fun onRefused(): ExitReason? = throw ScreenLostException("The quest does not start with this party")
 
     /** The battle that [storyBattle] tells, if that is known, was won */
-    protected open fun onWin() = Unit
+    protected open fun onWin(turns: Int) = Unit
 
     /** Deals with one of [screens]. @return why the run is over, or `null` to go on */
     protected abstract fun on(screen: Screen): ExitReason?
@@ -231,19 +260,24 @@ abstract class AiScript(
         var isReady = false
         parts.button.status = RunStatus(RunActivity.Starting)
         val reason = try {
-            parts.files.openPolicy().use { policy ->
+            parts.models.use { models ->
+                models.prepare()
                 // Only to complain about it before anything is tapped
                 parts.files.setup()?.let { BattlePlan(it, parts.files.tables) }
                 parts.files.faces
                 val story = parts.files.storyBattles
                 isReady = true
 
-                parts.game.use { play(story, policy) }
+                parts.game.use { play(story) }
             }
         } catch (_: ScriptAbortException) {
             ExitReason.Abort
+        } catch (_: RehearsalException) {
+            ExitReason.NotRehearsable
         } catch (e: ScreenLostException) {
             ExitReason.ScreenLost(e)
+        } catch (e: PartyTooSmallException) {
+            ExitReason.PartyTooSmall(e.number)
         } catch (e: ScanException) {
             ExitReason.Unreadable(e)
         } catch (e: BattleSetupException) {
@@ -270,7 +304,7 @@ abstract class AiScript(
 
     override fun pausedStatus() = null
 
-    private fun play(story: List<StoryBattle>, policy: PolicyInference): ExitReason {
+    private fun play(story: List<StoryBattle>): ExitReason {
         var last: Screen? = null
         var visits = 0
         var steps = 0
@@ -283,54 +317,116 @@ abstract class AiScript(
                 steps++
             }
             visits++
+            if (screen in TITLE) {
+                if (visits == 1 &&
+                    screen == Screen.ToTitle
+                ) {
+                    log("The game goes to its title. The run goes on after that")
+                }
+                // Nothing of it is left on the way back
+                endBattle(isWon = false)
+                starts = 0
+            }
             if (screen == Screen.Battle) steps = 0
             // In case its end was not on the screen for long enough
             if (screen in BEFORE_BATTLE) endBattle(isWon = false)
             if (visits > screen.maxVisits || steps > MAX_STEPS) throw ScreenLostException("Can't get past: $screen")
             show(activity(screen))
 
-            val reason = when (screen) {
-                Screen.Battle -> playTurn(story, policy)
-
-                Screen.Defeated -> {
-                    endBattle(isWon = false)
-                    onDefeat()
-                }
-
-                Screen.SupportList -> if (parts.questStart.pickSupport()) null else ExitReason.NoSupport
-
-                Screen.Party -> if (++starts > MAX_STARTS) {
-                    starts = 0
-                    onRefused()
-                } else {
-                    setup = parts.questStart.start(firstSetup())
-                    // The battle can be there before it is looked for
-                    show(RunActivity.Battle)
-                    null
-                }
-
-                Screen.AutoParty -> {
-                    parts.questStart.leaveToGame()
-                    click(locations.autoPartyClick)
-                    null
-                }
-
-                Screen.AutoPartyDone -> {
-                    press(Images.ConfirmParty, locations.startQuestRegion)
-                    null
-                }
-
-                Screen.Story -> {
-                    skipStory()
-                    null
-                }
-
-                else -> on(screen)
-            }
+            val reason = beforeTitle { deal(screen, story) }
             if (reason != null) return reason
 
             500.milliseconds.wait()
         }
+    }
+
+    /**
+     * Whatever could not be done because the game goes to its title does not end the run. It begins at the Terminal again.
+     *
+     * @return `null` to go on
+     */
+    private fun beforeTitle(deal: () -> ExitReason?): ExitReason? {
+        val reason = try {
+            deal() ?: return null
+        } catch (e: ScreenLostException) {
+            if (isAtTitle()) return null
+            throw e
+        }
+
+        return reason.takeUnless { isAtTitle() }
+    }
+
+    /** It can still be on its way there. */
+    private fun isAtTitle(): Boolean {
+        repeat(TITLE_LOOKS) { i ->
+            if (i > 0) 1.seconds.wait()
+            if (useSameSnapIn { TITLE.any { it in screens && isShown(it) } }) return true
+        }
+
+        return false
+    }
+
+    private fun deal(screen: Screen, story: List<StoryBattle>): ExitReason? = when (screen) {
+        Screen.Battle -> if (isRehearsal) rehearse(story) else playTurn(story)
+
+        Screen.Defeated -> {
+            endBattle(isWon = false)
+            onDefeat()
+        }
+
+        Screen.SupportList -> if (parts.questStart.pickSupport()) {
+            isNewSupport = true
+            null
+        } else {
+            ExitReason.NoSupport
+        }
+
+        Screen.Party -> if (++starts > MAX_STARTS) {
+            starts = 0
+            onRefused()
+        } else {
+            setup = parts.questStart.start(firstSetup())
+            // The battle can be there before it is looked for
+            show(RunActivity.Battle)
+            null
+        }
+
+        Screen.AutoParty -> {
+            parts.questStart.leaveToGame()
+            click(locations.autoPartyClick)
+            null
+        }
+
+        Screen.AutoPartyDone -> {
+            press(Images.ConfirmParty, locations.startQuestRegion)
+            null
+        }
+
+        Screen.Story -> {
+            skipStory()
+            null
+        }
+
+        Screen.ToTitle -> {
+            click(locations.toTitleClick)
+            null
+        }
+
+        Screen.ContinueBattle -> {
+            log("The game was closed in a battle, which goes on now")
+            click(locations.continueBattleClick)
+            5.seconds.wait()
+            null
+        }
+
+        Screen.Title -> {
+            click(locations.middleOfScreenClick)
+            // It loads for a while
+            5.seconds.wait()
+            null
+        }
+
+        else -> on(screen)
     }
 
     /** What to say about the run while it deals with [screen] */
@@ -357,8 +453,8 @@ abstract class AiScript(
         if (activity.shape != before?.activity?.shape && activity.shape != RunLine.Shape.Open) FOLDS.wait()
     }
 
-    private fun playTurn(story: List<StoryBattle>, policy: PolicyInference): ExitReason? {
-        val player = player ?: newPlayer(story, policy)
+    private fun playTurn(story: List<StoryBattle>): ExitReason? {
+        val player = player ?: newPlayer(story)
         if (player.turn >= player.maxTurns) return ExitReason.TooManyTurns
 
         prefs.waitBeforeTurn.wait()
@@ -368,10 +464,37 @@ abstract class AiScript(
         return null
     }
 
-    private fun newPlayer(story: List<StoryBattle>, policy: PolicyInference): TurnPlayer {
-        val setup = setup ?: parts.party.inBattle()
+    /** Whether it only says what it would do in the next turn. `RehearsalFence` holds back everything else. */
+    protected open val isRehearsal get() = false
+
+    private fun rehearse(story: List<StoryBattle>): ExitReason {
+        var rehearsal: Rehearsal? = null
+        val player = newPlayer(story, "Rehearsal: ") { plan -> Rehearsal(parts.game, plan).also { rehearsal = it } }
+        try {
+            player.playTurn()
+        } catch (_: RehearsalOverException) {
+            // The steps until then are known
+        }
+        storyBattle = player.storyBattle
+
+        return ExitReason.Rehearsed(rehearsal?.steps.orEmpty())
+    }
+
+    /** Whether the player has said that the battle has a gimmick, so that it is worth the time to look at everything */
+    protected open val isGimmick get() = false
+
+    /** @param mark before all that it logs */
+    private fun newPlayer(
+        story: List<StoryBattle>,
+        mark: String = "",
+        game: (BattlePlan) -> BattleGame = { parts.game },
+    ): TurnPlayer {
+        val setup = setup ?: parts.party.inBattle(
+            isNewSupport,
+            picked = if (isNewSupport) parts.questStart.support?.servant else null,
+        )
         val plan = BattlePlan(setup, parts.files.tables)
-        val player = TurnPlayer(plan, parts.files.tables, policy, parts.game, story, ::log)
+        val player = TurnPlayer(plan, parts.models, game(plan), story, isGimmick) { log(mark + it) }
         parts.game.start(setup.party)
         this.player = player
         battles++
@@ -387,9 +510,10 @@ abstract class AiScript(
         totals.fallbackTurns += player.fallbackTurns
         this.player = null
         setup = null
+        isNewSupport = false
         if (isWon) {
             totals.wins++
-            onWin()
+            onWin(player.turn)
             log("Won in ${player.turn} turns")
         }
     }
@@ -454,7 +578,7 @@ abstract class AiScript(
         // In case it was no story: in a battle, the next tap would land on a skill
         if (useSameSnapIn { currentScreen() } in listOf(null, Screen.Story)) {
             locations.menuStorySkipYesClick.click()
-            2.seconds.wait()
+            1.seconds.wait()
         }
     }
 
@@ -463,12 +587,14 @@ abstract class AiScript(
 
     /** @param isFirst whether the run has just been started, maybe from another menu */
     private fun waitForScreen(isFirst: Boolean): Screen {
-        val start = TimeSource.Monotonic.markNow()
+        var start = TimeSource.Monotonic.markNow()
         var looked = start
+        var loadsSince: TimeSource.Monotonic.ValueTimeMark? = null
         var wait = if (isFirst) FIRST_UNKNOWN_FOR else UNKNOWN_FOR
         var before: Screen? = null
         while (start.elapsedNow() < patience) {
-            val screen = useSameSnapIn { currentScreen() }
+            var isLoading = false
+            val screen = useSameSnapIn { currentScreen() ?: null.also { isLoading = parts.loading.isShown() } }
             // For a moment, a Noble Phantasm can look like the button that skips a story
             val isSure = screen != Screen.Story || player == null || before == screen
             before = screen
@@ -477,6 +603,17 @@ abstract class AiScript(
 
                 parts.connectionRetry.needsToRetry() -> parts.connectionRetry.retry()
 
+                // What comes next gets its full time, but this must not last forever either
+                isLoading -> {
+                    val now = TimeSource.Monotonic.markNow()
+                    val since = loadsSince ?: now.also { loadsSince = it }
+                    if (since.elapsedNow() >= patience) {
+                        throw ScreenLostException("The game was still loading after $patience")
+                    }
+                    start = now
+                    looked = now
+                }
+
                 // Animations and movies take longer than that too, but have no X
                 Screen.Help in screens && looked.elapsedNow() >= wait -> {
                     if (player != null || !parts.windows.leaveMenu()) parts.windows.close()
@@ -484,6 +621,7 @@ abstract class AiScript(
                     wait = UNKNOWN_FOR
                 }
             }
+            if (!isLoading) loadsSince = null
             300.milliseconds.wait()
         }
 
@@ -493,6 +631,12 @@ abstract class AiScript(
     private fun currentScreen() = Screen.entries.firstOrNull { it in screens && isShown(it) }
 
     private fun isShown(screen: Screen) = when (screen) {
+        Screen.ToTitle -> isKorean && images[Images.ToTitle] in locations.toTitleRegion
+
+        Screen.ContinueBattle -> isKorean && images[Images.ContinueBattle] in locations.continueBattleRegion
+
+        Screen.Title -> isKorean && images[Images.TitleLink] in locations.titleLinkRegion
+
         Screen.Battle -> parts.caster.isIdle()
 
         Screen.Defeated -> images[Images.Withdraw] in locations.withdrawRegion
@@ -563,6 +707,8 @@ abstract class AiScript(
     protected fun log(text: String) = messages.log(ScriptLog.FgAgent(text))
 
     private companion object {
+        val TITLE = setOf(Screen.ToTitle, Screen.ContinueBattle, Screen.Title)
+        const val TITLE_LOOKS = 4
         val BEFORE_BATTLE = setOf(Screen.Menu, Screen.SupportList, Screen.Party)
 
         /** Other screens reach 0.66 */

@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.scripts.fgagent.account
 
+import io.github.fate_grand_automata.scripts.safety.ScreenFence
 import io.github.lib_automata.Pixels
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.awt.image.BufferedImage
@@ -7,6 +8,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.imageio.ImageIO
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 
@@ -98,7 +100,10 @@ class LivePhone : MapScreen {
         return (sum / all).roundToInt().toByte()
     }
 
+    private val fence = ScreenFence(this)
+
     override fun tap(x: Int, y: Int) {
+        fence.check(x, y)
         println("tap $x $y")
         run("shell", "input", "tap", "${(x * zoom).roundToInt()}", "${(y * zoom).roundToInt()}")
     }
@@ -107,6 +112,11 @@ class LivePhone : MapScreen {
 
     /** It rests at the end, so that the list doesn't go on by itself. */
     override fun drag(fromX: Int, fromY: Int, toX: Int, toY: Int) {
+        // The game takes it for a tap
+        if (abs(toX - fromX) + abs(toY - fromY) < 75) {
+            fence.check(fromX, fromY)
+            fence.check(toX, toY)
+        }
         println("drag $fromX $fromY to $toX $toY")
         val places = (0..10).map {
             "${((fromX + (toX - fromX) * it / 10) * zoom).roundToInt()} ${((fromY + (toY - fromY) * it / 10) * zoom).roundToInt()}"

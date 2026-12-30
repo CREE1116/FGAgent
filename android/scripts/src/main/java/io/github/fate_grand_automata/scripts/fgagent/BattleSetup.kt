@@ -1,7 +1,9 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
+import io.github.fate_grand_automata.scripts.ai.AppendSkills
 import io.github.fate_grand_automata.scripts.ai.Buff
 import io.github.fate_grand_automata.scripts.ai.CraftEssenceInfo
+import io.github.fate_grand_automata.scripts.ai.EnemyCast
 import io.github.fate_grand_automata.scripts.ai.MysticCodeInfo
 import io.github.fate_grand_automata.scripts.ai.ServantInfo
 import io.github.fate_grand_automata.scripts.ai.ServantTables
@@ -34,6 +36,10 @@ data class BattleSetup(
     @SerialName("np_levels") val npLevels: List<Int> = emptyList(),
     /** Levels of the three skills of each servant. Level 10 if it isn't given. */
     @SerialName("skill_levels") val skillLevels: List<List<Int>> = emptyList(),
+    /** Levels of the second append skill, which gives NP at the start. 0 = locked, or not known as with a support. */
+    val append2: List<Int> = emptyList(),
+    /** The same for the fifth one, which shortens the first cooldowns */
+    val append5: List<Int> = emptyList(),
     /** Keys of [ServantTables.craftEssences], "" = none or one that isn't in there */
     val ces: List<String> = emptyList(),
     /** Key of [ServantTables.mysticCodes]. Without one, no master skill is used. */
@@ -75,6 +81,8 @@ data class BattleSetup(
         @SerialName("skill_count") val skillCount: Int = 0,
         /** From its passive skills */
         val buffs: List<Buff> = emptyList(),
+        /** What its skills and its Noble Phantasm can leave on somebody */
+        val casts: List<EnemyCast> = emptyList(),
     ) {
         /** Of all bars */
         internal val totalHp get() = maxHp + breakBars.sum()
@@ -87,7 +95,7 @@ data class BattleSetup(
      * The same quest with the party that the party screen shows.
      *
      * Where the screen doesn't show for certain who it is, it is the servant of this party, but only if nobody else is
-     * different.
+     * different. A support who can't be told is [BattlePlan.UNKNOWN] in [cards], and stays that.
      *
      * @param levels by position in the party. What isn't in there stays as it is if this party has the servant too.
      */
@@ -98,13 +106,13 @@ data class BattleSetup(
                 seen.all { it == null } ||
                     (
                         seen.size == party.size && seen.zip(party).all { (new, old) ->
-                            new == null || tables.isSame(new, old)
+                            new == null || new == BattlePlan.UNKNOWN || tables.isSame(new, old)
                         }
                         )
                 )
         val old = party.indices.toMutableList()
-        val from = if (isSameParty) {
-            old
+        val from: List<Int?> = if (isSameParty) {
+            old.map { place -> place.takeIf { seen.getOrNull(it) != BattlePlan.UNKNOWN } }
         } else {
             seen.map { new -> old.firstOrNull { new != null && tables.isSame(new, party[it]) }?.also { old -= it } }
         }
@@ -115,6 +123,8 @@ data class BattleSetup(
             new.copy(
                 npLevels = names.indices.map { levels[it]?.np ?: new.npLevels[it] },
                 skillLevels = names.indices.map { levels[it]?.skills ?: new.skillLevels[it] },
+                append2 = names.indices.map { levels[it]?.append2 ?: new.append2[it] },
+                append5 = names.indices.map { levels[it]?.append5 ?: new.append5[it] },
                 ces = if (isSameParty &&
                     seen.all { it == null }
                 ) {
@@ -131,9 +141,19 @@ data class BattleSetup(
      * This party with the servants of a battle in front, after some have fallen or were exchanged.
      *
      * @param front by slot, `null` where it isn't certain who it is
+     * @param support slot of the support, if one is in front. It is another one in almost every battle, so nobody is taken for
+     * the one of this party: it is who [front] says, or [BattlePlan.UNKNOWN].
      * @return `null` if one of them isn't in this party
      */
-    fun withFront(front: List<String?>, tables: ServantTables): BattleSetup? {
+    fun withFront(front: List<String?>, tables: ServantTables, support: Int? = null): BattleSetup? {
+        if (support != null && support in party.indices) {
+            val friend = front[support]
+            if (friend == null || party.none { tables.looksLike(friend, it) }) {
+                val others = front.mapIndexed { slot, name -> name.takeIf { slot != support } }
+
+                return withSupport(support, friend ?: BattlePlan.UNKNOWN).withFront(others, tables)
+            }
+        }
         val left = party.indices.toMutableList()
         val known = front.map { name ->
             name?.let { left.firstOrNull { tables.looksLike(name, party[it]) } ?: return null }?.also { left -= it }
@@ -145,6 +165,28 @@ data class BattleSetup(
         return arranged(order, order.map { party[it] })
     }
 
+    /**
+     * This party with another support, for a quest that is repeated: the game shows no party screen then, only the list of
+     * supports. Nothing is known about the new one but the name.
+     *
+     * @param front at the start of the battle, so that all others are where they were
+     * @return `null` if it isn't just one place that is different
+     */
+    fun withNewSupport(front: List<String?>, tables: ServantTables): BattleSetup? {
+        val new = front.withIndex().singleOrNull { (slot, name) ->
+            name != null && party.getOrNull(slot)?.let { tables.looksLike(name, it) } != true
+        } ?: return null
+        if (new.index !in party.indices) return null
+
+        return withSupport(new.index, new.value!!)
+    }
+
+    /** Nothing is known about the new one but the [name]. */
+    private fun withSupport(place: Int, name: String) = arranged(
+        party.indices.map { it.takeIf { it != place } },
+        party.mapIndexed { i, old -> if (i == place) name else old },
+    )
+
     /** @param from position in this party for each member of the new one */
     private fun arranged(from: List<Int?>, names: List<String>) = copy(
         party = names,
@@ -153,16 +195,14 @@ data class BattleSetup(
             place?.let { skillLevels.getOrNull(it) }
                 ?: List(SKILLS) { SkillInfo.MAX_LEVEL }
         },
+        append2 = from.map { place -> place?.let { append2.getOrNull(it) } ?: 0 },
+        append5 = from.map { place -> place?.let { append5.getOrNull(it) } ?: 0 },
         ces = from.map { place -> place?.let { ces.getOrNull(it) }.orEmpty() },
         choiceSkills = choiceSkills.filterKeys { it in names },
     )
 
     private fun ServantTables.isSame(one: String, other: String) =
         one == other || find(one)?.let { it.id == find(other)?.id } == true
-
-    /** Mash has the same number in both of her forms. */
-    private fun ServantTables.looksLike(one: String, other: String) =
-        one == other || find(one)?.let { it.collectionNo == find(other)?.collectionNo } == true
 
     fun toJson() = json.encodeToString(serializer(), this)
 
@@ -183,6 +223,10 @@ data class BattleSetup(
     }
 }
 
+/** Mash has the same number in both of her forms. */
+internal fun ServantTables.looksLike(one: String, other: String) =
+    one == other || find(one)?.let { it.collectionNo == find(other)?.collectionNo } == true
+
 /** A [BattleSetup] with everything that [ServantTables] knows about it. */
 class BattlePlan(val setup: BattleSetup, tables: ServantTables) {
     class Member(
@@ -195,6 +239,10 @@ class BattlePlan(val setup: BattleSetup, tables: ServantTables) {
         /** By skill, 0-based */
         val choices: Map<Int, SkillChoice>,
         val startingBuffs: List<Buff>,
+        /** In percent, from the Craft Essence and the second append skill */
+        val startingNp: Double,
+        /** How many skills per battle are ready a turn earlier, each only once */
+        val reloads: Int,
     ) {
         /** How many turns it takes until the skill is ready again */
         fun cooldown(skill: Int) = servant.skills.getOrNull(skill)?.cooldown(skillLevels[skill]) ?: UNKNOWN_COOLDOWN
@@ -239,12 +287,16 @@ class BattlePlan(val setup: BattleSetup, tables: ServantTables) {
                 craftEssence = craftEssences[i],
                 choices = choices(setup.party[i], servant),
                 startingBuffs = buffs[i],
+                startingNp = (craftEssences[i]?.np ?: 0).toDouble() + AppendSkills.startNp(setup.append2.level(i)),
+                reloads = AppendSkills.reloads(setup.append5.level(i)),
             )
         }
         mysticCode = setup.mysticCode.takeIf { it.isNotBlank() }?.let { key ->
             tables.mysticCodes[key] ?: throw BattleSetupException("There is no Mystic Code called '$key'")
         }
     }
+
+    private fun List<Int>.level(member: Int) = getOrElse(member) { 0 }.coerceIn(0, MAX_SKILL_LEVEL)
 
     private fun choices(name: String, servant: ServantInfo): Map<Int, SkillChoice> {
         val overrides = setup.choiceSkills[name].orEmpty()

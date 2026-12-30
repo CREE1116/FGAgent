@@ -40,6 +40,9 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
     TitleInterludes(1470, listOf(6..81, 84..141, 144..208, 230..290, 298..366, 370..428)),
     TitleRankUps(1475, listOf(11..87, 89..168, 194..260, 270..345, 348..422)),
     TitleParty(1490, listOf(8..84, 102..162, 232..297, 319..383), y = 12),
+
+    /** Where the Mystic Code of a party is chosen */
+    TitleEquipment(1410, listOf(13..89, 100..173, 190..248, 303..377, 393..453)),
     TitleChooseServant(1460, listOf(18..80, 99..158, 182..246, 277..340, 358..419)),
     TitleChooseCraftEssence(1370, listOf(14..77, 94..154, 176..240, 255..325, 361..424, 442..503)),
 
@@ -70,6 +73,12 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
     /** The button at the top left of a map of the story, and of the list of quests of a place on it */
     ToTerminal(Point(37, 28, Side.Left)),
     CloseList(Point(37, 28, Side.Left)),
+
+    /** The word on that button on the maps of the Ordeal Call, on its globe, and where a party is chosen for a battle */
+    GoBack(Point(105, 42, Side.Left)),
+
+    /** The word on that button on the Terminal. During an event, the points for its rewards are where the title was. */
+    News(Point(122, 36, Side.Left)),
 
     /** The button below [CloseList] if an interlude led to this place. It goes straight back to the list of them. */
     ToInterludes(Point(75, 180, Side.Left)),
@@ -108,6 +117,7 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
             TitleInterludes -> "title_interludes"
             TitleRankUps -> "title_rank_ups"
             TitleParty -> "title_party"
+            TitleEquipment -> "title_equipment"
             TitleChooseServant -> "title_choose_servant"
             TitleChooseCraftEssence -> "title_choose_ce"
             SortedByLevel -> "sort_level"
@@ -125,6 +135,8 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
             ConfirmCancel -> "cancel_party"
             ToTerminal -> "to_terminal"
             CloseList -> "close_list"
+            GoBack -> "go_back"
+            News -> "news_button"
             ToInterludes -> "to_interludes"
             EntrySkills -> "entry_skill"
             EntryAppends -> "entry_append"
@@ -150,8 +162,13 @@ enum class MenuMark(internal val at: Point? = null, internal val letters: List<I
  *
  * @param file the name of its picture
  * @param sizes in which it is looked for, the usual ones first
+ * @param halvings how much smaller the picture may get for the first look, see [findFast]. Fewer if something like it is near.
  */
-enum class MenuWord(internal val file: String, internal val sizes: List<Double> = listOf(1.0)) {
+enum class MenuWord(
+    internal val file: String,
+    internal val sizes: List<Double> = listOf(1.0),
+    internal val halvings: Int = 2,
+) {
     /** A place of a party without a servant */
     Select("slot_select"),
 
@@ -169,8 +186,23 @@ enum class MenuWord(internal val file: String, internal val sizes: List<Double> 
     /** On the button that saves a party, also before a battle. The one that starts the battle says something else. */
     PartyOk("party_ok"),
 
+    /**
+     * On the button for the order of a party, below it. It is not there while the order is changed. The one beside it looks the
+     * same on a picture of a quarter of the size.
+     */
+    ChangeOrder("change_order", halvings = 1),
+
     /** At the lower end of the card of everybody in a party */
     PartyCost("party_cost"),
+
+    /** The title of the list with the chapters of a part that is finished, without its number, and that of the globe */
+    RecordTitle("title_record"),
+    OrdealTitle("title_ordeal"),
+
+    /** On the banners of the Terminal that open one of these lists, the interludes of the story, and the globe */
+    RecordBanner("banner_record"),
+    InterludeBanner("banner_interlude"),
+    OrdealBanner("banner_ordeal"),
 
     /** The notepad on the Terminal that opens the missions. It is beside the present box. */
     Missions("missions_button"),
@@ -242,6 +274,8 @@ class MenuFinder(pictures: Map<String, Pixels>) {
             findTitle(picture, MenuMark.TitleParty) ==
                 null
         }
+
+        mark == MenuMark.TitleTerminal -> findTitle(picture, mark) ?: find(picture, MenuMark.News)
 
         mark.isTitle -> findTitle(picture, mark)
 
@@ -344,7 +378,7 @@ class MenuFinder(pictures: Map<String, Pixels>) {
         var least = MIN_WORD
         var middle: Point? = null
         for (sample in words.getValue(word)) {
-            val match = sample.findFast(area, 2)?.takeIf { it.score >= least } ?: continue
+            val match = sample.findFast(area, word.halvings)?.takeIf { it.score >= least } ?: continue
             least = match.score
             middle = Point(left + match.x + sample.width / 2, rows.first + match.y + sample.height / 2, Side.Left)
             if (match.score >= SURE_WORD) break

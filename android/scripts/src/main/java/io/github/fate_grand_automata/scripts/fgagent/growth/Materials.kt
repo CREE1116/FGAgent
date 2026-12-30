@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.scripts.fgagent.growth
 
 import io.github.fate_grand_automata.scripts.fgagent.account.Account
 import io.github.fate_grand_automata.scripts.fgagent.account.OwnedItem
+import io.github.fate_grand_automata.scripts.fgagent.decks.DeckBook
+import io.github.fate_grand_automata.scripts.fgagent.decks.DeckGrowth
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.int
@@ -68,6 +70,7 @@ class Stock(private val qp: Int, private val items: Map<String, Int>) {
 /** The last level of a skill takes it. It is never used, so nobody gets there by itself. */
 internal const val LORE = "lore"
 internal const val ASCENSIONS = 4
+internal const val MAX_SKILL = 10
 
 /** How many levels each ascension adds */
 internal const val ASCENSION_LEVELS = 10
@@ -76,9 +79,13 @@ internal const val ASCENSION_LEVELS = 10
 internal fun ascensionsDone(natural: Int, maxLevel: Int) =
     (ASCENSIONS - Math.floorDiv(natural - maxLevel, ASCENSION_LEVELS)).coerceIn(0, ASCENSIONS)
 
+/** The highest level of this servant without grails. `null` if the simulator doesn't know it */
+internal fun DeckBook.naturalLevelOf(servant: Int) =
+    servant(servant, DeckGrowth(level = 1))?.let { naturalLevel(it.rarity) }
+
 /** The skills, from 1, that a level can be added to without Crystallized Lore */
 internal fun openSkills(skills: List<Int>, locked: List<Int>) =
-    (1..skills.size).filter { skills[it - 1] < GrowthCandidate.MAX_SKILL - 1 && it !in locked }
+    (1..skills.size).filter { skills[it - 1] < MAX_SKILL - 1 && it !in locked }
 
 /**
  * Whose training grounds have something that is missing for these, the most urgent first. They give gems, pieces and
@@ -93,8 +100,16 @@ internal fun farmClasses(costs: List<GrowthCost>, stock: Stock, classes: List<St
 
 private val FROM_TRAINING = setOf("skill_blue", "skill_red", "skill_gold", "piece", "monument")
 
+/** After the best card of [servant] was raised to [level] with embers, which left [qp] */
+internal fun Account.withLevelRaised(servant: Int, level: Int, qp: Int) = copy(
+    qp = qp,
+    raised = raised + servant,
+    servants = servants.map { if (it.number == servant) it.copy(level = maxOf(it.level, level)) else it },
+)
+
 /** After [skill] of the best card of [servant] was raised by a level */
 internal fun Account.withSkillRaised(servant: Int, skill: Int, cost: GrowthCost) = paid(cost).copy(
+    raised = raised + servant,
     servants = servants.map { owned ->
         if (owned.number != servant) {
             owned
@@ -106,6 +121,7 @@ internal fun Account.withSkillRaised(servant: Int, skill: Int, cost: GrowthCost)
 
 /** After the best card of [servant] was ascended. The first ascension opens the second skill, and the third one the last. */
 internal fun Account.withAscension(servant: Int, natural: Int, cost: GrowthCost) = paid(cost).copy(
+    raised = raised + servant,
     servants = servants.map { owned ->
         if (owned.number != servant) {
             owned
@@ -114,6 +130,16 @@ internal fun Account.withAscension(servant: Int, natural: Int, cost: GrowthCost)
             val done = ascensionsDone(natural, cap)
             owned.copy(maxLevel = cap, lockedSkills = owned.lockedSkills.filter { done < (OPENED_BY[it] ?: 0) })
         }
+    },
+)
+
+/** With the levels that this servant can still get. Whoever has none left is taken as ascended once. @param natural without grails */
+internal fun Account.withLevelsLeft(servant: Int, natural: Int) = copy(
+    servants = servants.map {
+        if (it.number != servant) return@map it
+        val cap = if (it.level < it.maxLevel) it.maxLevel else it.maxLevel + ASCENSION_LEVELS
+
+        it.copy(level = maxOf(it.level, minOf(cap, natural)))
     },
 )
 

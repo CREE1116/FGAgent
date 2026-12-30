@@ -3,9 +3,16 @@ package io.github.fate_grand_automata.scripts.fgagent
 import io.github.fate_grand_automata.scripts.fgagent.RunLine.Shape
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountParityTest
 import io.github.fate_grand_automata.scripts.fgagent.account.ComebackWalkTest
+import io.github.fate_grand_automata.scripts.fgagent.account.EnhancePlacesTest
+import io.github.fate_grand_automata.scripts.fgagent.account.FreeQuestTest
+import io.github.fate_grand_automata.scripts.fgagent.account.InterludeTest
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuMark
 import io.github.fate_grand_automata.scripts.fgagent.account.MenuStage
+import io.github.fate_grand_automata.scripts.fgagent.account.MissionWalkTest
+import io.github.fate_grand_automata.scripts.fgagent.account.QuestMapTest
+import io.github.fate_grand_automata.scripts.fgagent.account.SideQuestReaderTest
 import io.github.fate_grand_automata.scripts.fgagent.account.SummonWalkTest
+import io.github.fate_grand_automata.scripts.fgagent.account.WeeklyMissionTest
 import io.github.fate_grand_automata.scripts.fgagent.account.WindowTest
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyParityTest
 import io.github.fate_grand_automata.scripts.hud.BattleHudTest
@@ -78,6 +85,29 @@ class RunLineTest {
         BattleSamples.cover = { Shape.Folded }
 
         return MenuParityTest().wayToTheNextQuest()
+    }
+
+    /** The line keeps away from these on its own, but the light is at all edges of all screens. */
+    @TestFactory
+    fun `lists and maps with the light at the edges`(): List<DynamicTest> {
+        BattleSamples.cover = { Shape.Slim }
+
+        return QuestMapTest().`chapters on the Terminal`() + FreeQuestTest().`maps and quest lists`() +
+            PartyWindowTest().`marks of the windows`() + MissionWalkTest().`real screens`() +
+            InterludeTest().`lists of the game`() + WeeklyMissionTest().`missions of a real account`() +
+            SideQuestReaderTest().run { `interludes on the screen`() + `daily quests on the screen`() }
+    }
+
+    @Test
+    fun `places to raise a servant with the light at the edges`() {
+        BattleSamples.cover = { Shape.Slim }
+
+        FreeQuestTest().`numbers on the banners`()
+        EnhancePlacesTest().run {
+            `the places are found in both shapes of the screen`()
+            `the QP is read in both shapes of the screen`()
+            `they are not found on other screens`()
+        }
     }
 
     private fun line(width: Int) = RunLine(width / 2f)

@@ -57,7 +57,7 @@ class AiParty @Inject constructor(
                     (request.members(limit) ?: throw PartyException(PartyProblem.NoParty)).also { members = it }
                 }
                 // Otherwise the story would take the one from before for the party of now, and put that in again
-                files.setStoryParty(members)
+                files.setStoryParty(party, members)
                 ExitReason.Done(cost)
             } else {
                 ExitReason.OtherServer

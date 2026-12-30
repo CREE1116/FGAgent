@@ -2,6 +2,9 @@ package io.github.fate_grand_automata.scripts.fgagent
 
 import io.github.fate_grand_automata.scripts.ai.AiBattleState
 import io.github.fate_grand_automata.scripts.ai.AllyState
+import io.github.fate_grand_automata.scripts.ai.Buff
+import io.github.fate_grand_automata.scripts.ai.BuffKind
+import io.github.fate_grand_automata.scripts.ai.EnemyCast
 import io.github.fate_grand_automata.scripts.ai.EnemyState
 import io.github.fate_grand_automata.scripts.hud.BattleHud
 import io.github.fate_grand_automata.scripts.hud.EnemyGauge
@@ -23,7 +26,7 @@ class BattleView(
  *
  * Whatever can't be read keeps its last value or gets a guess, because the model has no "unknown". This is a port of
  * `BattleState` in `harness/state.py` in FGAgent, and both have to assume the same. The buffs of skills are not in here:
- * [io.github.fate_grand_automata.scripts.ai.SimpleBuffTracker] adds them.
+ * [io.github.fate_grand_automata.scripts.ai.SimpleBuffTracker] adds them, and [BuffWatch] those on the screen.
  *
  * All positions are 0-based. A "member" is a position in [BattlePlan.members].
  *
@@ -153,11 +156,36 @@ class BattleMemory(private val plan: BattlePlan, private val story: StoryFinder?
     /** Where the enemy with this position in [AiBattleState.enemies] is on the screen */
     fun slotOfEnemy(enemy: Int) = foes.list[enemy].slot
 
+    /**
+     * What the enemies of this wave can have left on somebody. Empty if nobody knows these enemies.
+     *
+     * @param position in [AiBattleState.enemies] or in [AiBattleState.front]
+     */
+    fun castsOn(isEnemy: Boolean, position: Int): List<Buff> = foes.list.flatMapIndexed { i, foe ->
+        foe.spec.casts.filter {
+            when (it.to) {
+                EnemyCast.To.SELF -> isEnemy && i == position
+                EnemyCast.To.ALLIES -> isEnemy
+                EnemyCast.To.FOES -> !isEnemy
+            }
+        }.map { it.buff }
+    }
+
     fun state(hand: SeenHand): AiBattleState {
         val later = laterWaves()
 
         return AiBattleState(
-            front = front.map { member -> member?.let { allies[it].state() } },
+            front = front.mapIndexed { slot, member ->
+                member?.let { allies[it].state() }?.let {
+                    if (slot in
+                        hand.stunned
+                    ) {
+                        it.copy(buffs = it.buffs + STUNNED)
+                    } else {
+                        it
+                    }
+                }
+            },
             reserve = reserve.map { allies[it].state() },
             enemies = foes.states(),
             target = foes.target,
@@ -205,6 +233,9 @@ class BattleMemory(private val plan: BattlePlan, private val story: StoryFinder?
         /** This turn. If a tap gets lost, the icon still looks ready, and the model would pick the skill forever. */
         private val used = mutableSetOf<Int>()
 
+        /** Skills whose cooldown was already a turn shorter, thanks to an append skill */
+        private val reloaded = mutableSetOf<Int>()
+
         /** Was in front when a turn ended */
         var hasPlayed = false
 
@@ -231,6 +262,7 @@ class BattleMemory(private val plan: BattlePlan, private val story: StoryFinder?
             if (ready == null) {
                 // Used before we came into this battle, or not unlocked
                 cooldowns[skill] = if (icon.look == null) NEVER_READY else 1
+                if (icon.look != null) reloaded += skill
                 return
             }
 
@@ -242,7 +274,9 @@ class BattleMemory(private val plan: BattlePlan, private val story: StoryFinder?
         }
 
         fun skillUsed(skill: Int, isRefused: Boolean) {
-            cooldowns[skill] = member.cooldown(skill)
+            val cooldown = member.cooldown(skill)
+            val isShorter = !isRefused && cooldown > 1 && reloaded.size < member.reloads && reloaded.add(skill)
+            cooldowns[skill] = if (isShorter) cooldown - 1 else cooldown
             used += skill
             if (isRefused) refused += skill
         }
@@ -257,7 +291,7 @@ class BattleMemory(private val plan: BattlePlan, private val story: StoryFinder?
             return AllyState(
                 servant = servant,
                 hp = hp ?: fullHp,
-                np = (np ?: if (hasPlayed) 0 else craftEssence?.np ?: 0).toDouble(),
+                np = np?.toDouble() ?: if (hasPlayed) 0.0 else member.startingNp,
                 cooldowns = cooldowns.toList(),
                 buffs = member.startingBuffs,
                 craftEssence = craftEssence,
@@ -286,6 +320,7 @@ class BattleMemory(private val plan: BattlePlan, private val story: StoryFinder?
         private var charge = 0
         private var chargeReadAt = enteredAt
         private var maxCharge: Int? = null
+
         val spec = listed ?: guess
 
         fun see(gauge: EnemyGauge, turn: Int) {
@@ -458,6 +493,9 @@ class BattleMemory(private val plan: BattlePlan, private val story: StoryFinder?
     companion object {
         /** The cooldown of skills that must not be used, and of those that aren't unlocked. The training used it too. */
         const val NEVER_READY = 99
+
+        /** For how long doesn't show on the cards */
+        private val STUNNED = Buff(BuffKind.STUN, turns = 1.0)
 
         private const val SLOTS = 3
         private const val SKILLS = 3

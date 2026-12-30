@@ -1,11 +1,14 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
+import io.github.fate_grand_automata.scripts.ai.Buff
+import io.github.fate_grand_automata.scripts.ai.BuffKind
 import io.github.fate_grand_automata.scripts.ai.ServantTables
 import io.github.fate_grand_automata.scripts.hud.BattleHud
 import io.github.fate_grand_automata.scripts.hud.EnemyGauge
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -28,6 +31,22 @@ class StoryFinderTest {
         assertEquals(mapOf(0 to 2207, 1 to 1004, 2 to 1807), wave.front.mapValues { it.value.maxHp })
         assertEquals(listOf(2207, 2207, 3227), wave.reserve.map { it.maxHp })
         assertEquals("마슈의 특훈 (1000008/1)", "$battle")
+    }
+
+    /** Only there it is worth the time to open the windows with all buffs. */
+    @Test
+    fun battlesWithAGimmick() {
+        fun with(vararg buffs: BuffKind) = battle("1/1", alone(enemy(1000).copy(buffs = buffs.map { Buff(it) })))
+
+        assertTrue(battle("1/1", alone(enemy(1000, breakBars = listOf(2000)))).isGimmick)
+        assertTrue(with(BuffKind.ATK_UP, BuffKind.GUTS).isGimmick)
+        assertTrue(battle("1/1", StoryBattle.Wave(emptyMap(), listOf(enemy(1000, breakBars = listOf(1))))).isGimmick)
+        assertFalse(with(BuffKind.ATK_UP, BuffKind.DEF_UP).isGimmick)
+
+        // The first part of the story has none, and Lostbelt 7 hardly anything else
+        val (first, later) = bundled.partition { it.quest < 2_000_000 }
+        assertEquals(0, first.count { it.isGimmick })
+        assertTrue(later.count { it.isGimmick } in later.size / 4..later.size * 3 / 4)
     }
 
     @Test

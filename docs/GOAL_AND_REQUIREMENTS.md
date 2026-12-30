@@ -414,7 +414,7 @@ v9 모델, 미리 보기 없음, 파티 후보 8개이고, **게임이 아니라
 2. **Laplace Android APK (`C:\Users\ghksq\FGA`)에 `token_v1` (1,611차원 Attention) 온디바이스 포팅 완료**
    - `scripts/export_android_tables.py` 확장: `fgo_android_tables.json` (997 KB)에 424서번트 + 마술예장 43차원 `rich_code`, `damage_mult`, `ignore_def`, `attribute`, `star_weight`, `card_np_gain`, `card_hits` 및 `BuffKind` 16종(`CRIT_DMG_UP`, `ATK_DOWN`, `NP_DMG_DOWN`, `POWER_UP`, `NP_REGEN`, `HP_DRAIN`, `OVERCHARGE_UP`, `DAMAGE_CUT`, `IGNORE_DEF` 등) 추가.
    - `ObsBuilder1611.kt` 신규 구현 (`ObsBuilder338` + `env/rich_obs.py` 1:1 포트, 보구/커맨드 기대 대미지 공식 포함).
-   - `OnnxBattlePolicy.kt` + `AiBattleDecider.kt` + `TurnPlayer.WatchedPolicy`: ONNX 입력 차원(338 vs 1,611)을 자동 감지해 `ObsBuilder338` 또는 `ObsBuilder1611`을 선택합니다.
+   - `OnnxBattlePolicy.kt` + `AiBattleDecider.kt` + `CurrentModels.kt`: ONNX 입력 차원(338 vs 1,611)을 자동 감지해 `ObsBuilder338` 또는 `ObsBuilder1611`을 선택합니다.
    - 기본 번들 모델: `assets/ai/fgo_sim_token_v1_best.onnx` (3.07 MB). `fgo_sim_ppo_v9_best.onnx` (`BUNDLED_V9_MODEL`)도 폴백/338차원 패리티 검증용으로 유지했습니다.
    - **검증 (`Obs1611ParityTest`, `ObsParityTest`, `SkillBuffParityTest`, `TurnPlayerTest`):**
      - `token_v1` ONNX 추론 패리티: **12/12 행동 100% 일치**, confidence 최대 오차 `2.38e-7`
@@ -751,7 +751,7 @@ v9 모델, 미리 보기 없음, 파티 후보 8개이고, **게임이 아니라
 3. 파티 확인 화면에서 파티 15(설정에서 1~15)에 넣고 출격합니다. 이미 같은 파티면 넣지 않습니다. 전투는 그대로 **라플라스**가 합니다.
 
 - 알 수 없는 퀘스트, 서번트가 정해진 전투, 계정을 읽지 않은 경우, 넣다가 예상과 다른 화면이면 기록을 남기고 게임에 있던 파티로 갑니다.
-- 끄는 스위치: 설정 > 진행 > "파티 자동 편성" (기본 켜짐). 처음 이름은 "스토리에서 파티 자동 편성"이었습니다.
+- 끄는 스위치: PC는 "스토리에서 파티 자동 편성"(기본 켜짐). 앱은 2026-12-28부터 실행 창의 "파티"에서 모드마다 고릅니다(AI 편성, 떠 있는 파티, 1~15번 고정).
 
 ### 실제 게임에서 확인한 것 (두 번째 계정, 후유키 8절 "마슈의 특훈")
 - **PC(1920x1080), 앱(1920x1080과 2340x1080) 모두** 퀘스트를 알아보고, 프렌드를 고르고, 파티 15를 바꿔 출격해 첫 전투 화면까지 갔습니다. 앱은 2분 안쪽, PC는 2분 44초 걸립니다.
@@ -1236,6 +1236,39 @@ v9 모델, 미리 보기 없음, 파티 후보 8개이고, **게임이 아니라
      - `_seed_members`: `dps[:1]`, `dps[:2]`, `dps[1:2]`, `[*aoe[:1], *single[:1]]` 플랜의 서포터 순위를 `support_scores[i] + 4.0 * (주력 딜러 보구 색깔에 맞는 아군 색깔 버프 합계)`로 정렬.
    - **효과:** 모델 재학습 없이 12종 보스 승률 `50.0% → 56.7% (+6.7%p, 역행 0건)`.
    - `android/`의 `DeckBuilder.kt`에 위 2가지를 반영한 뒤 `python -m harness.port_decks samples android/scripts/src/test/resources/decks` 및 `DeckParityTest`를 돌려 패리티를 맞춰 주세요.
+
+## 47. 마스터 예장(마술예장) 연동 스펙 사전 확정 (Antigravity → Claude, 사용자)
+
+하네스(보유 스캔·교체)와 향후 시바 모델 확장이 재작업 없이 맞물리도록 스펙을 미리 확정합니다.
+
+### 1. 계정 저장 포맷 (이번 하네스 작업에서 바로 적용)
+- 계정 데이터(`roster.json` / 앱 계정 저장소)에 `mystic_codes` 필드를 추가합니다.
+- 키는 반드시 `simulator/mystic_codes.py` 및 `ai/fgo_android_tables.json`의 `mystic_codes` 키와 동일하게 맞춥니다.
+  - 현재 등록 완료된 7종: `"chaldea"`, `"combat_uniform"`, `"mages_association"`, `"decisive_battle"`, `"atlas_academy"`, `"arctic"`, `"normal_chaldea"`
+- 레벨을 읽지 않더라도 보유 키 목록(`list[str]`)만 있으면 시바·라플라스 연동에 충분합니다(기본 Lv.10 가정; 레벨을 읽을 수 있으면 선택적으로 `dict[str, int]`도 가능).
+- **이번 작업에서는 모델 입력 크기(`445d`)를 유지**합니다. 파티 편성 시 보유 `mystic_codes` 중 규칙 우선순위(`decisive_battle` → `normal_chaldea` → `combat_uniform` → `arctic` → `chaldea` → `atlas_academy` → `mages_association`)로 선택·교체하고, 전투 시작 시 `PartyCardReader.mysticCode()`가 `Mystic Code: -` 없이 정확히 같은 키를 넘기도록 합니다.
+
+### 2. 향후 시바 입력 확장 스펙 (다음 모델 단계, `445d → 455d`, `SCHEMA = 2`)
+하네스에 보유 마스터 예장 스캔·교체가 붙은 뒤, Antigravity가 `DeckEncoder` 끝부분에 아래 **10차원 마스터 예장 효과 블록(`[445..454]`)** 을 추가해 시바를 재학습합니다(예장 ID가 아니라 효과 요약이므로 신규 마스터 예장에도 재학습 없이 대응):
+1. `has_order_change` (`0` 또는 `1`)
+2. `atk_or_np_dmg_up` (공뻥 + 보구뻥 합 / `0.5`, clip `0..2`)
+3. `card_buff_match_dps` (전열 주력 딜러 보구 색깔과 일치하는 버스터/아츠/퀵 버프 / `0.5`, clip `0..2`)
+4. `np_charge` (아군 NP 차지량 / `20.0`, clip `0..2`)
+5. `invuln_or_evade` (무적·회피 유무, `0/1`)
+6. `guts_or_heal` (근성·회복 유무, `0/1`)
+7. `cd_down` (스킬 쿨감 턴 / `2.0`, clip `0..1`)
+8. `debuff_clear` (약화 해제 유무, `0/1`)
+9. `stun_or_seal` (적 스턴·보구봉인 유무, `0/1`)
+10. `star_gain_or_crit` (스타 획득·크리뻥 유무, `0/1`)
+
+*(마스터 예장 미지정/미인식 시 10차원 모두 `0.0`.)*
+
+### 한 일 (2026-12-28, Claude)
+
+- **저장:** `roster.json`과 앱의 계정 파일에 `mystic_codes`(키 목록)를 적습니다. 레벨이 든 `dict`도 읽습니다. 키는 위의 7종만 씁니다. 그 밖의 예장을 가지고 있으면 화면에서는 알아보지만 저장하지 않습니다.
+- **선택:** 위의 우선순위대로 가진 것 중 하나를 골라 파티 화면의 `마스터 장비`에서 바꿔 입습니다. 모델 입력 `445d`는 그대로입니다. 시바가 `455d`로 고르게 되면 하네스의 `mystic_codes.py`와 앱의 `MysticCodeChoice.kt`의 우선순위를 대신하면 됩니다.
+- **적 데이터:** `side_quests.json`은 이제 북미에 없는 퀘스트의 적을 일본 서버에서 가져옵니다(60개 추가). 한국이 북미보다 앞선 챕터는 앞으로도 이렇게 채워집니다. 학습에 쓸 때 참고해 주세요.
+- **모델을 바꿀 때:** `android/app/src/main/assets/ai/models.json`에 새 파일의 이름, 버전, 날짜, `sha256`을 한 줄 적어 주세요. 앱이 이것으로 버전을 보여 줍니다. 빠뜨리면 `tests/test_game_data.py`가 실패하면서 적을 `sha256`을 알려 줍니다.
 
 ### 한 일 (2026-12-27, Claude)
 

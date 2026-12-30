@@ -25,14 +25,21 @@ class TapperService : AccessibilityService() {
     override fun onServiceConnected() {
         Timber.i("Accessibility Service bound to system")
 
-        // We only want events from FGO
-        serviceInfo = serviceInfo.apply {
-            packageNames = GameServers.packageNames.keys.toTypedArray()
-        }
+        register()
 
         instance = this
 
         super.onServiceConnected()
+    }
+
+    /**
+     * Says what this service does. Android then looks again at what its services need, also at what lets them touch the screen.
+     */
+    fun register() {
+        // We only want events from FGO
+        serviceInfo = (serviceInfo ?: return).apply {
+            packageNames = GameServers.packageNames.keys.toTypedArray()
+        }
     }
 
     override fun onUnbind(intent: Intent?): Boolean {

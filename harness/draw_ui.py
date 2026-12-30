@@ -1,6 +1,6 @@
-"""Draws the ornaments of the pages (`harness/ui/*.svg`), and the globe for the sheet of the app over the game.
+"""Draws the ornaments of the pages (`android/app/src/main/assets/laplace/*.svg`), and the globe for the sheet of the app over the game.
 
-    python -m harness.draw_ui        # then python -m harness.port_ui android/app/src/main/assets/laplace
+    python -m harness.draw_ui
 
 The look follows the menus of the game: the light one those of part 2 (ice, broken glass, a bleached Earth), the dark one
 those of part 1 (cobalt with a lattice, a lit CHALDEAS). Files that differ end in -2 and -1. Both share the white plates with
@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-UI = Path(__file__).with_name("ui")
+UI = Path(__file__).parents[1] / "android/app/src/main/assets/laplace"
 RES = Path(__file__).parents[1] / "android/app/src/main/res"
 
 # Rough outlines of the continents as (longitude, latitude), and the seas in them that a globe of this size still shows

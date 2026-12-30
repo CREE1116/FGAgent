@@ -19,7 +19,8 @@ import javax.inject.Inject
 /**
  * Reads what the player has from the lists of the game: servants, Craft Essences and items. See [AccountWalk] for the way.
  *
- * Each part is saved as soon as it is complete. If something in it can't be read for certain, nothing of it is saved.
+ * Each part is saved as soon as it is complete. If something in it can't be read for certain, nothing of it is saved. If a scan of
+ * everything is stopped, the next one goes on with the list that was open, see [ScanMemory].
  */
 @ScriptScope
 class AiAccount @Inject constructor(
@@ -45,15 +46,22 @@ class AiAccount @Inject constructor(
     /**
      * @param saved the parts that were read before it ended
      * @param at what was being read then, and for how long
+     * @param changes who is new or has grown since the last scan
      */
-    class ExitException(val reason: ExitReason, val saved: List<AccountPart>, val account: Account, val at: String) :
-        Exception(reason.cause)
+    class ExitException(
+        val reason: ExitReason,
+        val saved: List<AccountPart>,
+        val account: Account,
+        val at: String,
+        val changes: List<ServantChange>,
+    ) : Exception(reason.cause)
 
     private val saved = mutableListOf<AccountPart>()
     private var at = ""
 
     override fun script(): Nothing {
         button.status = RunStatus(RunActivity.Account)
+        val before = files.account()
         val reason = try {
             if (prefs.gameServer is GameServer.Kr) {
                 read(files.scan)
@@ -77,16 +85,28 @@ class AiAccount @Inject constructor(
             button.status = null
         }
 
-        throw ExitException(reason, saved, files.account(), at)
+        val account = files.account()
+        throw ExitException(reason, saved, account, at, account.changesSince(before))
     }
 
     override fun pausedStatus() = null
 
     private fun read(scan: AccountScan) = scanner.showing(
         when (scan) {
-            AccountScan.Everything -> AccountWalk.SERVANT_LISTS + 2
-            AccountScan.Changes -> AccountWalk.SERVANT_LISTS
-            AccountScan.Details -> 2
+            AccountScan.Everything -> AccountWalk.wholeLists(files.values) +
+                listOf(AccountPart.CraftEssences, AccountPart.Items).count(files.values::reads)
+
+            AccountScan.Changes -> if (files.account().isComplete(files.values)) {
+                AccountWalk.servantLists(files.values)
+            } else {
+                AccountWalk.wholeLists(files.values)
+            }
+
+            AccountScan.Copies -> AccountWalk.wholeLists(files.values)
+
+            // It isn't a list
+            AccountScan.MysticCodes -> 0
+
             else -> 1
         },
     ) {
@@ -102,29 +122,55 @@ class AiAccount @Inject constructor(
     }
 
     private fun readParts(scan: AccountScan) {
-        fun read(part: AccountPart, read: AccountWalk.() -> Account) {
-            scanner.read(part, read)
+        val memory = files.memory
+        if (scan == AccountScan.Everything) memory.open(files.account()) else memory.clear()
+        fun read(part: AccountPart, read: () -> Unit) {
+            if (!files.values.reads(part)) return
+            if (memory.has(part)) {
+                val lists = if (part == AccountPart.Servants) AccountWalk.wholeLists(files.values) else 1
+                repeat(lists) { button.scan?.skip(NAMES.getValue(part)) }
+                return
+            }
+            read()
             saved += part
+            if (scan == AccountScan.Everything) memory.add(part, files.account())
         }
 
         if (scan == AccountScan.Changes) {
             scanner.readChanges()
             saved += AccountPart.Servants
         }
-        if (scan == AccountScan.Details) {
-            scanner.readDetails()
+        if (scan == AccountScan.Copies) {
+            scanner.readServants(withCopies = true)
             saved += AccountPart.Servants
         }
-        if (scan == AccountScan.Everything) read(AccountPart.Servants, AccountWalk::servants)
+        if (scan == AccountScan.Everything) read(AccountPart.Servants) { scanner.readServants(memory) }
         if (scan == AccountScan.CraftEssences || scan == AccountScan.Everything) {
-            read(AccountPart.CraftEssences, AccountWalk::craftEssences)
+            read(AccountPart.CraftEssences) {
+                scanner.read(AccountPart.CraftEssences, AccountWalk::craftEssences, memory)
+            }
         }
-        if (scan == AccountScan.Items || scan == AccountScan.Everything) read(AccountPart.Items, AccountWalk::items)
+        if (scan == AccountScan.Items || scan == AccountScan.Everything) {
+            read(AccountPart.Items) { scanner.read(AccountPart.Items, AccountWalk::items, memory) }
+        }
+        if ((scan == AccountScan.MysticCodes || scan == AccountScan.Everything) &&
+            files.values.reads(AccountPart.MysticCodes)
+        ) {
+            scanner.readMysticCodes()
+            saved += AccountPart.MysticCodes
+        }
+        memory.clear()
     }
 
     companion object {
         /** Lines of the log that say what is being read. The same as those of FGAgent. */
         const val MARK = "[스캔]"
+
+        private val NAMES = mapOf(
+            AccountPart.Servants to "서번트",
+            AccountPart.CraftEssences to "개념예장",
+            AccountPart.Items to "아이템과 QP",
+        )
     }
 }
 

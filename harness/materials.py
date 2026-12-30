@@ -10,7 +10,9 @@ from collections.abc import Iterable
 from functools import lru_cache
 from typing import Any, NamedTuple
 
-from .daily_quests import CLASSES
+CLASSES = ("saber", "archer", "lancer", "rider", "caster", "assassin", "berserker")
+DAILY_LEVELS = (5, 10, 25, 40, 60, 80)  # that the game recommends for the daily quests
+QUARTZ_CARDS = 11  # of one summon with quartz
 
 ASCENSIONS, STEP = 4, 10  # how many there are, and the levels that each of them adds
 MAX_SKILL = 10

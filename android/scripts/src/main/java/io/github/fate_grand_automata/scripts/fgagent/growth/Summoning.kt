@@ -18,9 +18,6 @@ interface SummonGame {
     /** Collection numbers of those whom each banner picks up */
     fun pickups(): List<List<Int>>
 
-    /** What a summon on these banners would be worth for a battle. Only those that would help */
-    fun ratePickups(battle: String, pickups: List<List<Int>>): Map<List<Int>, Double>
-
     /** Where these are picked up. @return how much quartz is left */
     fun summonEleven(pickup: List<Int>): Int?
 
@@ -28,8 +25,7 @@ interface SummonGame {
 }
 
 /**
- * Summons between two tries of a battle. Trismegistus doesn't know about that, so it only happens when nothing else that is
- * allowed would help: somebody new may, and so may the embers among what is summoned.
+ * Summons between two tries of a battle, and keeps the limits for that, whatever a model says.
  *
  * @param allowed what the player has switched on, in the order in which it is used
  */
@@ -48,11 +44,16 @@ internal class Summoning(private val allowed: List<SummonKind>, private val game
     /** What could be done next. `null` = nothing any more */
     fun next(battle: String) = allowed.firstOrNull { it !in outOf }.takeIf { (times[battle] ?: 0) < MAX_TIMES }
 
-    /** From the Terminal and back. @return whether anything was summoned */
-    fun summon(kind: SummonKind, battle: String): Boolean {
+    /**
+     * From the Terminal and back.
+     *
+     * @param choose one of the banners that were read, `null` if none is worth Saint Quartz
+     * @return whether anything was summoned
+     */
+    fun summon(kind: SummonKind, battle: String, choose: (List<List<Int>>) -> List<Int>?): Boolean {
         times[battle] = (times[battle] ?: 0) + 1
         game.openSummons(kind)
-        val isDone = if (kind == SummonKind.FriendPoints) summonTens() else summonEleven(battle)
+        val isDone = if (kind == SummonKind.FriendPoints) summonTens() else summonEleven(choose)
         game.leaveSummons()
 
         return isDone
@@ -68,11 +69,11 @@ internal class Summoning(private val allowed: List<SummonKind>, private val game
         return times > 0
     }
 
-    private fun summonEleven(battle: String): Boolean {
+    private fun summonEleven(choose: (List<List<Int>>) -> List<Int>?): Boolean {
         val has = game.quartz()
         val isEnough = has != null && has >= ELEVEN_COST
         val best = if (isEnough) {
-            game.ratePickups(battle, game.pickups().filter { it.isNotEmpty() }).maxByOrNull { it.value }?.key
+            game.pickups().filter { it.isNotEmpty() }.ifEmpty { null }?.let(choose)
         } else {
             null
         }

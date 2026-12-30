@@ -4,6 +4,8 @@ import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.ScriptNotify
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
+import io.github.fate_grand_automata.scripts.fgagent.MysticCodeBook
+import io.github.fate_grand_automata.scripts.fgagent.PartyFinder
 import io.github.fate_grand_automata.scripts.fgagent.RunButton
 import io.github.lib_automata.dagger.ScriptScope
 import java.util.concurrent.TimeUnit
@@ -17,8 +19,10 @@ class AccountScanner @Inject constructor(
     private val files: AccountFiles,
     private val aiFiles: AiFiles,
     private val button: RunButton,
+    private val finder: PartyFinder,
 ) : IFgoAutomataApi by api {
     val readers by lazy { accountReaders(files, aiFiles, images) }
+    val equipment by lazy { EquipmentWalk(screen, readers.menus, finder.mysticCodes, finder::equipmentButton) }
 
     /**
      * Shows next to our button how far everything that [run] reads is.
@@ -34,10 +38,12 @@ class AccountScanner @Inject constructor(
         }
     }
 
-    fun read(part: AccountPart, read: AccountWalk.() -> Account) {
-        val report = button.scan ?: return showing(lists = 0) { read(part, read) }
+    /** @param memory where the lists are kept until all of them are read */
+    fun read(part: AccountPart, read: AccountWalk.() -> Account, memory: ScanMemory = ScanMemory()) {
+        if (!files.values.reads(part)) return say("$part: 이 빌드에서는 읽지 않습니다")
+        val report = button.scan ?: return showing(lists = 0) { read(part, read, memory) }
         val before = files.account()
-        val account = AccountWalk(screen, readers, before, report).read()
+        val account = AccountWalk(screen, readers, before, report, memory, files.values).read()
         val now = TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis())
 
         files.save(account.copy(readAt = account.readAt + (part to now)))
@@ -59,19 +65,42 @@ class AccountScanner @Inject constructor(
 
     /** Servants that are new or were raised, or all of them if they were never read */
     fun readChanges() {
-        // Their details, because what was read of them is kept if it stops
-        if (!files.account().isComplete) return readDetails()
-        if (button.scan == null) return showing(AccountWalk.SERVANT_LISTS) { readChanges() }
+        if (!files.account().isComplete(files.values)) return readServants()
+        if (button.scan == null) return showing(AccountWalk.servantLists(files.values)) { readChanges() }
 
         read(AccountPart.Servants, AccountWalk::changes)
     }
 
-    /** Everything about the servants from their details, one by one. See [AccountWalk.details] */
-    fun readDetails() {
-        if (button.scan == null) return showing(lists = 2) { readDetails() }
+    /**
+     * All servants. If something is needed that only their details have, each one has to be opened anyway, and nothing else is
+     * read. See [AccountWalk.details]
+     *
+     * @param withCopies each card of somebody who was raised several times, not only the best one
+     */
+    fun readServants(memory: ScanMemory = ScanMemory(), withCopies: Boolean = false) {
+        if (button.scan ==
+            null
+        ) {
+            return showing(AccountWalk.wholeLists(files.values)) { readServants(memory, withCopies) }
+        }
 
-        read(AccountPart.Servants) { details(files::save) }
+        if (files.values.needDetails) {
+            read(AccountPart.Servants, { details(withCopies, files::save) }, memory)
+        } else {
+            read(AccountPart.Servants, AccountWalk::servants, memory)
+        }
     }
+
+    /** Which Mystic Codes the account has. Those that the model doesn't know are only in the log. */
+    fun readMysticCodes() = read(AccountPart.MysticCodes, {
+        val (known, others) = equipment.owned().partition(MysticCodeBook::isKnown)
+        say(
+            "마스터 예장: ${known.joinToString().ifEmpty { "없음" }}" +
+                if (others.isEmpty()) "" else ", 모델이 모르는 것 ${others.size}개",
+        )
+
+        files.account().copy(mysticCodes = known)
+    })
 
     private fun say(text: String) = messages.log(ScriptLog.FgAgent("${AiAccount.MARK} $text"))
 }

@@ -14,7 +14,7 @@ open class BattleHudTest {
         DynamicTest.dynamicTest(sample.file) {
             val hud = BattleHudReader.read(sample.picture, sample.layout, BattleSamples.numbers, EnemyGaugeReader())
 
-            assertThat(hud.toString()).isEqualTo(sample.hud)
+            assertThat("$hud").isEqualTo(sample.hud)
         }
     }
 

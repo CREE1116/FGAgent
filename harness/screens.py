@@ -15,7 +15,7 @@ from .account_walk import (
 )
 from .executor import ScreenLost
 from .list_scroll import ListScroller
-from .party_setup import servant_number
+from .party_plan import servant_number
 from .spirit_list import APPEND_LIST, SKILL_LIST, TILE_H, TILE_W, Layout, Tile, find_tiles, read_page, tile_view
 
 # To choose a servant for enhancement or ascension. A bonus of the day is written over the portrait

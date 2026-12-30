@@ -6,15 +6,18 @@ import io.github.fate_grand_automata.prefs.core.map
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.RefillResourceEnum
+import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
 import io.github.fate_grand_automata.scripts.prefs.IAppleAllowance
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.fate_grand_automata.scripts.prefs.IDailyPreferences
 import io.github.fate_grand_automata.scripts.prefs.IGesturesPreferences
+import io.github.fate_grand_automata.scripts.prefs.IPartyPreferences
 import io.github.fate_grand_automata.scripts.prefs.IPerServerConfigPrefs
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.scripts.prefs.IServantEnhancementPreferences
 import io.github.fate_grand_automata.scripts.prefs.ISupportPreferencesCommon
+import io.github.fate_grand_automata.scripts.prefs.PartyPick
 import io.github.lib_automata.PlatformPrefs
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
@@ -97,9 +100,18 @@ class PreferencesImpl @Inject constructor(val prefs: PrefsCore, private val comp
     override val stageCounterNew by prefs.stageCounterNew
 
     override val recommendedParty by prefs.recommendedParty
-    override val storyParties by prefs.storyParties
+    override val parties = object : IPartyPreferences {
+        override fun get(mode: ScriptModeEnum) = PartyPick.of(prefs.parties[mode]?.get() ?: PartyPick.Shown.value)
+            // Nobody knows which battle it is if the player has chosen the quest
+            ?: if (prefs.storyParties.get() && mode != ScriptModeEnum.AiBattle) PartyPick.Ai else PartyPick.Shown
+
+        override fun set(mode: ScriptModeEnum, pick: PartyPick) {
+            prefs.parties[mode]?.set(pick.value)
+        }
+    }
+    override val storyMysticCodes by prefs.storyMysticCodes
     override val storyMaxDefeats by prefs.storyMaxDefeats
-    override val storyRaises by prefs.storyRaises
+    override var storyRaises by prefs.storyRaises
     override val storyMaterials by prefs.storyMaterials
     override val storySummons by prefs.storySummons
     override val storyQuartzSummons by prefs.storyQuartzSummons
@@ -118,6 +130,12 @@ class PreferencesImpl @Inject constructor(val prefs: PrefsCore, private val comp
         override var level by prefs.dailyLevel
         override var fillsWeekly by prefs.fillsWeeklyMissions
     }
+
+    override var battleTimes by prefs.battleTimes
+
+    override var isGimmickBattle by prefs.isGimmickBattle
+
+    override var isRehearsal by prefs.isRehearsal
 
     override var receivesMissionRewards by prefs.receivesMissionRewards
 

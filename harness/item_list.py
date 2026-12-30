@@ -10,17 +10,18 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import cv2
 import numpy as np
 
 from .account_scan import ScanError
 from .battle_ocr import read_count
-from .device import Device
-from .list_scroll import at_end, bar_handle
 from .spirit_list import Layout, normalized
 from .vision import ASSETS
+
+if TYPE_CHECKING:
+    from .device import Device
 
 # On a screen of 1920x1080
 COLUMNS = 278, 943  # left edges of the two cards in a row
@@ -156,6 +157,9 @@ def scan_items(device: Device, sleep: Callable[[float], None] = time.sleep,
                seen: Callable[[np.ndarray], None] = lambda image: None,
                uncover: Callable[[np.ndarray, bool], bool] = lambda image, is_list: False) -> list[Item]:
     """All items. `seen` gets every page, and `uncover` every look, like that of `ListScroller`."""
+    # Not above: the names of the items are needed without a game too
+    from .list_scroll import at_end, bar_handle
+
     scale = device.screenshot().shape[0] / 1080
 
     def settled() -> np.ndarray:

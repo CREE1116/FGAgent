@@ -2,8 +2,17 @@ package io.github.fate_grand_automata.scripts.fgagent.account
 
 import io.github.fate_grand_automata.scripts.fgagent.ServantLevels
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyMember
+import io.github.fate_grand_automata.scripts.fgagent.party.SeenParty
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonTransformingSerializer
 
 /**
  * A servant of the account. Somebody with several cards counts once, with the best of them.
@@ -12,6 +21,8 @@ import kotlinx.serialization.json.Json
  * @param skills a skill that isn't unlocked yet counts as level 1, and is in [lockedSkills], from 1
  * @param appends levels of the five append skills, 0 = not unlocked yet
  * @param details `null` if nobody has opened them yet
+ * @param others the other cards that were raised as well, the highest level first. Only if the user has asked for them
+ * @param unread which of these were never read, because this build leaves them out. They are as if nothing was unlocked or raised
  */
 @Serializable
 data class OwnedServant(
@@ -24,6 +35,8 @@ data class OwnedServant(
     val appends: List<Int> = List(5) { 0 },
     val cards: Int = 1,
     val details: ServantDetails? = null,
+    val others: List<OwnedServant> = emptyList(),
+    val unread: Set<AccountValue> = emptySet(),
 )
 
 /**
@@ -33,6 +46,7 @@ data class OwnedServant(
  * @param skillUpgrades how many Rank Up quests have upgraded each of the three skills
  * @param npUpgrades the same for the Noble Phantasm
  * @param codes collection numbers of the command codes on the five cards, 0 = none. Empty if they could not be read
+ * @param unread like that of [OwnedServant]
  */
 @Serializable
 data class ServantDetails(
@@ -41,7 +55,13 @@ data class ServantDetails(
     val skillUpgrades: List<Int> = List(3) { 0 },
     val npUpgrades: Int = 0,
     val codes: List<Int> = emptyList(),
-)
+    val unread: Set<AccountValue> = emptySet(),
+) {
+    companion object {
+        /** Of [fouHp] and of [fouAtk] */
+        const val MOST_FOUS = 2000
+    }
+}
 
 /**
  * All copies of a Craft Essence.
@@ -72,18 +92,29 @@ data class OwnedMaterials(
 )
 
 /** What can be read on its own */
-enum class AccountPart { Servants, CraftEssences, Items }
+enum class AccountPart { Servants, CraftEssences, Items, MysticCodes }
+
+/** Also takes an object with the level of each */
+internal object MysticCodeKeys : JsonTransformingSerializer<List<String>>(ListSerializer(String.serializer())) {
+    override fun transformDeserialize(element: JsonElement) =
+        if (element is JsonObject) JsonArray(element.keys.map(::JsonPrimitive)) else element
+}
 
 /**
  * What the player has, as it was read from the game.
  *
+ * @param mysticCodes keys of those that the model knows. The roster of FGAgent has the same field, and it may have their levels too
  * @param partyLimit how much a party may cost. It grows with the level of the Master
  * @param storyParty the own servants who were put into the party of the game last, two for the front line first
- * @param isPartyOutdated whether a servant is new or stronger since then, so that the party has to be chosen again
+ * @param ownParties the parties of the game as they were seen last, by their number
+ * @param isPartyOutdated whether a servant is new or stronger since then, so that the party only stays if hardly another one is better
+ * @param raised whom the app has raised, and who has not been in the front line of [storyParty] since
  * @param newest collection numbers of the newest cards, to know the next time which ones came after them
  * @param opened servants whose details were read by a reading that has not come to its end. The next one goes on after them
  * @param readAt when each part was read, in seconds since 1970
  * @param unclear what could not be read for certain, for the user to look at
+ * @param doneChapters where no free quest with a reward is left: the name of the chapter -> what the number on it looks like, see
+ * [NumberLook]
  * @param answers what the user said about such cards: which number they look like -> which one they are
  */
 @Serializable
@@ -93,20 +124,31 @@ data class Account(
     val items: List<OwnedItem> = emptyList(),
     val qp: Int? = null,
     val materials: OwnedMaterials = OwnedMaterials(),
+    @SerialName("mystic_codes")
+    @Serializable(with = MysticCodeKeys::class)
+    val mysticCodes: List<String> = emptyList(),
     val partyLimit: Int? = null,
     val storyParty: List<PartyMember> = emptyList(),
+    val ownParties: Map<Int, SeenParty> = emptyMap(),
     val isPartyOutdated: Boolean = false,
+    val raised: Set<Int> = emptySet(),
     val newest: List<Int> = emptyList(),
     val opened: List<Int> = emptyList(),
     val readAt: Map<AccountPart, Long> = emptyMap(),
     val unclear: List<UnclearCard> = emptyList(),
     val answers: Map<AccountPart, Map<Int, Int>> = emptyMap(),
+    val doneChapters: Map<String, String> = emptyMap(),
 ) {
-    /** Only then is it enough to read what changed. */
-    val isComplete get() = AccountPart.Servants in readAt
+    /** Whether it is enough to read what changed. Not if the app before this one did not read all of the [values]. */
+    fun isComplete(values: Set<AccountValue> = AccountValue.ALL) =
+        AccountPart.Servants in readAt && servants.none { servant -> servant.unread.any { it in values } }
 
-    /** What the party screen shows of an own servant, `null` if the account doesn't have it */
-    fun levels(servant: Int) = servants.firstOrNull { it.number == servant }?.let { ServantLevels(it.skills, it.np) }
+    /** What a battle needs to know about an own servant, `null` if the account doesn't have it */
+    fun levels(servant: Int) = servants.firstOrNull { it.number == servant }?.let {
+        val appends = it.appends.takeIf { _ -> AccountValue.AppendSkills !in it.unread }.orEmpty()
+
+        ServantLevels(it.skills, it.np, append2 = appends.getOrNull(1), append5 = appends.getOrNull(4))
+    }
 
     /** Whether there is a servant who is new, or has something higher than [before] */
     fun isStrongerThan(before: Account): Boolean {
@@ -121,10 +163,21 @@ data class Account(
         }
     }
 
+    /** After [members] were found in a party of the game, or put there. If they are who was there before, nobody new had a chance yet. */
+    fun withStoryParty(number: Int, members: List<PartyMember>) = copy(
+        storyParty = members,
+        isPartyOutdated = isPartyOutdated && members == storyParty,
+        raised = raised - members.take(OWN_FRONT).map { it.servant }.toSet(),
+        ownParties = ownParties + (number to SeenParty.put(members)),
+    )
+
     fun toJson() = json.encodeToString(serializer(), this)
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
+
+        /** The third one in the front line is the friend. */
+        private const val OWN_FRONT = 2
 
         /** @throws IllegalArgumentException if this isn't an account */
         fun parse(text: String) = json.decodeFromString(serializer(), text)

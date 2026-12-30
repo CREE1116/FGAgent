@@ -6,6 +6,7 @@ import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -111,7 +112,8 @@ class UnclearCardsTest {
             ) +
                 ember,
         )
-        val now = account.withOpened(cards, listOf(listOf(card(1, 2, 5), card(5, 3, 5))))
+        val byNp: Cards = listOf(listOf(card(1, 2, 5), card(5, 3, 5)))
+        val now = account.withOpened(cards, byNp)
         val young = OwnedServant(6, 1, 80, lockedSkills = listOf(2, 3))
 
         // 9 isn't in the list any more
@@ -121,6 +123,17 @@ class UnclearCardsTest {
         )
         assertEquals(listOf(2 to true, 4 to false, 3 to true), now.unclear.map { it.guess to it.isKnown })
         assertEquals(emptyList(), now.opened)
+        // Unless some cards of the game were not seen
+        assertEquals(now.servants + usual(9), account.withOpened(cards, byNp, isWhole = false).servants)
+    }
+
+    /** Nobody opens them, so the user is the only one who knows. */
+    @Test
+    fun `what the user said about a servant at level 1 stays`() {
+        val raised = OwnedServant(5, 1, 80, 3, listOf(6, 4, 1), listOf(3), details = ServantDetails(1000))
+        val now = Account(listOf(raised)).withOpened(listOf(listOf(card(5, 1, 80))), listOf(listOf(card(5, 3, 5))))
+
+        assertEquals(listOf(raised), now.servants)
     }
 
     @Test
@@ -234,6 +247,64 @@ class UnclearCardsTest {
         assertEquals(listOf(wrong), account.with(known, usual(4)).unclear)
         assertEquals(emptyList(), account.with(wrong, usual(4)).unclear)
         assertEquals(listOf(known), account.without(wrong).unclear)
+    }
+
+    // -- what the build leaves out ----------------------------------------------------------------
+
+    private val noAppends = AccountValue.allBut("appendSkills")
+
+    private fun ServantLists.withoutAppends() = ServantLists(byLevel, byNp, bySkill, emptyMap(), newest)
+
+    @Test
+    fun `append skills that are left out are not asked about, and it shows`() {
+        val account = Account().with(lists().withoutAppends(), noAppends)
+        val unknown = setOf(AccountValue.AppendSkills)
+
+        assertEquals(emptyList(), account.unclear)
+        assertEquals((1..10).map { usual(it).copy(appends = List(5) { 0 }, unread = unknown) }, account.servants)
+        // A battle looks at the party on the screen instead
+        assertNull(account.levels(1)!!.append2)
+        assertEquals(10, Account(listOf(usual(1))).levels(1)!!.append2)
+    }
+
+    @Test
+    fun `what is left out stays as it was`() {
+        val before = Account((1..10).map(::usual))
+        val account = before.with(lists(skills = { card(it, skills = listOf(10, 9, 9)) }).withoutAppends(), noAppends)
+
+        assertEquals(listOf(0, 10, 0, 0, 0), account.servants[0].appends)
+        assertEquals(listOf(10, 9, 9), account.servants[0].skills)
+        assertEquals(emptySet(), account.servants[0].unread)
+        // The other way round, and only with the level
+        val levels = AccountValue.allBut("npLevels,skills,appendSkills")
+        val few = ServantLists(lists().byLevel, emptyMap(), emptyMap(), emptyMap(), lists().newest)
+        assertEquals(before.servants, before.with(few, levels).servants)
+        assertEquals(AccountValue.inLists, Account().with(few, levels).servants[0].unread)
+    }
+
+    @Test
+    fun `only what changed, without append skills`() {
+        val top = listOf(card(11, 70, 70, listOf(4, 4, 4))) + (1..10).map { card(it, skills = listOf(10, 6, 0)) }
+        val changes = ServantChanges(emptyMap(), listOf(top), emptyMap(), listOf((1..10).map { card(it, 2, 5) }))
+        val account = before.with(changes, noAppends)
+
+        assertEquals(emptyList(), account.unclear)
+        assertEquals(before.servants.take(10), account.servants.take(10))
+        assertEquals(70 to listOf(4, 4, 4), account.servants[10].run { level to skills })
+    }
+
+    @Test
+    fun `if it is read again later, all servants are read once`() {
+        val read = mapOf(AccountPart.Servants to 1L)
+        val account = Account(readAt = read).with(lists().withoutAppends(), noAppends)
+
+        assertTrue(account.isComplete(noAppends))
+        assertFalse(account.isComplete())
+        val now = account.with(lists())
+        assertTrue(now.isComplete())
+        // Nobody has grown, they were only not known
+        assertEquals(emptyList(), now.changesSince(account))
+        assertFalse(Account().isComplete(noAppends))
     }
 
     @Test
@@ -419,5 +490,62 @@ class UnclearCardsTest {
         assertNull(tile.look)
         // The strip under the portrait
         for (c in 0..2) assertTrue(kotlin.math.abs(look[13, 189, c] - Metal.Bronze.color[c]) < 20)
+    }
+
+    /** What was opened in another scan doesn't show in the lists, so they can't say that it is gone. */
+    @Test
+    fun `lists keep the details and the other cards`() {
+        val details = ServantDetails(fouHp = 1000)
+        val opened = usual(3).copy(cards = 2, details = details, others = listOf(OwnedServant(3, level = 70)))
+        val twice = lists((1..10).toList() + 3)
+        val account = Account((1..10).map { if (it == 3) opened else usual(it) })
+
+        assertEquals(opened, account.with(twice).servants.single { it.number == 3 })
+        val changes = ServantChanges(emptyMap(), twice.bySkill, twice.byAppend, twice.byNp)
+        assertEquals(opened, account.with(changes).servants.single { it.number == 3 })
+
+        // One of the two cards was used for something
+        val left = account.with(lists()).servants.single { it.number == 3 }
+        assertEquals(opened.copy(cards = 1, others = emptyList()), left)
+    }
+
+    /** Those above level 1 were opened one by one. The list by level says who else is there, and how many cards. */
+    @Test
+    fun `the list after everybody was opened`() {
+        val raised = usual(1).copy(details = ServantDetails(fouAtk = 500), others = listOf(OwnedServant(1, level = 60)))
+        val account = Account(listOf(raised, usual(2)), newest = listOf(2, 1), opened = listOf(1))
+        fun low(number: Int) = card(number, level = 1, most = 50)
+        val cards = listOf(listOf(card(1), card(1, level = 60), low(1), low(3), ember, low(4), low(4)))
+        val byNp = listOf(listOf(card(4, 3, 5)))
+        val latest = listOf(listOf(low(4), low(3)))
+
+        val now = account.withOpened(cards, byNp, latest = latest)
+
+        // No. 2 is gone, and there are servants behind the ember
+        assertEquals(listOf(raised.copy(cards = 3), 3, 4), now.servants.map { if (it.number == 1) it else it.number })
+        assertEquals(listOf(1 to 1, 3 to 2), now.servants.drop(1).map { it.np to it.cards })
+        assertEquals(listOf(4, 3), now.newest.take(2))
+        assertEquals(emptyList(), now.opened)
+
+        // With fewer cards than the game has, nobody is gone
+        val some = account.withOpened(cards, byNp, isWhole = false)
+        assertEquals(setOf(1, 2, 3, 4), some.servants.map { it.number }.toSet())
+        assertEquals(listOf(2, 1), some.newest)
+    }
+
+    @Test
+    fun `what a build without some values offers`() {
+        val lists = AccountValue.ALL - AccountValue.inDetails
+
+        assertTrue(AccountScan.entries.all { AccountValue.ALL.offers(it) })
+        assertEquals(setOf(AccountScan.Copies), AccountScan.entries.filterNot { lists.offers(it) }.toSet())
+        assertEquals(
+            setOf(AccountScan.Everything, AccountScan.Changes),
+            AccountScan.entries.filter { emptySet<AccountValue>().offers(it) }.toSet(),
+        )
+        // The lists for the levels, the Noble Phantasms and the newest; or without the details, one for the append skills as well
+        assertEquals(3, AccountWalk.wholeLists(AccountValue.ALL))
+        assertEquals(4, AccountWalk.wholeLists(lists))
+        assertEquals(2, AccountWalk.wholeLists(emptySet()))
     }
 }

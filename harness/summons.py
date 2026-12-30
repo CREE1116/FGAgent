@@ -50,7 +50,6 @@ class Currency(NamedTuple):
 
 FRIEND_POINTS = Currency("Friend Points", (457, 67), (270, 3), 2000, 0.78)  # for ten
 QUARTZ = Currency("Saint Quartz", (-214, 67), (159, 0), 30, 0.99)  # for eleven
-QUARTZ_CARDS = 11
 # What stands in front of a price: the icon of the Friend Points, or a word under the button for eleven. All of it is a little higher
 # on a longer screen, so it is searched for. The words are pictures from a screen 1080 high.
 PRICE_ROWS = 841, 978

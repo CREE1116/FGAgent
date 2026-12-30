@@ -1,33 +1,34 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
-import io.github.fate_grand_automata.scripts.ai.ActionMask56
 import io.github.fate_grand_automata.scripts.ai.AiAction
 import io.github.fate_grand_automata.scripts.ai.AiBattleState
-import io.github.fate_grand_automata.scripts.ai.AiDecision
-import io.github.fate_grand_automata.scripts.ai.AiDecisionLoop
-import io.github.fate_grand_automata.scripts.ai.PolicyInference
-import io.github.fate_grand_automata.scripts.ai.PolicyResult
-import io.github.fate_grand_automata.scripts.ai.ServantTables
 import io.github.fate_grand_automata.scripts.ai.SimpleBuffTracker
+import io.github.fate_grand_automata.scripts.ai.asksForAlly
+import io.github.fate_grand_automata.scripts.ai.legalActions
+import io.github.fate_grand_automata.scripts.contract.CheckedModels
+import io.github.fate_grand_automata.scripts.contract.NoAnswerException
 import io.github.fate_grand_automata.scripts.models.CommandCard
 
 /**
  * Plays the turns of one battle: looks at the [game], asks the model and does what it says.
+ *
+ * @param isGimmick if the player says so. Battles of the [story] are known.
  *
  * The model decides everything. This class only knows when to look, and what to do if something doesn't work. It does
  * the same as `BattleLoop` in `harness/loop.py` in FGAgent.
  */
 class TurnPlayer(
     private val plan: BattlePlan,
-    tables: ServantTables,
-    policy: PolicyInference,
+    private val models: CheckedModels,
     private val game: BattleGame,
     story: List<StoryBattle> = emptyList(),
+    private val isGimmick: Boolean = false,
     private val log: (String) -> Unit = {},
 ) {
     private val memory = BattleMemory(plan, StoryFinder(story))
     private val buffs = SimpleBuffTracker()
-    private val ai = AiDecisionLoop(tables, WatchedPolicy(policy), buffs)
+    private val watch =
+        BuffWatch(game, buffs, { isGimmick || storyBattle?.isGimmick == true }, memory::castsOn, log)
 
     /** What is known about the hand of this turn */
     private var hand: SeenHand? = null
@@ -56,33 +57,41 @@ class TurnPlayer(
     private fun useSkills() {
         var isTargetPicked = false
         var refusals = 0
+        var areBuffsKnown = false
 
         while (refusals < MAX_REFUSALS) {
             see(game.look())
             val state = memory.state(hand ?: peek()).copy(targetSwitched = isTargetPicked)
-            log(state.toText())
             forgetFallenEnemies(state)
-            val decision = try {
-                ai.decide(buffs.addTo(state))
-            } catch (e: PolicyException) {
-                log("No skills: $e")
+            if (!areBuffsKnown) watch.turnBegins(state, memory::slotOfEnemy)
+            areBuffsKnown = true
+            val withBuffs = buffs.addTo(state)
+            log(withBuffs.toText())
+            val legal = withBuffs.legalActions()
+            if (legal.isEmpty()) return
+            val answer = try {
+                models.act(withBuffs, legal)
+            } catch (e: NoAnswerException) {
+                log("No skills: ${e.message}")
                 return
             }
 
-            val action = decision.action
+            val action = answer.action
+            val asksForAlly = state.asksForAlly(action)
             val isDone = when (action) {
                 // They are decided once the card screen is open
                 is AiAction.CommandCard, is AiAction.NoblePhantasm -> return
 
-                is AiAction.ServantSkill -> use(action, decision)
+                is AiAction.ServantSkill -> use(action, asksForAlly, answer.note)
 
-                is AiAction.MasterSkill -> use(action, decision)
+                is AiAction.MasterSkill -> use(action, asksForAlly, answer.note)
 
-                is AiAction.OrderChange -> use(action, decision)
+                is AiAction.OrderChange -> use(action, answer.note)
 
-                is AiAction.SetTarget -> use(action, decision).also { isTargetPicked = true }
+                is AiAction.SetTarget -> use(action, answer.note).also { isTargetPicked = true }
             }
             if (isDone) {
+                game.expect(buffs.shownAtOnce(action, state, choiceFor(action)))
                 buffs.onUsed(action, state, choiceFor(action))
             } else {
                 refusals++
@@ -140,10 +149,10 @@ class TurnPlayer(
     }
 
     /** @return `false` if the game didn't let us */
-    private fun use(action: AiAction.ServantSkill, decision: AiDecision): Boolean {
+    private fun use(action: AiAction.ServantSkill, asksForAlly: Boolean, note: String): Boolean {
         val member = memory.memberAt(action.servantIdx) ?: return false
-        val target = action.allyTargetIdx.takeIf { decision.asksForAlly }
-        log("$member: skill ${action.skillIdx + 1}${target.toText()} ${decision.toText()}")
+        val target = action.allyTargetIdx.takeIf { asksForAlly }
+        log("$member: skill ${action.skillIdx + 1}${target.toText()} $note")
 
         val isUsed = game.useSkill(action.servantIdx, action.skillIdx, target, member.choices[action.skillIdx])
         memory.skillUsed(action.servantIdx, action.skillIdx, isRefused = !isUsed)
@@ -152,9 +161,9 @@ class TurnPlayer(
         return isUsed
     }
 
-    private fun use(action: AiAction.MasterSkill, decision: AiDecision): Boolean {
-        val target = action.allyTargetIdx.takeIf { decision.asksForAlly }
-        log("Master skill ${action.skillIdx + 1}${target.toText()} ${decision.toText()}")
+    private fun use(action: AiAction.MasterSkill, asksForAlly: Boolean, note: String): Boolean {
+        val target = action.allyTargetIdx.takeIf { asksForAlly }
+        log("Master skill ${action.skillIdx + 1}${target.toText()} $note")
 
         if (!game.useMasterSkill(action.skillIdx, target)) return masterSkillFailed()
         memory.masterSkillUsed(action.skillIdx)
@@ -162,8 +171,8 @@ class TurnPlayer(
         return true
     }
 
-    private fun use(action: AiAction.OrderChange, decision: AiDecision): Boolean {
-        log("Order Change: ${memory.memberAt(action.frontIdx)} with reserve ${action.backIdx + 1} ${decision.toText()}")
+    private fun use(action: AiAction.OrderChange, note: String): Boolean {
+        log("Order Change: ${memory.memberAt(action.frontIdx)} with reserve ${action.backIdx + 1} $note")
 
         if (!game.changeOrder(action.frontIdx, action.backIdx)) return masterSkillFailed()
         memory.masterSkillUsed(ORDER_CHANGE_SKILL)
@@ -174,8 +183,8 @@ class TurnPlayer(
         return true
     }
 
-    private fun use(action: AiAction.SetTarget, decision: AiDecision): Boolean {
-        log("Target: enemy ${action.enemyIdx + 1} ${decision.toText()}")
+    private fun use(action: AiAction.SetTarget, note: String): Boolean {
+        log("Target: enemy ${action.enemyIdx + 1} $note")
         game.pickTarget(memory.slotOfEnemy(action.enemyIdx))
         memory.targetPicked(action.enemyIdx)
 
@@ -191,18 +200,12 @@ class TurnPlayer(
 
     /** The cards are decided once the real hand is on the screen: a skill may have changed it, or it was misread. */
     private fun attack() {
+        watch.turnEnds(memory.state(hand ?: peek()), memory::slotOfEnemy)
         val real = game.openCards().withOwnersFrom(hand)
         val nps = game.readyNps()
         log("Cards: $real, NPs: $nps")
 
-        val cards = try {
-            if (!real.isComplete) throw PolicyException("Not all cards were recognized")
-            decideCards(real, nps)
-        } catch (e: PolicyException) {
-            log("Cards by priority: $e")
-            fallbackTurns++
-            real.byPriority(nps)
-        }
+        val cards = decideCards(real, nps)
         log("Attack: ${cards.joinToString(" ") { if (it is CommandCard.NP) "NP $it" else "$it" }}")
 
         game.attack(cards)
@@ -218,21 +221,29 @@ class TurnPlayer(
     }
 
     private fun decideCards(hand: SeenHand, nps: Set<CommandCard.NP>): List<CommandCard> {
+        if (!hand.isComplete) return byPriority(hand, nps, "Not all cards were recognized")
         val state = buffs.addTo(memory.state(hand).withReadyNps(nps))
-        val noSkills = BooleanArray(ActionMask56.SIZE) { it < ActionMask56.CARDS }
 
         return buildList {
             while (size < SeenHand.CARDS_PER_TURN) {
-                val card = when (val action = ai.decide(state.copy(selected = toList()), noSkills).action) {
-                    is AiAction.CommandCard -> CommandCard.Face.list[action.handIdx]
-                    is AiAction.NoblePhantasm -> CommandCard.NP.list[action.servantIdx]
-                    else -> null
+                val now = state.copy(selected = toList())
+                val legal = now.legalActions().filter { it is AiAction.CommandCard || it is AiAction.NoblePhantasm }
+                if (legal.isEmpty()) return byPriority(hand, nps, "The model found no card to play")
+                val action = try {
+                    models.act(now, legal).action
+                } catch (e: NoAnswerException) {
+                    return byPriority(hand, nps, e.message)
                 }
-                // Without any legal action the model gets the first card, again and again
-                if (card == null || card in this) throw PolicyException("The model found no card to play")
-                add(card)
+                add((CommandCard.Face.list + CommandCard.NP.list).first { it.toAction() == action })
             }
         }
+    }
+
+    private fun byPriority(hand: SeenHand, nps: Set<CommandCard.NP>, reason: String?): List<CommandCard> {
+        log("Cards by priority: $reason")
+        fallbackTurns++
+
+        return hand.byPriority(nps)
     }
 
     /** An NP card on the screen is ready, whatever was read before. */
@@ -258,27 +269,11 @@ class TurnPlayer(
         for ((i, enemy) in enemies.withIndex()) {
             append(if (i == target) " | *" else " | ")
             append(enemy?.run { "$className $hp/$maxHp $charge/$maxCharge" } ?: "-")
+            enemy?.buffs?.map { it.kind }?.distinct()?.forEach { append(" $it") }
         }
     }
 
     private fun Int?.toText() = if (this == null) "" else " on ${memory.memberAt(this)}"
-
-    private fun AiDecision.toText() = "(%.0f%%, %.0f ms)".format(confidence * 100, latencyMs)
-
-    /** Tells errors of the model from those of everything else. A battle can go on without the model. */
-    private class WatchedPolicy(private val policy: PolicyInference) : PolicyInference {
-        override val obsSize get() = policy.obsSize
-
-        override fun selectAction(obs338: FloatArray, mask56: BooleanArray): PolicyResult = try {
-            policy.selectAction(obs338, mask56)
-        } catch (e: Exception) {
-            throw PolicyException("The model failed", e)
-        }
-    }
-
-    private class PolicyException(message: String, cause: Exception? = null) : Exception(message, cause) {
-        override fun toString() = listOfNotNull(message, cause).joinToString(": ")
-    }
 
     private companion object {
         const val MAX_REFUSALS = 3

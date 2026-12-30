@@ -1,12 +1,17 @@
 package io.github.fate_grand_automata.scripts.fgagent.party
 
+import io.github.fate_grand_automata.scripts.fgagent.RunActivity
 import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountSamples
 import io.github.fate_grand_automata.scripts.fgagent.account.Drawing
+import io.github.fate_grand_automata.scripts.fgagent.account.MenuStage
+import io.github.fate_grand_automata.scripts.fgagent.account.MenuWord
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyPhone.Screen
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyPhone.Worn
+import io.github.fate_grand_automata.scripts.hud.BattleSamples
 import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.TestFactory
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -63,6 +68,39 @@ class PartyWalkTest {
         }
     }
 
+    /** The party model counts on the friend from the first turn on. */
+    @TestFactory
+    fun `the support comes from the reserve to the front line`() = listOf(1920, 2340).flatMap { width ->
+        listOf(false, true).map { isBattle ->
+            dynamicTest("$width${if (isBattle) " before a battle" else ""}") {
+                val before = mapOf(0 to Worn(0, 0), 1 to Worn(1), 2 to Worn(2), 3 to Worn(24))
+                val phone = phone(before, support = 4, isBattle = isBattle, width = width).apply { deadDrags = 1 }
+                if (isBattle) phone.putHere(FIVE) else phone.put(FIVE)
+
+                assertEquals(2, phone.support)
+                assertEquals(FIVE.toSet(), phone.members().values.toSet())
+                assertEquals(FIVE.take(2).toSet(), phone.members().filterKeys { it < 2 }.values.toSet())
+                assertEquals(2, phone.saved)
+            }
+        }
+    }
+
+    @Test
+    fun `the support stays in the reserve if it can't be moved`() {
+        val phone = phone(FULL.filterKeys { it != 4 } + (2 to Worn(24)), support = 4, isBattle = true).apply {
+            deadDrags =
+                9
+        }
+        val before = phone.members()
+        PartyWalk(phone, phone.readers, costs) {}.run {
+            show(PARTIES)
+            bringSupportToFront(PARTIES)
+        }
+
+        assertEquals(4, phone.support)
+        assertUntouched(phone, before)
+    }
+
     @Test
     fun `the news on the Terminal are closed first`() {
         val phone = phone(start = Screen.Terminal, grid = 8).apply { hasNews = true }
@@ -88,7 +126,7 @@ class PartyWalkTest {
     // Mostly the first three of FIVE and No. 47 behind them
     @TestFactory
     fun `only what is different is changed`() = listOf(
-        Change("a servant", FULL + (5 to Worn(2)), FIVE, listOf(5), mapOf(5 to 1)),
+        Change("a servant", FULL + (5 to Worn(2)), FIVE, emptyList(), mapOf(5 to 1)),
         Change(
             "their order",
             mapOf(0 to Worn(0), 1 to Worn(1, 1), 3 to Worn(24), 4 to Worn(4), 5 to Worn(23)),
@@ -104,10 +142,17 @@ class PartyWalkTest {
             mapOf(0 to 12, 1 to 351, 3 to 15, 4 to 64, 5 to 1),
         ),
         Change("a craft essence", FULL + (0 to Worn(1)), FIVE.take(3), listOf(0, 4), mapOf(0 to 12, 1 to 351, 3 to 15)),
+        Change(
+            "somebody with a craft essence",
+            FULL + (5 to Worn(11, 2)),
+            FIVE,
+            listOf(5),
+            mapOf(5 to 1),
+        ),
         Change("one too many", FULL, FIVE.take(3), listOf(4), mapOf(0 to 12, 1 to 351, 3 to 15)),
     ).map { (name, party, members, emptied, wanted) ->
         dynamicTest(name) {
-            val phone = phone(party, isBattle = true)
+            val phone = phone(party, limit = 90, isBattle = true)
             phone.putHere(members)
 
             assertEquals(emptied, phone.emptied)
@@ -125,6 +170,38 @@ class PartyWalkTest {
         assertEquals(listOf(0, 1, 3).zip(FIVE).toMap(), phone.members())
     }
 
+    /** The game would show the cost in red, and the drawn one fails then. */
+    @Test
+    fun `a party never costs too much on the way`() {
+        val before = mapOf(0 to Worn(24), 1 to Worn(1, 1), 3 to Worn(2), 4 to Worn(6))
+        val members = listOf(FIVE[1], FIVE[0], FIVE[2], FIVE[3])
+        val phone = phone(before, limit = costs.of(members), isBattle = true)
+        phone.putHere(members)
+
+        assertEquals(emptyList(), phone.emptied)
+        assertEquals(members.toSet(), phone.members().values.toSet())
+    }
+
+    @Test
+    fun `somebody who is not known stays if the party costs the same as before`() {
+        val before = listOf(FIVE[0], FIVE[1], FIVE[2], FIVE[3])
+        val phone = phone(FULL, isBattle = true).apply { stranger = 4 }
+        fun put(members: List<PartyMember>) =
+            PartyWalk(phone, phone.readers, costs) {}.putHere(PARTIES, before) { members }
+
+        put(before.take(3) + FIVE[4])
+        // Somebody new goes right to the place
+        assertEquals(emptyList(), phone.emptied)
+        assertEquals(FIVE[4], phone.members()[4])
+        assertEquals(1, phone.saved)
+
+        // The game shows the cost of another one
+        val other = phone(FULL + (4 to Worn(2)), isBattle = true).apply { stranger = 4 }
+        PartyWalk(other, other.readers, costs) {}.putHere(PARTIES, before) { before }
+        assertEquals(listOf(0, 1, 3, 4), other.emptied)
+        assertEquals(before.toSet(), other.members().values.toSet())
+    }
+
     @Test
     fun `if the short way fails everybody is put in again`() {
         val phone = phone(mapOf(0 to Worn(1, 1), 1 to Worn(0), 3 to Worn(2)))
@@ -135,7 +212,7 @@ class PartyWalkTest {
             phone.wrongCost = if (it == "편성 1/1") 30 else null
         }.put(PARTIES) { FIVE.take(3) }
 
-        assertEquals(listOf(3, 0, 1, 3), phone.emptied)
+        assertEquals(listOf(0, 1, 3), phone.emptied)
         assertEquals(listOf(0, 1, 3).zip(FIVE).toMap(), phone.members())
         assertEquals(1, phone.saved)
         assertEquals(1, said.count { "처음부터" in it })
@@ -154,10 +231,11 @@ class PartyWalkTest {
 
     @Test
     fun `the places depend on the support`() {
-        val phone = phone(support = 4)
+        val phone = phone(support = 0)
         phone.put(FIVE)
 
-        assertEquals(listOf(0, 1, 2, 3, 5), phone.members().keys.toList())
+        assertEquals(0, phone.support)
+        assertEquals(listOf(1, 2, 3, 4, 5), phone.members().keys.toList())
     }
 
     @Test
@@ -190,6 +268,26 @@ class PartyWalkTest {
         }
     }
 
+    /** They look alike on a picture that is much smaller. */
+    @TestFactory
+    fun `the button for the order is told from the one beside it`() = listOf(1920, 2340).flatMap { width ->
+        (0..3).map { down ->
+            dynamicTest("$width, $down pixels down") {
+                val left = if (width == 1920) 272 else 400
+                val buttons = BattleSamples.screen(
+                    File("src/test/resources/party/order_buttons.png"),
+                    RunActivity.Account,
+                )
+                val picture = Drawing(intArrayOf(60, 20, 20), MenuStage(width)).apply {
+                    paste(buttons, left, 924 + down)
+                }.toPicture()
+                val button = AccountSamples.readers.menus.find(picture, MenuWord.ChangeOrder, 900..1080, 0..width / 2)
+
+                assertEquals(left + 60, button?.x)
+            }
+        }
+    }
+
     @Test
     fun `without a place for the support nothing is touched`() {
         val phone = phone(support = null)
@@ -210,7 +308,7 @@ class PartyWalkTest {
 
     /** The drawn game fails the test if OK is tapped without a change. */
     @TestFactory
-    fun `a game that stops reacting is never given OK`() = (0..22 step 2).map { dead ->
+    fun `a game that stops reacting is never given OK`() = (0..20 step 2).map { dead ->
         dynamicTest("after $dead taps") {
             val phone = phone(mapOf(0 to Worn(2)), start = Screen.Terminal)
             phone.dead = dead
@@ -249,7 +347,7 @@ class PartyWalkTest {
     }
 
     @TestFactory
-    fun `a game that stops reacting never starts the battle`() = (0..20 step 2).map { dead ->
+    fun `a game that stops reacting never starts the battle`() = (0..18 step 2).map { dead ->
         dynamicTest("after $dead taps") {
             val phone = phone(mapOf(0 to Worn(2)), isBattle = true)
             phone.dead = dead

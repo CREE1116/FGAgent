@@ -41,6 +41,9 @@ class BattleHudLayout(
     /** Three digits and the "%", right-aligned */
     fun allyNp(slot: Int) = status(slot, 308.3, 154.7, 126.0, 44.0)
 
+    /** The name of the servant, left-aligned, with some room around it. Measured where the ink begins: 250 pixels at 1920x1080 */
+    fun allyName(slot: Int) = status(slot, 169.3, 218.0, 320.0, 64.0)
+
     /** Eight digits, right-aligned over the end of the HP bar */
     fun enemyHp(slot: Int) = enemy(slot, 204.8, 78.6, 242.0, 57.2)
 
@@ -56,6 +59,19 @@ class BattleHudLayout(
     /** Inside of one arrow of the charge gauge; the gauge grows to the right */
     fun enemyChargePip(slot: Int, pip: Int) = enemy(slot, 342 + 33.2 * pip, 148.0, 12.0, 16.0)
 
+    /** One of the icons under the HP bar. They touch each other, and go on in the next row after [ENEMY_BUFFS]. */
+    fun enemyBuff(slot: Int, place: Int) = enemy(
+        slot,
+        BUFFS_LEFT + BUFF_SIZE * (place % ENEMY_BUFFS),
+        206.33 + BUFF_ROW * (place / ENEMY_BUFFS),
+        BUFF_SIZE,
+        BUFF_SIZE,
+    )
+
+    /** One of the icons over the skills. They touch each other, too. */
+    fun allyBuff(slot: Int, place: Int) =
+        status(slot, ALLY_BUFFS_LEFT + ALLY_BUFF_SIZE * place, -124.0, ALLY_BUFF_SIZE, ALLY_BUFF_SIZE)
+
     /** The number in brackets above "TOTAL", centered */
     val stars = HudArea(attackButton.x - 169.7, attackButton.y + if (isWide) 117.1 else 157.1, 74.7, 35.2)
 
@@ -69,5 +85,30 @@ class BattleHudLayout(
     }
 
     private fun enemy(slot: Int, x: Double, y: Double, width: Double, height: Double) =
-        HudArea(500 * slot + (if (isWide) 156 else 0) + x, y, width, height)
+        HudArea(ENEMY_PITCH * slot + (if (isWide) 156 else 0) + x, y, width, height)
+
+    companion object {
+        /** From one enemy to the next */
+        private const val ENEMY_PITCH = 500
+
+        // Measured on screenshots: 10.75 and 35.5 pixels at 1920x1080
+        private const val BUFFS_LEFT = 14.33
+        private const val BUFF_SIZE = 47.33
+
+        /** From one row to the next: 32.25 pixels, where one icon was in both rows */
+        private const val BUFF_ROW = 43.0
+
+        /** So many icons fit in before the next enemy begins. A screenshot with 12 has as many in the first row. */
+        const val ENEMY_BUFFS = ((ENEMY_PITCH - BUFFS_LEFT) / BUFF_SIZE).toInt()
+
+        /** From one ally to the next. The places of their first skills are 634 and 636 apart. */
+        private const val ALLY_PITCH = 634
+
+        // Measured on screenshots: 63.25 pixels left of the place of the first skill, and 39.6 wide
+        private const val ALLY_BUFFS_LEFT = -84.33
+        private const val ALLY_BUFF_SIZE = 52.8
+
+        /** So many fit in before the next ally */
+        const val ALLY_BUFFS = (ALLY_PITCH / ALLY_BUFF_SIZE).toInt()
+    }
 }

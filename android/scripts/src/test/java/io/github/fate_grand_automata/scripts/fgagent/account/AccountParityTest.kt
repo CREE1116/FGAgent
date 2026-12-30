@@ -10,7 +10,7 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The scan of the account has to read the same here as in FGAgent (`python -m harness.port_account samples`). */
+/** The scan of the account has to read the same here as in FGAgent (`python -m harness.compare_account samples`). */
 open class AccountParityTest {
     @TestFactory
     fun lists() = AccountSamples.each("lists") { (file, layout, kind, tiles) ->
@@ -56,12 +56,32 @@ open class AccountParityTest {
         assertEquals(items, seen.joinToString(" | ") { "${it.key} ${it.count}" })
     }
 
+    /** What the game says on the open tab: servants on the left, Craft Essences beside it */
+    @TestFactory
+    fun totals() = listOf(
+        Triple("lists-00.png", 148, 625),
+        Triple("lists-01.png", 148, 625),
+        Triple("lists-10.png", 430, 681),
+        Triple("lists-14.png", 148, 256),
+        Triple("lists-15.png", 430, 55),
+        Triple("tabs-00.png", 148, 371),
+        Triple("terminal-event-00.png", 148, null),
+        Triple("lists-04.png", 430, null),
+    ).map { (file, tab, total) ->
+        DynamicTest.dynamicTest(file) {
+            val picture = AccountSamples.picture(file)
+
+            assertEquals(total, AccountSamples.readers.total(picture, Point(tab, 193, Side.Left)))
+        }
+    }
+
     @TestFactory
     fun menus() = AccountSamples.each("menus") { (file, marks) ->
         val picture = AccountSamples.picture(file)
         val expected = marks.split(" | ").filter { it.isNotEmpty() }.map { it.split(' ') }
             .associate { (name, x, y) -> name to (x.toInt() to y.toInt()) }
-        val seen = MenuMark.entries.mapNotNull { mark ->
+        // FGAgent does not know the Terminal during an event
+        val seen = (MenuMark.entries - MenuMark.News).mapNotNull { mark ->
             AccountSamples.readers.menus.find(picture, mark)?.let {
                 mark to
                     it

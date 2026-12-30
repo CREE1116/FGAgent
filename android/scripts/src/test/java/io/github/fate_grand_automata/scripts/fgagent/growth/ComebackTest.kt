@@ -1,5 +1,13 @@
 package io.github.fate_grand_automata.scripts.fgagent.growth
 
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthAction
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthAdvice
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthAdviser
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthCandidate
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthDecider
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthState
+import io.github.fate_grand_automata.scripts.contract.NextQuestion
+import io.github.fate_grand_automata.scripts.fgagent.FarmQuest
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest.Kind
 import io.github.fate_grand_automata.scripts.fgagent.account.SummonKind
@@ -13,8 +21,11 @@ import kotlin.test.assertTrue
 /** The same as `tests/test_story_run.py` of FGAgent */
 class ComebackTest {
     /** Notes what was done. @param advice one for each time that Trismegistus is asked, the last one again and again */
-    private class Game(vararg advice: GrowthAdvice) : ComebackGame {
+    private class Game(vararg advice: GrowthAdvice) :
+        ComebackGame,
+        GrowthAdviser {
         private val advice = advice.toMutableList()
+        private val decider = GrowthDecider(this)
         val done = mutableListOf<String>()
         val losses = mutableListOf<Int>()
         var levels = mutableMapOf<Int, Int>()
@@ -27,13 +38,48 @@ class ComebackTest {
             done += "withdraw"
         }
 
-        override fun advise(battle: String, losses: Int, mayUseMaterials: Boolean): GrowthAdvice {
-            // It looks for something else then
-            if (!mayUseMaterials && advice[0].isFor(materials = true)) return NOTHING
-            this.losses += losses
+        /** Who has a place in the front line once raised, and from which level on */
+        var front: (Int) -> Int? = { 0 }
 
-            return if (advice.size > 1) advice.removeAt(0) else advice[0]
+        override fun ask(
+            battle: String,
+            wonIn: Int?,
+            losses: Int,
+            mayRaise: Boolean,
+            mayUseMaterials: Boolean,
+            summon: SummonKind?,
+            banners: List<List<Int>>?,
+        ) = decider.next(
+            nextQuestion(battle, wonIn, losses, mayRaise, mayUseMaterials, summon, banners),
+        )
+
+        override fun wouldFight(question: NextQuestion, servant: Int, isRaised: Boolean): Boolean {
+            val from = front(servant) ?: return false
+
+            return isRaised || level(servant) >= from
         }
+
+        override fun isEasy(question: NextQuestion, quest: FarmQuest) = error("Nobody is raised ahead")
+        override fun isSlow(question: NextQuestion) = question.wonIn == SLOW
+
+        override fun advise(
+            question: NextQuestion,
+            mayUseMaterials: Boolean,
+            isUseful: (Int) -> Boolean,
+        ): GrowthAdvice {
+            if (advice[0].servant?.let(isUseful) == false) return advice(GrowthAction.Fight)
+            // It looks for something else then
+            if (!mayUseMaterials && advice[0].isFor(materials = true)) return NOTHING.now()
+            losses += question.losses
+
+            return (if (advice.size > 1) advice.removeAt(0) else advice[0]).now()
+        }
+
+        /** With the levels of the game, as the app reads both from the account */
+        private fun GrowthAdvice.now() = copy(
+            level = servant?.let(::level),
+            state = state.copy(candidates = state.candidates.map { it.copy(level = level(it.servant)) }),
+        )
 
         override fun level(servant: Int) = levels[servant] ?: 20
 
@@ -109,7 +155,7 @@ class ComebackTest {
 
         override fun quartz() = quartz
         override fun pickups() = rated.keys.toList() + listOf(emptyList())
-        override fun ratePickups(battle: String, pickups: List<List<Int>>) = rated.filterKeys { it in pickups }
+        override fun ratePickups(question: NextQuestion, banners: List<List<Int>>) = rated.filterKeys { it in banners }
 
         override fun summonEleven(pickup: List<Int>): Int? {
             done += "eleven $pickup"
@@ -137,6 +183,8 @@ class ComebackTest {
         vararg summons: SummonKind,
     ) = Comeback(ComebackRules(defeats, mayRaise, mayUseMaterials, summons.toList()), game)
 
+    private fun Comeback.grow(battle: String, isSlow: Boolean) = grow(battle, turns = if (isSlow) SLOW else 1)
+
     private fun Comeback.lose() = onDefeat(BATTLE).also { assertNull(it) }
 
     @Test
@@ -147,7 +195,7 @@ class ComebackTest {
         assertTrue(comeback.isUnderway)
         assertNull(comeback.prepare())
         assertFalse(comeback.isUnderway)
-        assertEquals(listOf("withdraw", "raise 7 20", "raise 7 20", "story"), game.done)
+        assertEquals(listOf("withdraw", "raise 7 20", "raise 7 25", "story"), game.done)
         // Whoever was raised makes it another try
         assertEquals(listOf(1, 1, 0, 0), game.losses)
         assertEquals(listOf(7, 7), comeback.raised)
@@ -159,7 +207,7 @@ class ComebackTest {
         val comeback = comeback(game).apply { lose() }
 
         assertNull(comeback.prepare())
-        assertEquals(listOf("withdraw", "raise 7 20", "raise 7 20", "story"), game.done)
+        assertEquals(listOf("withdraw", "raise 7 20", "raise 7 24", "story"), game.done)
         assertEquals(29, game.levels[7])
         // Nobody was raised the first time
         assertEquals(listOf(7), comeback.raised)
@@ -423,12 +471,128 @@ class ComebackTest {
         assertEquals(emptyList(), game.done)
     }
 
+    // -- after a battle that was won ---------------------------------------------------------------
+
+    @Test
+    fun `servants are raised after a battle that was won`() {
+        val game = Game(raise, raise, fight)
+        val comeback = comeback(game).apply { grow(BATTLE, isSlow = false) }
+
+        assertEquals(listOf("raise 7 20", "raise 7 25", "story"), game.done)
+        assertEquals(listOf(7, 7), comeback.raised)
+        assertEquals(0, comeback.defeats)
+        assertFalse(comeback.isUnderway)
+    }
+
+    @Test
+    fun `the story does not wait forever for it`() {
+        val game = Game(raise)
+        comeback(game).grow(BATTLE, isSlow = false)
+
+        assertEquals(listOf("raise 7 20", "raise 7 25", "raise 7 30", "story"), game.done)
+    }
+
+    @Test
+    fun `nothing is farmed, summoned or used without leave after a win`() {
+        for (advice in listOf(embers, training, fight, NOTHING, ascension, skill)) {
+            val game = Game(advice).apply { tens = 5 }
+            comeback(game, summons = arrayOf(SummonKind.FriendPoints)).grow(BATTLE, isSlow = false)
+            assertEquals(listOf("story"), game.done)
+        }
+        val game = Game(raise)
+        comeback(game, mayRaise = false).grow(BATTLE, isSlow = true)
+        assertEquals(emptyList(), game.done)
+        assertEquals(emptyList(), game.losses)
+    }
+
+    @Test
+    fun `materials are used after a win too if they are allowed`() {
+        val game = Game(ascension, skill, fight)
+        comeback(game, mayUseMaterials = true).grow(BATTLE, isSlow = false)
+
+        assertEquals(listOf("ascend 7 20", "skill 7 20 2", "story"), game.done)
+    }
+
+    @Test
+    fun `a slow battle is a reason to raise the one who makes it quicker`() {
+        fun winning(vararg candidates: GrowthCandidate) =
+            fight.copy(state = fight.state.copy(win = .97, candidates = candidates.toList()))
+        val some = winning(
+            candidate(1, .01),
+            candidate(2, .05),
+            candidate(3, .04),
+            candidate(4, .3, isInParty = false),
+            candidate(5, .3, canLevel = false),
+        )
+
+        val quick = Game(some)
+        comeback(quick).grow(BATTLE, isSlow = false)
+        assertEquals(listOf("story"), quick.done)
+
+        val slow = Game(some, winning(candidate(1, .01)))
+        comeback(slow).grow(BATTLE, isSlow = true)
+        assertEquals(listOf("raise 2 20", "story"), slow.done)
+    }
+
+    @Test
+    fun `whoever is still too weak for the front line is raised further`() {
+        val weak = raise.copy(state = raise.state.copy(candidates = listOf(candidate(7, .0))))
+        val game = Game(weak, weak, fight).apply { front = { 30 } }
+        val comeback = comeback(game).apply { grow(BATTLE, isSlow = false) }
+        assertEquals(listOf("raise 7 20", "raise 7 25", "story"), game.done)
+
+        // If there was no time for it, that goes on after the next battle, though the model says something else then
+        val slow = Game(weak, weak, weak, fight.copy(state = weak.state)).apply { front = { 40 } }
+        val later = comeback(slow).apply { grow(BATTLE, isSlow = false) }
+        assertEquals(3, later.raised.size)
+        later.grow(BATTLE, isSlow = false)
+        assertEquals(listOf(7, 7, 7, 7), later.raised)
+    }
+
+    @Test
+    fun `after a win nobody is raised who would not fight`() {
+        val game = Game(raise).apply { front = { null } }
+        comeback(game).grow(BATTLE, isSlow = false)
+
+        assertEquals(listOf("story"), game.done)
+    }
+
+    @Test
+    fun `after a defeat even the reserve is raised if nobody else is left`() {
+        val game = Game(raise, raise, fight).apply { front = { null } }
+        comeback(game).apply { lose() }.prepare()
+
+        assertTrue("raise 7 20" in game.done, "${game.done}")
+    }
+
+    @Test
+    fun `if raising does not work after a win, the story goes on without it`() {
+        val game = Game(raise).apply { growth = 0 }
+        val comeback = comeback(game).apply { grow(BATTLE, isSlow = false) }
+        assertEquals(listOf("raise 7 20", "embers", "raise 7 20", "story"), game.done)
+
+        game.done.clear()
+        comeback.grow(BATTLE, isSlow = false)
+        assertEquals(emptyList(), game.done)
+        // After a defeat it is tried again
+        comeback.lose()
+        assertTrue(comeback.isUnderway)
+    }
+
     private companion object {
         const val BATTLE = "1000101/3"
+        const val SLOW = 99
         val NOTHING = advice(GrowthAction.LevelUp, helps = false)
 
         fun GrowthAdvice.isFor(materials: Boolean) = materials ==
             (isAscension || action == GrowthAction.SkillUp || action == GrowthAction.FarmMaterials)
+
+        fun candidate(servant: Int, strength: Double, isInParty: Boolean = true, canLevel: Boolean = true) =
+            GrowthCandidate(
+                servant, isInParty, rarity = 4, level = 30, naturalLevel = 80, ascension = 0, skillLevel = 1.0, np = 1,
+                advantage = 1.0, levelWin = .0, levelStrength = strength, skillWin = .0, canLevel, canAscend = false,
+                canSkill = false, isSupport = false,
+            )
 
         fun advice(action: GrowthAction, win: Double = 0.2, helps: Boolean = true, isAscension: Boolean = false) =
             GrowthAdvice(

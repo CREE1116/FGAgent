@@ -2,7 +2,9 @@
 import numpy as np
 import pytest
 
-pytest.importorskip("chaldeas", exc_type=ImportError)
+if pytest.importorskip("chaldeas", exc_type=ImportError).__file__ is None:
+    # The folder of the submodule is there, but empty
+    pytest.skip("no engine, run git submodule update --init", allow_module_level=True)
 import chaldeas as ce  # noqa: E402
 from laplace import accounts as A  # noqa: E402
 from laplace import battles as B  # noqa: E402

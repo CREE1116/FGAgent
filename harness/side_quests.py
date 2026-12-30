@@ -5,7 +5,8 @@
 The app reads the name of the quest that it opens, or knows the kind and the level of a daily one. With the enemies its party
 model chooses the friend and the own servants, as it does for the story. `harness.port_decks assets` makes the file for that.
 
-Which quests there are and their names come from the Korean server, and the enemies from NA. Downloads stay in
+Which quests there are and their names come from the Korean server, and the enemies from NA. Some chapters are in Korea first,
+as was the third Ordeal Call: the enemies of those come from Japan until NA has them. Downloads stay in
 `harness_cache/atlas/quests`, and what is there is not asked for again. Run `harness.missions` before, for the list of the
 quests, and `harness.quest_row` after it, for the letters in their names.
 """
@@ -24,6 +25,7 @@ from typing import Any
 from . import missions, quest_row
 
 FOLDER = missions.CACHE / "quests"
+REGIONS = "NA", "JP"  # the names of the skills are better known from the first
 RANK_UPS = 1001  # the war that all Rank Up Quests belong to
 EMBERS = re.compile(r"^종화 수집<")
 
@@ -56,18 +58,25 @@ def listed(wars: list[dict[str, Any]], now: float) -> list[SideQuest]:
     return list({q.id: q for q in found}.values())
 
 
-def battle(quest: int, phase: int) -> dict[str, Any] | None:
-    """What Atlas Academy knows about a battle, from the cache if it is there. `None` if it knows nothing."""
-    path = FOLDER / f"{quest}_{phase}.json.gz"
-    if not path.exists():
-        data = missions.download(f"{missions.API}/nice/NA/quest/{quest}/{phase}")
-        if data is None:
-            return None
-        FOLDER.mkdir(parents=True, exist_ok=True)
-        part = path.with_suffix(".part")
-        part.write_bytes(gzip.compress(data, mtime=0))
-        part.replace(path)
-    return json.loads(gzip.decompress(path.read_bytes()))
+def _path(quest: int, phase: int, region: str) -> Path:
+    return FOLDER / f"{quest}_{phase}{'' if region == 'NA' else '_' + region}.json.gz"
+
+
+def battle(quest: int, phase: int, regions: tuple[str, ...] = REGIONS) -> dict[str, Any] | None:
+    """What Atlas Academy knows about a battle in the first of these regions that has it, from the cache if it is there. `None`
+    if it knows nothing."""
+    for region in regions:
+        path = _path(quest, phase, region)
+        if not path.exists():
+            data = missions.download(f"{missions.API}/nice/{region}/quest/{quest}/{phase}")
+            if data is None or not any(stage["enemies"] for stage in json.loads(data).get("stages", ())):
+                continue
+            FOLDER.mkdir(parents=True, exist_ok=True)
+            part = path.with_suffix(".part")
+            part.write_bytes(gzip.compress(data, mtime=0))
+            part.replace(path)
+        return json.loads(gzip.decompress(path.read_bytes()))
+    return None
 
 
 def fetch(quests: list[SideQuest]) -> dict[int, list[int]]:
@@ -76,12 +85,15 @@ def fetch(quests: list[SideQuest]) -> dict[int, list[int]]:
     known = {q["id"]: q["phasesWithEnemies"] for war in json.loads(path.read_text(encoding="utf-8"))
              for spot in war["spots"] for q in spot["quests"]}
     todo = [(q.id, phase) for q in quests for phase in known.get(q.id, ()) if phase in q.quest["phases"]]
-    missing = [(quest, phase) for quest, phase in todo if not (FOLDER / f"{quest}_{phase}.json.gz").exists()]
+    missing = [(quest, phase) for quest, phase in todo if not _path(quest, phase, "NA").exists()]
     print(f"{len(todo)} battles, {len(missing)} of them to download", flush=True)
     with ThreadPoolExecutor(missions.WORKERS) as pool:
-        for i, _ in enumerate(pool.map(lambda q: battle(*q) and None, missing), 1):
+        for i, _ in enumerate(pool.map(lambda q: battle(*q, ("NA",)) and None, missing), 1):
             if i % 200 == 0:
                 print(f"{i} of {len(missing)}", flush=True)
+        # Whether Japan has them is only known by asking
+        later = [(q.id, phase) for q in quests if not known.get(q.id) for phase in q.quest["phases"]]
+        todo += [q for q, found in zip(later, pool.map(lambda q: battle(*q, ("JP",)) is not None, later)) if found]
     out: dict[int, list[int]] = {}
     for quest, phase in todo:
         out.setdefault(quest, []).append(phase)

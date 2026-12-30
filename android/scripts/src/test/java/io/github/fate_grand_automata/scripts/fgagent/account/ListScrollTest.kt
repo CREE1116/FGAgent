@@ -45,6 +45,25 @@ class ListScrollTest {
         }
     }
 
+    /** A strong account begins with servants whose skills are all at 10. The game shows them darker, and once nothing was found. */
+    @TestFactory
+    fun `servants with every skill at 10 are part of the list`() =
+        listOf(ListLayout.Skills, ListLayout.Appends, ListLayout.Levels).flatMap { layout ->
+            mapOf<String, (Int) -> Boolean>(
+                "all" to { true },
+                "all but one" to { it != layout.columns * 2 - 1 },
+                "the first ones" to { it < 17 },
+            ).map { (name, isDark) ->
+                dynamicTest("$layout $name") {
+                    val phone = CardListPhone(layout, 9, 500, isDark = isDark)
+                    assertEquals((0 until 9).toSet(), rowsSeen(phone, layout))
+                    val tiles = reader.findTiles(CardListPhone(layout, 9, isDark = isDark).look(), layout)
+                    assertEquals(tiles.indices.map(isDark), tiles.map { it.isDark })
+                    assertEquals(tiles.indices.map { Metal.entries[it % layout.columns % 3] }, tiles.map { it.metal })
+                }
+            }
+        }
+
     /** The scroll bar of a real phone ended higher, and the scan never came to an end there. */
     @TestFactory
     fun `the end is found on every phone`() = listOf(1, 4, 5, 6, 8, 11).flatMap { rows ->
@@ -87,6 +106,17 @@ class ListScrollTest {
         assertFailsWith<ScreenLostException> {
             rowsSeen(CardListPhone(ListLayout.Origins, 11, hasBar = false, same = 3..8), ListLayout.Origins)
         }
+    }
+
+    /** It was so on an account with 21 equal rows of embers. The bar had gone by 24 pixels of 13.8 each. */
+    @Test
+    fun `the scroll bar knows better than rows that look the same`() {
+        val byBar = 8446.8 + 24 * 13.8
+
+        assertEquals(null, ListScroller.choose(listOf(8446.8 + 117.6), 8446.8 + 357, byBar))
+        assertEquals(8787.8, ListScroller.choose(listOf(8564.4, 8787.8, 9011.4), 8446.8 + 357, byBar))
+        // Without a bar there is nothing better
+        assertEquals(8564.4, ListScroller.choose(listOf(8564.4), 8446.8 + 357, null))
     }
 
     /** A new account has a few servants and then nothing but embers, and the first swipe already ends at the bottom. */

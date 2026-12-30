@@ -42,14 +42,17 @@ interface IPreferences {
     /** The party of the game that recommended parties go into, from 1 */
     val recommendedParty: Int
 
-    /** Whether the party model chooses the friend and the party before every battle of the story */
-    val storyParties: Boolean
+    /** Which party goes into battle */
+    val parties: IPartyPreferences
+
+    /** Whether the best Mystic Code of the account is put on with that party */
+    val storyMysticCodes: Boolean
 
     /** How many lost tries of one battle of the story to go on from by itself. 0 = none */
     val storyMaxDefeats: Int
 
     /** Whether embers and QP may be used for that */
-    val storyRaises: Boolean
+    var storyRaises: Boolean
 
     /** The same for the materials of ascensions and skills */
     val storyMaterials: Boolean
@@ -64,6 +67,15 @@ interface IPreferences {
     val freeQuestApples: IAppleAllowance
 
     val daily: IDailyPreferences
+
+    /** How often the model plays the quest that the player has opened. 0 = until the AP and the apples for it have run out */
+    var battleTimes: Int
+
+    /** Whether that quest has a gimmick, so that the windows with all buffs are worth the time */
+    var isGimmickBattle: Boolean
+
+    /** Whether the model only says what it would do in the next turn of that battle. Nothing else is stopped by this. */
+    var isRehearsal: Boolean
 
     /** Whether the rewards of the master missions are taken after such quests, and before Saint Quartz is used for a summon */
     var receivesMissionRewards: Boolean

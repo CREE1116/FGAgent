@@ -44,8 +44,9 @@ SERVER_WITH_ALL = "JP"  # some skills and Noble Phantasms are only there yet
 # What can change without the code: the same list as in GameDataStore.kt. Pictures of buttons and digits belong to the code.
 CONTENTS = ("account/*.json", "account/pictures/*.webp", "ai/*.json", "ai/*.onnx", "decks/*.json", "faces/*.bin", "quests/*.json",
             "quests/*.bin", "story/war_*.json", "Kr/banners/*.png", "Kr/ces/*.png", "Kr/items/*.png", "Kr/mystic_codes/*.png")
-NEEDED = ("account/catalog.json", "account/costs.json", "ai/fgo_android_tables.json", "decks/decks.json", "decks/story.json",
+NEEDED = ("account/catalog.json", "account/costs.json", "ai/models.json", "ai/fgo_android_tables.json", "decks/decks.json", "decks/story.json",
           "decks/quests.json", "faces/faces.bin", "faces/ces.bin", "faces/materials.bin", "quests/letters.bin",
+          "account/battle_names.json", "faces/name_letters.bin",
           "quests/missions.json", "quests/mission_letters.bin", "quests/free_quests.json")
 
 
@@ -92,6 +93,7 @@ def steps(assets: Path) -> list[tuple[str, list[str]]]:
         ("Skills that others start", ["-m", "simulator.fetch_trigger_skills", servants, newer]),
         ("Materials, and skills before their upgrades", ["scripts/fetch_rankup_and_mats.py", servants]),
         ("Names and portraits", ["-m", "harness.face_cache"]),
+        ("Names in battles", ["-m", "harness.battle_names", out]),
         ("Quests of the missions, and banners", ["-m", "harness.missions", "update", out]),
         ("Story battles", ["-m", "harness.game_data", "wars"]),
         ("Story battles for the app", ["-m", "harness.story_battles"]),
@@ -129,7 +131,7 @@ def fetch_wars() -> None:
 def update(assets: Path, start: int = 1) -> None:
     source = upstream()
     CACHE.mkdir(parents=True, exist_ok=True)
-    for region in ("NA", SERVER_WITH_ALL):
+    for region in ("KR", "NA", SERVER_WITH_ALL):
         file = servants_of(region)
         if start == 1 or not file.exists():
             print(f"Downloading the servants of {region} ...", flush=True)

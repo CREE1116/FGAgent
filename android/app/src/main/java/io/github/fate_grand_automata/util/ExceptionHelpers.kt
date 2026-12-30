@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Build
 import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.scripts.safety.ForbiddenTapException
 import java.io.PrintWriter
 import java.io.StringWriter
 
@@ -18,13 +19,13 @@ val Exception.messageAndStackTrace
     }
 
 /**
- * The localized message of a [KnownException], otherwise a generic error with this exception's
+ * The localized message of a [KnownException] or a [ForbiddenTapException], otherwise a generic error with this exception's
  * message.
  */
-fun Exception?.displayMessage(context: Context): String = if (this is KnownException) {
-    reason.msg(context)
-} else {
-    "${context.getString(R.string.unexpected_error)}: ${this?.message}"
+fun Exception?.displayMessage(context: Context): String = when (this) {
+    is KnownException -> reason.msg(context)
+    is ForbiddenTapException -> context.getString(R.string.error_forbidden_tap)
+    else -> "${context.getString(R.string.unexpected_error)}: ${this?.message}"
 }
 
 /** @param about what the user has seen of it. With that, the phone and the last lines of the log are copied too. */

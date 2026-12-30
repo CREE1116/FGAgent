@@ -18,6 +18,9 @@ interface MenuScreen {
 
     /** The finger stops at the end, so that the list doesn't go on by itself. */
     fun swipe(x: Int, fromY: Int, toY: Int)
+
+    /** Pulls the handle of a scroll bar. It is faster than [swipe], after which most lists would go on. */
+    fun slide(x: Int, fromY: Int, toY: Int) = swipe(x, fromY, toY)
     fun wait(duration: Duration)
 }
 
@@ -43,6 +46,7 @@ class LiveMenuScreen @Inject constructor(
     override fun look() = MenuPicture(hud.screenshot())
     override fun tap(x: Int, y: Int) = place(x, y).click()
     override fun swipe(x: Int, fromY: Int, toY: Int) = drag(x, fromY, x, toY)
+    override fun slide(x: Int, fromY: Int, toY: Int) = swiper.slide(place(x, fromY), place(x, toY))
     override fun drag(fromX: Int, fromY: Int, toX: Int, toY: Int) = swiper(place(fromX, fromY), place(toX, toY))
     override fun wait(duration: Duration) = duration.wait()
 

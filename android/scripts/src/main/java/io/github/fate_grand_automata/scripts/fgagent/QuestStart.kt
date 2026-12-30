@@ -7,6 +7,8 @@ import io.github.fate_grand_automata.scripts.entrypoints.isInSupport
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.SupportClass
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountFiles
+import io.github.fate_grand_automata.scripts.fgagent.account.LiveMenuScreen
+import io.github.fate_grand_automata.scripts.fgagent.account.tap
 import io.github.fate_grand_automata.scripts.fgagent.party.StoryParties
 import io.github.fate_grand_automata.scripts.modules.BattleHudReader
 import io.github.lib_automata.dagger.ScriptScope
@@ -15,9 +17,16 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
+/**
+ * What is behind the window of [isAskedToStart] shines through it, and the words stand out less if that is bright. Over a bright
+ * servant they have 0.75, and other screens reach 0.22.
+ */
+internal const val MIN_START_QUESTION = 0.5
+
 /** Whether the game asks if a quest should start. It uses other words if the quest has no battle. */
-internal fun IFgoAutomataApi.isAskedToStart() =
-    listOf(Images.StartQuestion, Images.StartSceneQuestion).map { images[it] } in locations.startQuestionRegion
+internal fun IFgoAutomataApi.isAskedToStart() = listOf(Images.StartQuestion, Images.StartSceneQuestion).any {
+    locations.startQuestionRegion.exists(images[it], similarity = MIN_START_QUESTION)
+}
 
 /**
  * The screens between choosing a quest and its battle: picks a support, reads the party and starts. If the next battle is known,
@@ -32,9 +41,15 @@ class QuestStart @Inject constructor(
     private val finder: PartyFinder,
     private val parties: StoryParties,
     private val accounts: AccountFiles,
+    private val screen: LiveMenuScreen,
 ) : IFgoAutomataApi by api {
-    /** Picked for the quest that is about to start */
-    private var support: Support? = null
+    /** Who was picked last. `null` if they could not be read */
+    var support: Support? = null
+        private set
+
+    /** Whether the way to the party screen went over the support list, and whether it went back there once */
+    private var cameFromSupports = false
+    private var hasGoneBack = false
 
     fun isSupportList() = isInSupport()
 
@@ -55,10 +70,18 @@ class QuestStart @Inject constructor(
 
     /** @return `false` if there is nobody to pick */
     fun pickSupport(): Boolean {
+        val isUnseen = !hasGoneBack && parties.isUnseen()
+        if (isUnseen) {
+            log(
+                "Nobody has seen the party yet, so this looks at it first and chooses a friend for it after that",
+            )
+        }
+        cameFromSupports = true
         repeat(REFRESHES + 1) { i ->
             if (i > 0) list.refresh()
 
-            val picked = SupportPicker(list, parties.chooser()).pick()
+            val picker = SupportPicker(list, if (isUnseen) null else parties.chooser())
+            val picked = if (isUnseen) picker.pickAnybody() else picker.pick()
             support = picked
             if (picked != null) {
                 log("Support: $picked")
@@ -80,13 +103,22 @@ class QuestStart @Inject constructor(
     /** The game puts together a party of its own. */
     fun leaveToGame() = parties.leaveToGame()
 
-    /** @return [setup] with the party that the party screen shows. `null` if a window came up over it */
+    /**
+     * @return [setup] with the party that the party screen shows. `null` if a window came up over it, or if it went back to the support
+     * list to choose a friend for this party
+     */
     fun start(setup: BattleSetup): BattleSetup? {
         repeat(WINDOW_LOOKS) {
             if (hasWindow()) return null
             500.milliseconds.wait()
         }
-        parties.put()
+        // After a scene, the way back leaves the quest
+        val canGoBack = cameFromSupports && !hasGoneBack &&
+            !(isKorean && images[Images.StartBattle] in locations.startQuestRegion)
+        if (parties.put(canGoBack)) {
+            goBack()
+            return null
+        }
         val picked = support
         val seen = readParty(setup)
         if (hasWindow()) {
@@ -106,11 +138,28 @@ class QuestStart @Inject constructor(
         )
         files.remember(seen)
 
+        cameFromSupports = false
+        hasGoneBack = false
         // If it is gone, the next look says what to do
         locations.startQuestRegion.find(startButtons.map { images[it] })?.region?.click()
         waitWhile { isParty() }
 
         return seen
+    }
+
+    /** To the support list. That costs nothing, as the quest has not started yet. */
+    private fun goBack() {
+        support = null
+        hasGoneBack = true
+        screen.tap(QuestHelp.BACK)
+        for (look in 1..BACK_LOOKS) {
+            500.milliseconds.wait()
+            if (useSameSnapIn { isSupportList() }) return
+            // On the support list, the same button leaves the quest
+            if (look % BACK_TAPS_EVERY == 0 && useSameSnapIn { isParty() }) screen.tap(QuestHelp.BACK)
+        }
+
+        throw ScreenLostException("The support list did not open again")
     }
 
     private fun readParty(setup: BattleSetup): BattleSetup {
@@ -131,13 +180,24 @@ class QuestStart @Inject constructor(
             if (i < CARD_LOOKS && cards?.members.orEmpty().none { it.servant != null }) {
                 cards = finder.onPartyScreen(screen, party.places).orElse(cards)
             }
-            if (party.places.isNotEmpty() && party.places.indices.all { levels[it]?.isComplete == true }) break
+            // The account knows the own ones, and only those of the friend have to be read
+            fun isKnown(place: Int) = levels[place]?.isComplete == true ||
+                (
+                    member != null && place != member &&
+                        cards?.members?.getOrNull(place)?.let(::ownLevels)?.isComplete == true
+                    )
+            if (party.places.isNotEmpty() && party.places.indices.all(::isKnown)) break
         }
 
         val seen = cards ?: PartyCards(emptyList(), null)
         val members = seen.members.mapIndexed { i, it ->
-            // Their portrait in the support list was smaller, but nobody else can be here
-            if (i == member && picked != null) it.copy(servant = it.servant ?: picked.id.toString()) else it
+            // Their portrait in the support list was smaller, but nobody else can be here. The one of the setup may be: it is
+            // another support in almost every battle.
+            if (i == member) {
+                it.copy(servant = it.servant ?: picked?.id?.toString() ?: BattlePlan.UNKNOWN)
+            } else {
+                it
+            }
         }
 
         if (member != null) {
@@ -166,6 +226,8 @@ class QuestStart @Inject constructor(
     private companion object {
         /** How often to ask for other supports if there are none */
         const val REFRESHES = 3
+        const val BACK_LOOKS = 40
+        const val BACK_TAPS_EVERY = 12
         const val WINDOW_LOOKS = 3
         const val LOOKS = 5
         const val CARD_LOOKS = 2

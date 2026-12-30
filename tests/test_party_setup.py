@@ -11,13 +11,14 @@ import numpy as np
 import pytest
 
 from sheba import deck_builder as db
-from harness import __main__ as cli, account_walk as walk, party_setup as ps, spirit_list as sl
+from harness import __main__ as cli, account_walk as walk, party_plan as plan_of, party_setup as ps, spirit_list as sl
 from harness.account_scan import SIMULATED_CES
 from harness.executor import ScreenLost
 from harness.face_cache import Face
 from harness.geometry import SCRIPT_TO_IMAGE
 from harness.party_cards import PartyMember
-from harness.party_setup import CES, SERVANTS, Member, PartyError
+from harness.party_plan import Member
+from harness.party_setup import CES, SERVANTS, PartyError
 from harness.vision import Frame, load_template, locations_for
 from test_account_scan import ListPhone
 from test_deck_builder import _enemy
@@ -56,8 +57,8 @@ class PartyPhone:
         return SERVANT_CARDS if self.screen == "servants" else CE_CARDS
 
     def cost(self):
-        return sum((0 if SERVANT_CARDS[s][0] == ps.MASH else ps.SERVANT_COST[SERVANT_CARDS[s][3]])
-                   + (0 if ce is None else ps.CE_COST[CE_CARDS[ce][3]]) for s, ce in self.members.values())
+        return sum((0 if SERVANT_CARDS[s][0] == plan_of.MASH else plan_of.SERVANT_COST[SERVANT_CARDS[s][3]])
+                   + (0 if ce is None else plan_of.CE_COST[CE_CARDS[ce][3]]) for s, ce in self.members.values())
 
     def taken(self, i):
         """Members, and other cards of the same servants."""
@@ -82,7 +83,7 @@ class PartyPhone:
             if self.screen == "menu":
                 self._put(image, "menu_close")
             return image
-        for slot in range(ps.SLOTS):
+        for slot in range(plan_of.SLOTS):
             if slot not in self.members and slot != self.support:
                 self._put(image, "slot_select", (ps.CARD_X[slot], ps.SELECT_Y))
             elif slot == self.support and self.in_menu:
@@ -302,6 +303,16 @@ def test_everybody_is_put_in_again_if_somebody_is_not_known(phone):
 
 
 @needs_faces
+def test_somebody_who_is_not_known_stays_if_the_party_costs_the_same_as_before(phone):
+    party, before = {0: [1, 1], 1: [0, None], 3: [4, None], 4: [23, None]}, FIVE[:4]
+    for there, members, emptied in ((party, [*FIVE[:3], FIVE[4]], [4]), (party | {4: [2, None]}, before, [0, 1, 3, 4])):
+        game = phone(copy.deepcopy(there))
+        game.stranger = 4
+        walker(game).set_party(members, EMPTY, overwrite=True, known=before)
+        assert game.emptied == emptied
+
+
+@needs_faces
 def test_limit_breaks_are_those_of_the_last_party(phone):
     """The screen does not tell them for certain."""
     party = {0: [1, 0], 1: [0, None], 3: [4, None]}
@@ -474,25 +485,25 @@ def test_cards_that_cannot_be_chosen_are_found_in_every_row(phone):
 # -- the choice --------------------------------------------------------------------------------------
 @needs_faces
 def test_costs():
-    assert ps.total_cost([Member(351), Member(47, ce=34), Member(64), Member(1, ce=48)]) == 16 + 12 + 12 + 7 + 12
-    limit = ps.cost_limit(61)
+    assert plan_of.total_cost([Member(351), Member(47, ce=34), Member(64), Member(1, ce=48)]) == 16 + 12 + 12 + 7 + 12
+    limit = plan_of.cost_limit(61)
     assert (limit.cost("Gilgamesh", "kaleidoscope"), limit.cost("mash", None), limit.cost("Hektor", None)) == (28, 0, 7)
-    assert ps.member("Gilgamesh", 50, "black_grail_mlb") == Member(12, 50, 48, True)
-    assert ps.member("12", ce="poster_girl").ce_mlb is None  # the simulator does not tell its limit breaks apart
+    assert plan_of.member("Gilgamesh", 50, "black_grail_mlb") == Member(12, 50, 48, True)
+    assert plan_of.member("12", ce="poster_girl").ce_mlb is None  # the simulator does not tell its limit breaks apart
     with pytest.raises(ValueError, match="nobody"):
-        ps.member("nobody")
+        plan_of.member("nobody")
     with pytest.raises(ValueError, match="excalibur"):
-        ps.member("Gilgamesh", ce="excalibur")
+        plan_of.member("Gilgamesh", ce="excalibur")
 
 
 def test_the_plan_becomes_the_members_without_the_friend():
     plan = [{"key": "Gilgamesh", "level": 50, "ce": "kaleidoscope", "friend": False}, {"key": "waver", "level": None, "ce": None,
             "friend": True}, {"key": "mash", "level": 1, "ce": None, "friend": False}]
-    assert ps.planned_members(plan) == [Member(12, 50, 34, False), Member(1, 1)]
+    assert plan_of.planned_members(plan) == [Member(12, 50, 34, False), Member(1, 1)]
     with pytest.raises(ValueError, match="no support"):
-        ps.planned_members([plan[0], plan[2]])
+        plan_of.planned_members([plan[0], plan[2]])
     with pytest.raises(ValueError, match="no support"):
-        ps.planned_members([plan[0]] * 4 + [plan[1]])
+        plan_of.planned_members([plan[0]] * 4 + [plan[1]])
 
 
 def _roster():
@@ -506,7 +517,7 @@ def test_only_decks_within_the_cost_are_tried(monkeypatch, limit, kind):
     tried = []
     monkeypatch.setattr(db, "evaluate_deck", lambda deck, *a, **k: tried.append(deck) or db.DeckEval(deck, 0.0, 1.0, 1.0, 0.0, 1))
     ces = ["kaleidoscope", "black_grail", "golden_sumo"]
-    cost = replace(ps.cost_limit(limit), **({kind: True} if kind else {}))
+    cost = replace(plan_of.cost_limit(limit), **({kind: True} if kind else {}))
     db.search_best_deck(_roster(), ces, [[_enemy("saber", 5_000)]], None, budget=25, cost_limit=cost)
     assert len(tried) >= 25
     for deck in tried:
@@ -517,7 +528,7 @@ def test_only_decks_within_the_cost_are_tried(monkeypatch, limit, kind):
 @needs_faces
 def test_a_roster_that_costs_too_much_is_refused():
     with pytest.raises(ValueError, match="fits the cost of 30"):
-        db.search_best_deck(_roster(), [], [[_enemy("saber", 5_000)]], None, cost_limit=ps.cost_limit(30))
+        db.search_best_deck(_roster(), [], [[_enemy("saber", 5_000)]], None, cost_limit=plan_of.cost_limit(30))
 
 
 @needs_faces
@@ -525,7 +536,7 @@ def test_a_roster_that_costs_too_much_is_refused():
     ("헤라클레스", 47), ("Heracles", 47), ("길가메시 캐스터", 145), ("캐스터 길가메시", 145), ("길가메시(아처)", 12),
     ("알트리아 펜드래곤(얼터) 랜서", 78), ("알트리아 펜드래곤 얼터 랜서", 78), ("마슈 키리에라이트", 1), (12, 12)])
 def test_servants_are_known_by_their_names_in_the_game(name, number):
-    assert ps.servant_number(name) == number
+    assert plan_of.servant_number(name) == number
 
 
 @needs_faces
@@ -533,4 +544,4 @@ def test_servants_are_known_by_their_names_in_the_game(name, number):
                                            ("캐스터", "no servant")])
 def test_a_name_that_is_not_clear_is_refused(name, problem):
     with pytest.raises(ValueError, match=problem):
-        ps.servant_number(name)
+        plan_of.servant_number(name)

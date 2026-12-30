@@ -287,36 +287,39 @@ fun isOtherAccount(account: Account, cards: Cards): Boolean {
     return 3 * grown.count { (now[it.number] ?: 0) < it.level } > grown.size
 }
 
-/** All servants, from the whole lists by level, by NP level, for skills and for append skills */
+/** All servants, from the whole lists by level, by NP level, for skills and for append skills. One that is not read is empty. */
 class ServantLists(val byLevel: Cards, val byNp: Cards, val bySkill: Cards, val byAppend: Cards, val newest: Cards)
 
-/** Replaces all servants. What isn't clear about one stays as it was, and goes to [Account.unclear]. */
-fun Account.with(lists: ServantLists): Account {
+/** Replaces all servants. What isn't clear about one stays as it was, and goes to [Account.unclear]. @param values what was read */
+fun Account.with(lists: ServantLists, values: Set<AccountValue> = AccountValue.ALL): Account {
+    val before = servants.associateBy { it.number }
     val cards = ServantCards(listOf(lists.byLevel, lists.byNp, lists.bySkill, lists.byAppend))
-    val differ = cards.differing(0, 1, 2, 3)
+    val wereRead = listOf(null, AccountValue.NpLevels, AccountValue.Skills, AccountValue.AppendSkills)
+        .withIndex().filter { (_, value) -> value == null || value in values }.map { it.index }
+    val differ = cards.differing(*wereRead.toIntArray())
     fun read(number: Int, what: Set<Asked>): UnclearCard {
         val found = cards.of(number, what)
         val (levels, nps, skills, appends) = found
         val best = best(levels) ?: best(skills) ?: best(appends)
+        val old = before[number] ?: OwnedServant(number)
 
         return UnclearCard(
             AccountPart.Servants,
             number,
-            isKnown = Asked.Sure in what && 2 * cards.sure.count { number in it } > found.size,
+            isKnown = Asked.Sure in what && 2 * cards.sure.count { number in it } > wereRead.size,
             level = best?.level,
             maxLevel = best?.maxLevel,
-            np = highest(nps),
-            skills = bestSkills(skills),
-            appends = bestSkills(appends),
+            np = if (AccountValue.NpLevels in values) highest(nps) else old.np,
+            skills = if (AccountValue.Skills in values) bestSkills(skills) else old.shownSkills,
+            appends = if (AccountValue.AppendSkills in values) bestSkills(appends) else old.appends,
             cards = found.maxOf { it.size },
             look = found.flatten().firstNotNullOfOrNull { it.look },
         )
     }
 
     val known = cards.sure.flatMap { it.keys }.distinct()
-    val details = servants.associate { it.number to it.details }
     val certain = known.filter { it !in differ }.mapNotNull { read(it, setOf(Asked.Sure)).toServant() }
-        .map { it.copy(details = details[it.number]) }
+        .map { it.withOpened(before[it.number]).keeping(before[it.number], values) }
     val settled = certain.map { it.number }.toSet()
     val open = known.filter { it !in settled } + (cards.doubtful - known.filter { it !in settled }.toSet())
 
@@ -342,12 +345,14 @@ class ServantChanges(val newest: Cards, val bySkill: Cards, val byAppend: Cards,
 /**
  * Brings the servants up to date. Embers and other materials stay as they were. What isn't clear about a servant stays as it was
  * too, and goes to [Account.unclear].
+ *
+ * @param values what was read. The list for skills is needed for the levels too
  */
-fun Account.with(changes: ServantChanges): Account {
+fun Account.with(changes: ServantChanges, values: Set<AccountValue> = AccountValue.ALL): Account {
     val known = servants.associateBy { it.number }
     val cards = ServantCards(listOf(changes.newest, changes.bySkill, changes.byAppend, changes.byNp))
     val (new, skills, appends, nps) = cards.sure
-    val differ = cards.differing(1, 2)
+    val differ = if (AccountValue.AppendSkills in values) cards.differing(1, 2) else emptySet()
     val strangers = (skills.keys + nps.keys) - known.keys - new.keys
     if (strangers.size > cards.doubtCount + unclear.count { it.part == AccountPart.Servants }) {
         throw ScanException(
@@ -361,6 +366,7 @@ fun Account.with(changes: ServantChanges): Account {
         val before = known[number].takeIf { Asked.Sure in what }
         val isFirst = developed.isEmpty() && appended.isEmpty()
         val best = best(developed) ?: best(appended)
+        val old = known[number] ?: OwnedServant(number)
         // All others are at level 1
         val rarity = found.flatten().firstNotNullOfOrNull { it.card ?: it.likely }?.rarity
 
@@ -371,8 +377,16 @@ fun Account.with(changes: ServantChanges): Account {
             level = if (isFirst) before?.level ?: 1 else best?.level,
             maxLevel = if (isFirst) before?.maxLevel ?: FIRST_MAX_LEVEL[rarity] else best?.maxLevel,
             np = if (raised.isEmpty()) before?.np ?: 1 else highest(raised),
-            skills = if (isFirst) before?.shownSkills ?: firstSkills(newest) else bestSkills(developed),
-            appends = if (isFirst) before?.appends ?: List(5) { 0 } else bestSkills(appended),
+            skills = when {
+                AccountValue.Skills !in values -> old.shownSkills
+                isFirst -> before?.shownSkills ?: firstSkills(newest)
+                else -> bestSkills(developed)
+            },
+            appends = when {
+                AccountValue.AppendSkills !in values -> old.appends
+                isFirst -> before?.appends ?: List(5) { 0 }
+                else -> bestSkills(appended)
+            },
             cards = before?.cards ?: newest.size.coerceAtLeast(1),
             look = found.flatten().firstNotNullOfOrNull { it.look },
         )
@@ -380,7 +394,7 @@ fun Account.with(changes: ServantChanges): Account {
 
     val seen = (skills.keys + appends.keys + nps.keys + (new.keys - known.keys)).toList()
     val updated = seen.filter { it !in differ }.mapNotNull { read(it, setOf(Asked.Sure)).toServant() }
-        .map { it.copy(details = known[it.number]?.details) }
+        .map { it.withOpened(known[it.number]).keeping(known[it.number], values) }
         .associateBy { it.number }
     val open = seen.filter { it !in updated } + (cards.doubtful - seen.filter { it !in updated }.toSet())
     val questions = open.map { read(it, questionAbout(isSettled = it in updated)) }.checked()
@@ -412,13 +426,26 @@ private val OwnedServant.shownSkills get() = skills.mapIndexed { i, level -> if 
 /** Rarity -> the highest level before the first ascension */
 private val FIRST_MAX_LEVEL = mapOf(5 to 50, 4 to 40, 3 to 30, 2 to 25, 1 to 20, 0 to 25)
 
+/** With what only shows if somebody is opened. The other cards are only kept if there still are as many. */
+private fun OwnedServant.withOpened(before: OwnedServant?) =
+    copy(details = before?.details, others = before?.others.orEmpty().takeIf { it.size < cards }.orEmpty())
+
 /**
  * After the details of all above level 1 were read: the rest of what the lists say about the servants.
  *
  * @param cards the whole list by level
  * @param byNp the cards above NP level 1
+ * @param values what was read
+ * @param isWhole whether [cards] are as many as the game has. If not, nobody is gone who wasn't seen
+ * @param latest the newest servants, if they were read
  */
-internal fun Account.withOpened(cards: Cards, byNp: Cards): Account {
+internal fun Account.withOpened(
+    cards: Cards,
+    byNp: Cards,
+    values: Set<AccountValue> = AccountValue.ALL,
+    isWhole: Boolean = true,
+    latest: Cards = emptyMap(),
+): Account {
     val tiles = servantCards(cards)
     val certain = tiles.filter { it.card != null }.groupBy { it.number }
     val known = servants.associateBy { it.number }
@@ -434,12 +461,16 @@ internal fun Account.withOpened(cards: Cards, byNp: Cards): Account {
         if (best.level != 1) return@mapNotNull known[number]?.copy(cards = count)
         val np = nps[number]?.let { highest(it) } ?: 1
 
-        known[number]?.takeIf { it.level == 1 }?.copy(np = np, cards = count)
+        val new = known[number]?.takeIf { it.level == 1 }?.copy(np = np, cards = count)
             ?: OwnedServant(number, 1, best.maxLevel ?: 1, np, cards = count).withSkills(listOf(1, 0, 0))
+        new.keeping(known[number], values)
     }
 
+    val unseen = if (isWhole) emptyList() else servants.filter { it.number !in certain && it.number !in doubts }
+
     return copy(
-        servants = now + doubts.keys.mapNotNull { known[it] },
+        servants = now + doubts.keys.mapNotNull { known[it] } + unseen,
+        newest = if (latest.isEmpty()) newest else newestOf(this, latest),
         opened = emptyList(),
         unclear = unclear + (doubts + missed).filterKeys { it !in asked }.map { (number, copies) ->
             UnclearCard(

@@ -23,13 +23,11 @@ from typing import Any
 
 import numpy as np
 
-from .daily_quests import LEVELS
 from .materials import (
-    ASCENSIONS, MAX_SKILL, STEP, Cost, Stock, ascension_cost, ascensions_done, farm_classes, open_skills, skill_cost,
+    ASCENSIONS, DAILY_LEVELS, MAX_SKILL, QUARTZ_CARDS, STEP, Cost, Stock, ascension_cost, ascensions_done, farm_classes, open_skills, skill_cost,
 )
-from .party_setup import cost_limit
+from .party_plan import cost_limit
 from .roster_scanner import _collection_no, load_roster
-from .summons import QUARTZ_CARDS
 
 log = logging.getLogger("harness")
 
@@ -334,7 +332,7 @@ def next_step(roster: str | Path, quest_key: str, **known: Any) -> GrowthStep:
 def farm_level(state: Any) -> int:
     """The hardest daily quest for the party of this battle: at most as high as its servants are on average."""
     levels = [c.level for c in state.candidates if c.in_current_party] or [0]
-    return max((n for n in LEVELS if n <= sum(levels) / len(levels)), default=LEVELS[0])
+    return max((n for n in DAILY_LEVELS if n <= sum(levels) / len(levels)), default=DAILY_LEVELS[0])
 
 
 def as_step(seen: Outlook, action: int) -> GrowthStep:

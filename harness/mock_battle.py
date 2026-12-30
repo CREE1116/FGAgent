@@ -101,7 +101,7 @@ def main() -> int:
     try:
         from trismegistus.orchestrator import plan_quest_attempt
 
-        from .party_setup import cost_limit
+        from .party_plan import cost_limit
         from .roster_scanner import load_roster
 
         # Known since a party was put into the game. A support takes the place of the last one there

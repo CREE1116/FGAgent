@@ -1,5 +1,19 @@
 package io.github.fate_grand_automata.scripts.fgagent.growth
 
+import io.github.fate_grand_automata.scripts.ai.sheba.DeckPlan
+import io.github.fate_grand_automata.scripts.ai.sheba.Decks
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthAction
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthAdvice
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthAdviser
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthDecider
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthFacts
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthNet
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthPlanner
+import io.github.fate_grand_automata.scripts.ai.trismegistus.GrowthState
+import io.github.fate_grand_automata.scripts.contract.Ahead
+import io.github.fate_grand_automata.scripts.contract.CheckedModels
+import io.github.fate_grand_automata.scripts.contract.FakeModels
+import io.github.fate_grand_automata.scripts.contract.NextQuestion
 import io.github.fate_grand_automata.scripts.fgagent.FarmQuest
 import io.github.fate_grand_automata.scripts.fgagent.QuestAtlas
 import io.github.fate_grand_automata.scripts.fgagent.account.Account
@@ -9,8 +23,7 @@ import io.github.fate_grand_automata.scripts.fgagent.account.MissionBook
 import io.github.fate_grand_automata.scripts.fgagent.account.OwnedItem
 import io.github.fate_grand_automata.scripts.fgagent.account.OwnedMaterials
 import io.github.fate_grand_automata.scripts.fgagent.account.OwnedServant
-import io.github.fate_grand_automata.scripts.fgagent.decks.DeckPlan
-import io.github.fate_grand_automata.scripts.fgagent.decks.Decks
+import io.github.fate_grand_automata.scripts.fgagent.decks.DeckQuest
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,7 +32,11 @@ import kotlin.test.assertTrue
 
 class RaisingTest {
     /** Notes what was done. @param advice one for each time that Trismegistus is asked, the last one again and again */
-    private class Game(vararg advice: GrowthAdvice) : RaisingGame {
+    private class Game(vararg advice: GrowthAdvice) :
+        RaisingGame,
+        GrowthAdviser {
+        private val decider = GrowthDecider(this)
+        private val models = CheckedModels(FakeModels(next = { decider.next(it).step }))
         private val advice = advice.toMutableList()
         val done = mutableListOf<String>()
         var all = listOf(quest("near", 5, "bone" to .5), quest("far", 20, "bone" to .5), quest("hard", 1, "bone" to .9))
@@ -32,14 +49,20 @@ class RaisingTest {
         }
 
         override fun goals() = listOf("1/1")
-        override fun isEasy(quest: FarmQuest) = quest.name != "hard"
+        override fun ask(battle: String, ahead: Ahead) =
+            models.next(question(Account(listOf(OwnedServant(7, 20, 40))), Decks.quest("camelot_gawain"), ahead))
+
+        override fun isEasy(question: NextQuestion, quest: FarmQuest) = quest.name != "hard"
+        override fun wouldFight(question: NextQuestion, servant: Int, isRaised: Boolean) = error("Nobody has fought")
+        override fun ratePickups(question: NextQuestion, banners: List<List<Int>>) = error("Nobody summons")
+        override fun isSlow(question: NextQuestion) = error("Nobody has fought")
         override fun open(quest: FarmQuest): Boolean {
             done += "open ${quest.name}"
 
             return quest.name !in closed
         }
 
-        override fun advise(battle: String, losses: Int, mayUseMaterials: Boolean) =
+        override fun advise(question: NextQuestion, mayUseMaterials: Boolean, isUseful: (Int) -> Boolean) =
             if (advice.size > 1) advice.removeAt(0) else advice[0]
 
         override fun level(servant: Int) = 20
@@ -162,7 +185,11 @@ class RaisingTest {
     // -- with the real models, costs and quests ------------------------------------------------------
 
     /** Every battle is won and brings what it does on average. */
-    private class Simulation(var account: Account, private val wars: Set<Int>) : RaisingGame {
+    private class Simulation(var account: Account, private val wars: Set<Int>) :
+        RaisingGame,
+        GrowthAdviser {
+        private val decider = GrowthDecider(this)
+        private val models = CheckedModels(FakeModels(next = { decider.next(it).step }))
         private val assets = File("../app/src/main/assets")
         private val costs = GrowthCosts.parse(File(assets, "account/costs.json").readText())
         private val growth = GrowthNet(File(assets, "ai/trismegistus_mlp_v2.onnx").readBytes())
@@ -177,7 +204,11 @@ class RaisingTest {
 
         override fun readAccount() = Unit
         override fun goals() = Decks.stories.wars.first { it.id == wars.max() }.battles.map { it.key }
-        override fun isEasy(quest: FarmQuest) = Decks.sideQuests.battles(quest).let { battles ->
+        override fun ask(battle: String, ahead: Ahead) = models.next(question(account, Decks.quest(battle), ahead))
+        override fun wouldFight(question: NextQuestion, servant: Int, isRaised: Boolean) = error("Nobody has fought")
+        override fun ratePickups(question: NextQuestion, banners: List<List<Int>>) = error("Nobody summons")
+        override fun isSlow(question: NextQuestion) = error("Nobody has fought")
+        override fun isEasy(question: NextQuestion, quest: FarmQuest) = Decks.sideQuests.battles(quest).let { battles ->
             battles.isNotEmpty() &&
                 battles.all { planner.chance(account, Decks.sideQuests.quest(it), null) >= DeckPlan.READY }
         }
@@ -214,8 +245,8 @@ class RaisingTest {
         private fun Account.withEmbers(more: Int) =
             copy(materials = OwnedMaterials(mapOf(EMBERS to (materials.embers[EMBERS] ?: 0) + more)))
 
-        override fun advise(battle: String, losses: Int, mayUseMaterials: Boolean) =
-            planner.advise(account, Decks.quest(battle), GrowthFacts(losses, mayUseMaterials = mayUseMaterials))
+        override fun advise(question: NextQuestion, mayUseMaterials: Boolean, isUseful: (Int) -> Boolean) = planner
+            .advise(account, question.battle, GrowthFacts(question.losses, mayUseMaterials = mayUseMaterials))
 
         private fun owned(servant: Int) = account.servants.first { it.number == servant }
         override fun level(servant: Int) = owned(servant).level
@@ -249,7 +280,7 @@ class RaisingTest {
         }
 
         private fun GrowthPlanner.rarity(servant: Int) =
-            advise(account.copy(servants = listOf(owned(servant))), Decks.quest("camelot_gawain"))
+            planner.advise(account.copy(servants = listOf(owned(servant))), Decks.quest("camelot_gawain"))
                 .state.candidates.first().rarity
 
         override fun readChanges() = Unit
@@ -289,6 +320,11 @@ class RaisingTest {
     }
 
     private companion object {
+        fun question(account: Account, battle: DeckQuest, ahead: Ahead) = NextQuestion(
+            account, battle, wonIn = null, losses = 0, wasLost = false, friends = emptyList(),
+            mayRaise = true, mayUseMaterials = true, ahead = ahead,
+        )
+
         fun cost(vararg items: Pair<String, Int>) = GrowthCost(0, mapOf(*items))
 
         fun quest(name: String, ap: Int, vararg drops: Pair<String, Double>): FarmQuest {

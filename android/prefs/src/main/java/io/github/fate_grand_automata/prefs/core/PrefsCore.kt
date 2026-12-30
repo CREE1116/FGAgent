@@ -8,17 +8,24 @@ import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.RefillResourceEnum
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.fgagent.account.DailyQuest
+import io.github.fate_grand_automata.scripts.prefs.PartyPick
 import io.github.lib_automata.Location
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext val context: Context) {
+class PrefsCore @Inject constructor(
+    maker: PrefMaker,
+    accounts: AccountBook,
+    @param:ApplicationContext val context: Context,
+) {
     companion object {
         const val GAME_SERVER_AUTO_DETECT = "auto_detect"
 
         // increase for each changed Onboarding screen
         const val CURRENT_ONBOARDING_VERSION = 2
+
+        private const val NO_PARTY_PICK = -100
     }
 
     val onboardingCompletedVersion = maker.int("onboarding_completed_version")
@@ -70,27 +77,38 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
     val waitAfterOrderChange = maker.int("wait_after_order_change", 1000)
     val servantDetailsWait = maker.int("servant_details_wait", 250)
 
-    /** Our own: the party of the game that recommended parties go into, 1 to 15 */
-    val recommendedParty = maker.int("recommended_party", 15)
+    /** Our own: the party of the game that recommended parties go into, 1 to 15. Every account has its own, see [AccountBook] */
+    val recommendedParty = accounts.int("recommended_party", 15)
 
-    /** The same: whether the party model chooses the friend and the party before every battle of the story */
+    /** Which party goes into battle, by the kind of the run, see [PartyPick]. The parties of every account are its own. */
+    val parties = AccountBook.PARTY_MODES.associateWith { accounts.int(AccountBook.partyKey(it), NO_PARTY_PICK) }
+
+    /** What went for all of them before. It still does where nothing was picked. */
     val storyParties = maker.bool("story_parties", true)
+    val storyMysticCodes = maker.bool("story_mystic_codes", true)
 
-    /** After a lost battle of the story: how often to try it again, and whether embers and QP may be used to raise somebody */
+    /** How often to try a lost battle of the story again */
     val storyMaxDefeats = maker.int("story_max_defeats", 5)
-    val storyRaises = maker.bool("story_raises", false)
-    val storyMaterials = maker.bool("story_materials", false)
-    val storySummons = maker.bool("story_summons", false)
-    val storyQuartzSummons = maker.bool("story_quartz_summons", false)
 
-    /** How many apples may still be eaten to clear free quests and daily ones, by their kind */
+    /** What may be used for that. Every account has its own. */
+    val storyRaises = accounts.bool("story_raises")
+    val storyMaterials = accounts.bool("story_materials")
+    val storySummons = accounts.bool("story_summons")
+    val storyQuartzSummons = accounts.bool("story_quartz_summons")
+
+    /** How many apples may still be eaten to clear free quests and daily ones, by their kind. Every account has its own. */
     val freeQuestApples = (RefillResourceEnum.entries - RefillResourceEnum.SQ).associateWith {
-        maker.int("free_quest_apples_${it.name.lowercase()}", 0)
+        accounts.int("free_quest_apples_${it.name.lowercase()}")
     }
 
     /** How often to clear each kind of daily quests, and the recommended level of the hardest one to try */
     val dailyQuests = DailyQuest.Kind.entries.associateWith { maker.int("daily_quests_${it.name.lowercase()}", 1) }
     val dailyLevel = maker.int("daily_level", 40)
+
+    /** How often the quest that the player has opened is played. 0 = until the AP has run out */
+    val battleTimes = maker.int("battle_times", 1)
+    val isGimmickBattle = maker.bool("is_gimmick_battle")
+    val isRehearsal = maker.bool("is_rehearsal")
     val fillsWeeklyMissions = maker.bool("fills_weekly_missions", true)
     val receivesMissionRewards = maker.bool("receives_mission_rewards", true)
 

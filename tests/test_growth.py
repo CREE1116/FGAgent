@@ -11,7 +11,7 @@ import pytest
 from trismegistus import trismegistus_v2 as tm
 from harness import growth, tools
 from harness.materials import ITEM_KEYS, LORE, ascension_cost, skill_cost
-from harness.party_setup import member, total_cost
+from harness.party_plan import member, total_cost
 from test_harness import needs_faces
 from test_harness_tools import box, data, error
 

@@ -163,7 +163,7 @@ class ItemListReader(private val pictures: Map<String, Pixels>, label: Pixels, d
     }
 
     /** The items on the screen. @throws ScanException if a number can't be read */
-    fun read(picture: MenuPicture): List<ItemCard> = cards(picture).map { card ->
+    fun read(picture: MenuPicture): List<ItemCard> = cards(picture).mapAtOnce { card ->
         val scale = picture.scale
         val sample = CubicSample(
             (card.x + 0.5) * scale - 0.5,
@@ -208,8 +208,15 @@ class ItemListReader(private val pictures: Map<String, Pixels>, label: Pixels, d
      *
      * @param x middle of the last digit
      * @param size how much smaller than on the cards it is
+     * @param image of the [picture], where it stands out
      */
-    internal fun count(picture: MenuPicture, x: Number, y: Number, size: Double = 1.0): Int? {
+    internal fun count(
+        picture: MenuPicture,
+        x: Number,
+        y: Number,
+        size: Double = 1.0,
+        image: GrayImage = picture.gray,
+    ): Int? {
         val step = picture.scale / size
         var text = ""
         for (place in 0 until MAX_DIGITS) {
@@ -221,7 +228,7 @@ class ItemListReader(private val pictures: Map<String, Pixels>, label: Pixels, d
                     step,
                     LOOK_WIDTH,
                     LOOK_HEIGHT,
-                ).of(picture.gray)
+                ).of(image)
 
                 digits.match(look, LOOK_WIDTH / 2 + 0.0, LOOK_HEIGHT / 2 + 0.0).map { it.score }
             }

@@ -309,9 +309,10 @@ class SummonWalk(
      * Eleven summons on the banner that picks up just these. Starts on that for Friend Points. The caller has to know that the
      * player allows it.
      *
+     * @param isAllowed asked again right before the last tap, as the way to the banner takes a while
      * @return how much quartz is left
      */
-    fun summonEleven(pickup: List<Int>): Int? {
+    fun summonEleven(pickup: List<Int>, isAllowed: () -> Boolean): Int? {
         require(pickup.isNotEmpty()) { "Whose banner it is has to be said" }
         waitUntil("This is not the Friend Point banner") { isOn(it, SummonKind.FriendPoints) }
         repeat(MAX_BANNERS) {
@@ -321,7 +322,7 @@ class SummonWalk(
             }
             if (pickup() == pickup) {
                 waitUntil("The banner did not come back") { isOn(it, SummonKind.SaintQuartz) }
-                summon(ELEVEN, SummonKind.SaintQuartz, SummonKind.SaintQuartz.cost)
+                summon(ELEVEN, SummonKind.SaintQuartz, SummonKind.SaintQuartz.cost, isAllowed)
 
                 return quartz()
             }
@@ -345,7 +346,7 @@ class SummonWalk(
     }
 
     /** From the banner to the result */
-    private fun summon(button: Point, kind: SummonKind, cost: Int) {
+    private fun summon(button: Point, kind: SummonKind, cost: Int, isAllowed: () -> Boolean = { true }) {
         val had = steady { reader.counter(it, kind) }
         if (had == null || had < cost) throw ScreenLostException("$cost of $kind are needed, and there are $had")
         act(button)
@@ -356,6 +357,7 @@ class SummonWalk(
             waitUntil("The dialog does not say that this costs $cost of the $had of $kind. It was closed") {
                 if (cost == 0) !reader.says(it, kind, had) else reader.says(it, kind, had, had - cost)
             }
+            if (!isAllowed()) throw ScreenLostException("$kind may not be used any more. The dialog was closed")
         } catch (e: ScreenLostException) {
             act(CANCEL)
             throw e

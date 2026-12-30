@@ -26,21 +26,26 @@ import io.github.fate_grand_automata.scripts.entrypoints.AutoLottery
 import io.github.fate_grand_automata.scripts.entrypoints.AutoServantLevel
 import io.github.fate_grand_automata.scripts.entrypoints.AutoSkillUpgrade
 import io.github.fate_grand_automata.scripts.entrypoints.SupportImageMaker
+import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
 import io.github.fate_grand_automata.scripts.fgagent.AiScript
+import io.github.fate_grand_automata.scripts.fgagent.LostScreen
+import io.github.fate_grand_automata.scripts.fgagent.RehearsedStep
 import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
 import io.github.fate_grand_automata.scripts.fgagent.account.AiAccount
 import io.github.fate_grand_automata.scripts.fgagent.account.EssenceWalk
 import io.github.fate_grand_automata.scripts.fgagent.account.MissionGoal
+import io.github.fate_grand_automata.scripts.fgagent.account.ServantChange
 import io.github.fate_grand_automata.scripts.fgagent.account.WeeklyMission
 import io.github.fate_grand_automata.scripts.fgagent.party.AiParty
 import io.github.fate_grand_automata.scripts.fgagent.party.PartyProblem
 import io.github.fate_grand_automata.scripts.models.SkillUpgradeState
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
+import io.github.fate_grand_automata.scripts.safety.ForbiddenTapException
 import io.github.fate_grand_automata.shizuku.ShizukuConnection
 import io.github.fate_grand_automata.ui.exit.BattleExit
 import io.github.fate_grand_automata.ui.laplace.MockBattle
@@ -174,11 +179,17 @@ class ScriptManager @Inject constructor(
             }
         }
 
-    private fun onScriptExit(e: Exception) = scope.launch {
+    private fun onScriptExit(e: Exception) {
+        // Also if the service has ended meanwhile, when nothing is launched any more
+        accountFiles.isRunning = false
+        accountFiles.isReading = false
+        scope.launch { showScriptExit(e) }
+    }
+
+    private suspend fun CoroutineScope.showScriptExit(e: Exception) {
         uiStateHolder.uiState = ScriptRunnerUIState.Idle
         uiStateHolder.isPlayButtonEnabled = false
         imageLoader.clearSupportCache()
-        accountFiles.isReading = false
         mock.isPutting = false
 
         // Stop recording
@@ -288,6 +299,8 @@ class ScriptManager @Inject constructor(
             is AiAccount.ExitException -> {
                 val msg = accountMessage(e)
                 RunLog.add("${AiAccount.MARK} $msg")
+                // The message only has the first ones
+                e.changes.drop(SHOWN_CHANGES).forEach { RunLog.add(changeText(it)) }
                 // The other one only comes for cards that were not there before
                 if (e.saved.isNotEmpty() && e.account.unclear.isNotEmpty()) {
                     messages.notify(ScriptNotify.UnclearCards(e.account.unclear.size))
@@ -376,6 +389,12 @@ class ScriptManager @Inject constructor(
                 messageBox.show(scriptExitedString, msg, e)
             }
 
+            is ForbiddenTapException -> {
+                val msg = context.getString(R.string.error_forbidden_tap)
+                messages.notify(msg)
+                messageBox.show(scriptExitedString, msg, e)
+            }
+
             is KnownException -> {
                 messages.notify(scriptExitedString)
 
@@ -444,6 +463,13 @@ class ScriptManager @Inject constructor(
         return (listOf(reason) + skills).joinToString("\n")
     }
 
+    /** Says what to do about it, if that is known. */
+    private fun unexpected(cause: Throwable?) = when (cause) {
+        is KnownException -> cause.reason.msg(context)
+        is ForbiddenTapException -> context.getString(R.string.error_forbidden_tap)
+        else -> context.getString(R.string.unexpected_error)
+    }
+
     private fun aiMessage(e: AiScript.ExitException): String {
         val result = when (val reason = e.reason) {
             AiScript.ExitReason.Won -> context.getString(R.string.ai_battle_won, e.turns)
@@ -455,6 +481,10 @@ class ScriptManager @Inject constructor(
             AiScript.ExitReason.Abort -> context.getString(R.string.script_exited)
 
             AiScript.ExitReason.NoSupport -> context.getString(R.string.ai_battle_no_support)
+
+            is AiScript.ExitReason.PartyTooSmall -> reason.number?.let {
+                context.getString(R.string.ai_battle_party_too_small, it)
+            } ?: context.getString(R.string.ai_battle_shown_party_too_small)
 
             AiScript.ExitReason.OutOfAp -> context.getString(
                 if (e.apples > 0) R.string.free_quests_out_of_apples else R.string.ai_story_out_of_ap,
@@ -482,7 +512,19 @@ class ScriptManager @Inject constructor(
 
             AiScript.ExitReason.TooManyDefeats -> context.getString(R.string.free_quests_too_many_defeats)
 
+            is AiScript.ExitReason.Repeated -> context.getString(R.string.farm_done, reason.times)
+
+            AiScript.ExitReason.NotRepeatable -> context.getString(R.string.farm_not_repeatable)
+
+            AiScript.ExitReason.NewCraftEssence -> context.getString(R.string.farm_new_ce)
+
+            AiScript.ExitReason.FirstReward -> context.getString(R.string.farm_first_reward)
+
             is AiScript.ExitReason.DailyDone -> dailyMessage(reason)
+
+            is AiScript.ExitReason.Rehearsed -> rehearsalMessage(reason)
+
+            AiScript.ExitReason.NotRehearsable -> context.getString(R.string.rehearsal_no_battle)
 
             is AiScript.ExitReason.NotReady -> context.getString(R.string.ai_battle_not_ready, reason.cause?.message)
 
@@ -491,11 +533,11 @@ class ScriptManager @Inject constructor(
 
             is AiScript.ExitReason.Unreadable -> context.getString(R.string.account_unreadable, reason.cause?.message)
 
-            is AiScript.ExitReason.Unexpected -> context.getString(R.string.unexpected_error)
+            is AiScript.ExitReason.Unexpected -> unexpected(reason.cause)
         }
         // Only the message for one battle has its turns in it already
         val total = context.getString(R.string.ai_battle_total, e.wins, e.turns)
-            .takeIf { e.turns > 0 && e.reason != AiScript.ExitReason.Won }
+            .takeIf { e.turns > 0 && e.reason != AiScript.ExitReason.Won && e.reason !is AiScript.ExitReason.Rehearsed }
         val apples = e.apples.takeIf { it > 0 }?.let { context.getString(R.string.free_quests_apples, it) }
         val rewards = e.rewards?.let {
             when {
@@ -507,18 +549,61 @@ class ScriptManager @Inject constructor(
         val fallback = e.fallbackTurns.takeIf { it > 0 }?.let { context.getString(R.string.ai_battle_fallback, it) }
         val story = e.storyBattle?.let { context.getString(R.string.ai_battle_story, it.name) }
 
+        val isRaise = preferences.scriptMode == ScriptModeEnum.AiRaise
         val comebacks = with(e.comebacks) {
             listOfNotNull(
-                context.getString(R.string.ai_story_comebacks, defeats, raises, dailyQuests).takeIf { defeats > 0 },
-                // Without a defeat it was for the servants themselves
+                context.getString(R.string.ai_story_comebacks, defeats, raises, dailyQuests)
+                    .takeIf { defeats > 0 || (raises > 0 && !isRaise) },
                 context.getString(R.string.raise_total, raises, dailyQuests)
-                    .takeIf { defeats == 0 && raises + dailyQuests > 0 },
+                    .takeIf { isRaise && defeats == 0 && raises + dailyQuests > 0 },
                 context.getString(R.string.ai_story_summons, summons, quartzSummons)
                     .takeIf { summons + quartzSummons > 0 },
             ).joinToString("\n").ifEmpty { null }
         }
 
         return listOfNotNull(story, result, total, apples, comebacks, rewards, fallback).joinToString("\n")
+    }
+
+    private fun rehearsalMessage(reason: AiScript.ExitReason.Rehearsed): String {
+        fun name(who: RehearsedStep.Who) = accountFiles.catalog.servants[who.number]?.name ?: who.name
+        fun on(target: RehearsedStep.Who?) = target?.let { " → ${name(it)}" }.orEmpty()
+
+        fun text(card: RehearsedStep.Card): String {
+            val kind = when {
+                card.isNp -> R.string.rehearsal_np
+                card.type == CardTypeEnum.Buster -> R.string.rehearsal_buster
+                card.type == CardTypeEnum.Arts -> R.string.rehearsal_arts
+                card.type == CardTypeEnum.Quick -> R.string.rehearsal_quick
+                else -> R.string.rehearsal_card
+            }.let(context::getString)
+
+            return card.who?.let { "$kind(${name(it)})" } ?: kind
+        }
+
+        val steps = reason.steps.mapIndexed { i, step ->
+            "${i + 1}. " + when (step) {
+                is RehearsedStep.Skill ->
+                    context.getString(R.string.rehearsal_skill, name(step.who), step.skill + 1) + on(step.target)
+
+                is RehearsedStep.MasterSkill ->
+                    context.getString(R.string.rehearsal_master_skill, step.skill + 1) + on(step.target)
+
+                is RehearsedStep.OrderChange ->
+                    context.getString(R.string.rehearsal_order, name(step.leaves), name(step.enters))
+
+                is RehearsedStep.Target -> context.getString(R.string.rehearsal_target, step.slot + 1)
+
+                is RehearsedStep.Attack -> step.cards.joinToString(", ", transform = ::text)
+            }
+        }
+        val isUnsure = reason.steps.any { it is RehearsedStep.Skill || it is RehearsedStep.MasterSkill }
+        val note = when {
+            reason.steps.lastOrNull() is RehearsedStep.OrderChange -> context.getString(R.string.rehearsal_until_order)
+            isUnsure -> context.getString(R.string.rehearsal_unsure)
+            else -> null
+        }
+
+        return (listOf(context.getString(R.string.rehearsal_done)) + steps + listOfNotNull(note)).joinToString("\n")
     }
 
     private fun dailyMessage(reason: AiScript.ExitReason.DailyDone): String {
@@ -560,14 +645,17 @@ class ScriptManager @Inject constructor(
 
             AiAccount.ExitReason.OtherServer -> context.getString(R.string.account_other_server)
 
-            AiAccount.ExitReason.OtherAccount -> context.getString(R.string.account_other_account)
+            AiAccount.ExitReason.OtherAccount -> context.getString(
+                R.string.account_other_account,
+                accountFiles.chosen.name,
+            )
 
             is AiAccount.ExitReason.ScreenLost ->
                 context.getString(R.string.ai_battle_screen_lost, reason.cause?.message)
 
             is AiAccount.ExitReason.Unreadable -> context.getString(R.string.account_unreadable, reason.cause?.message)
 
-            is AiAccount.ExitReason.Unexpected -> context.getString(R.string.unexpected_error)
+            is AiAccount.ExitReason.Unexpected -> unexpected(reason.cause)
         }
         val saved = e.saved.map {
             when (it) {
@@ -577,6 +665,9 @@ class ScriptManager @Inject constructor(
                     context.getString(R.string.account_ces, e.account.craftEssences.size)
 
                 AccountPart.Items -> context.getString(R.string.account_items, e.account.items.size)
+
+                AccountPart.MysticCodes ->
+                    context.getString(R.string.account_mystic_codes, e.account.mysticCodes.size)
             }
         }
         val unclear = e.account.unclear.size.takeIf { it > 0 && e.saved.isNotEmpty() }
@@ -584,7 +675,28 @@ class ScriptManager @Inject constructor(
         val at = context.getString(R.string.account_stopped_at, e.at)
             .takeIf { e.reason != AiAccount.ExitReason.Done && e.at.isNotEmpty() }
 
-        return (listOfNotNull(result, at) + saved + listOfNotNull(unclear)).joinToString("\n")
+        val changes = e.changes.take(SHOWN_CHANGES).map(::changeText)
+        val more = (e.changes.size - changes.size).takeIf { it > 0 }
+            ?.let { context.getString(R.string.account_more_changes, it) }
+
+        return (listOfNotNull(result, at) + saved + changes + listOfNotNull(more, unclear)).joinToString("\n")
+    }
+
+    /** "+ Merlin", or "Merlin: Level 80 → 90, NP 1 → 2" */
+    private fun changeText(change: ServantChange): String {
+        val name = accountFiles.catalog.servants[change.now.number]?.name ?: "No.${change.now.number}"
+        if (change.before == null) return "+ $name"
+        val steps = change.steps.joinToString { (kind, before, now) ->
+            val what = when (kind) {
+                ServantChange.Kind.Level -> R.string.account_change_level
+                ServantChange.Kind.Np -> R.string.account_change_np
+                ServantChange.Kind.Skills -> R.string.account_change_skills
+                ServantChange.Kind.Appends -> R.string.account_change_appends
+            }
+            "${context.getString(what)} $before → $now"
+        }
+
+        return "$name: $steps"
     }
 
     private fun partyMessage(e: AiParty.ExitException): String {
@@ -614,7 +726,7 @@ class ScriptManager @Inject constructor(
 
             is AiParty.ExitReason.ScreenLost -> context.getString(R.string.ai_battle_screen_lost, reason.cause?.message)
 
-            is AiParty.ExitReason.Unexpected -> context.getString(R.string.unexpected_error)
+            is AiParty.ExitReason.Unexpected -> unexpected(reason.cause)
         }
 
         return listOf(problem, context.getString(R.string.party_unchanged)).joinToString("\n")
@@ -622,20 +734,39 @@ class ScriptManager @Inject constructor(
 
     private fun getEntryPoint(entryPoint: ScriptEntryPoint): EntryPoint = when (preferences.scriptMode) {
         ScriptModeEnum.Battle -> entryPoint.battle()
-        ScriptModeEnum.AiBattle -> entryPoint.aiBattle()
+
+        ScriptModeEnum.AiBattle -> if (preferences.battleTimes == 1 || preferences.isRehearsal) {
+            entryPoint.aiBattle()
+        } else {
+            entryPoint.aiFarm()
+        }
+
         ScriptModeEnum.AiStory -> entryPoint.aiStory()
+
         ScriptModeEnum.AiFreeQuests -> entryPoint.aiFreeQuests()
+
         ScriptModeEnum.AiRaise -> entryPoint.aiRaise()
+
         ScriptModeEnum.AiInterludes -> entryPoint.aiInterludes()
+
         ScriptModeEnum.AiDaily -> entryPoint.aiDaily()
+
         ScriptModeEnum.AiAccount -> entryPoint.aiAccount()
+
         ScriptModeEnum.AiParty -> entryPoint.aiParty()
+
         ScriptModeEnum.FP -> entryPoint.fp()
+
         ScriptModeEnum.Lottery -> entryPoint.lottery()
+
         ScriptModeEnum.PresentBox -> entryPoint.giftBox()
+
         ScriptModeEnum.SupportImageMaker -> entryPoint.supportImageMaker()
+
         ScriptModeEnum.ServantLevel -> entryPoint.servantLevel()
+
         ScriptModeEnum.Skill -> entryPoint.skill()
+
         ScriptModeEnum.CraftEssence -> entryPoint.craftEssence()
     }
 
@@ -823,6 +954,7 @@ class ScriptManager @Inject constructor(
             runEntryPoint(
                 screenshotService = screenshotService,
                 entryPointProvider = { getEntryPoint(hiltEntryPoint) },
+                lostScreen = hiltEntryPoint.lostScreen(),
             )
         }
 
@@ -839,7 +971,11 @@ class ScriptManager @Inject constructor(
         }
     }
 
-    private suspend fun runEntryPoint(screenshotService: ScreenshotService, entryPointProvider: () -> EntryPoint) {
+    private suspend fun runEntryPoint(
+        screenshotService: ScreenshotService,
+        entryPointProvider: () -> EntryPoint,
+        lostScreen: LostScreen,
+    ) {
         if (scriptState !is ScriptState.Stopped) {
             return
         }
@@ -866,13 +1002,17 @@ class ScriptManager @Inject constructor(
             scriptExitListener = {
                 // Runs on the script's thread once it stopped using the resources, and also when
                 // the service's scope was already canceled
+                lostScreen.keep(it)
                 releaseRunResources()
                 onScriptExit(it)
             }
         }
 
         scriptState = ScriptState.Started(entryPoint, recording)
+        accountFiles.isRunning = true
         accountFiles.isReading = entryPoint is AiAccount
+        // It may change what the account has
+        if (entryPoint !is AiAccount) accountFiles.memory.clear()
         mock.isPutting = entryPoint is AiParty
         uiStateHolder.uiState = ScriptRunnerUIState.Running
 
@@ -923,5 +1063,10 @@ class ScriptManager @Inject constructor(
         if (status is AutoBattle.ExitException) {
             scope.launch { showBattleExit(service, status) }
         }
+    }
+
+    private companion object {
+        /** How many servants the message after a scan names */
+        const val SHOWN_CHANGES = 8
     }
 }

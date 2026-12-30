@@ -18,7 +18,7 @@ from harness.client import BridgeClient
 from harness.daily_quests import Quest
 from harness.config import BridgeConfig, load_config
 from harness.formation import open_party_slot, select_mystic_code, switch_party_preset
-from harness.party_setup import Member
+from harness.party_plan import Member
 from harness.geometry import Geometry, Point
 from harness.locations import Locations
 from harness.mcp_server import McpServer
@@ -467,7 +467,7 @@ def test_scan_account(tmp_path, monkeypatch):
         raise ScanError("one card is missing")
 
     monkeypatch.setattr(tools, "scan_into_roster", scan)
-    assert data(box(dry_run=True, roster_path=str(file)).scan_account())["parts"] == ["servants", "ces", "resources"] and not asked
+    assert data(box(dry_run=True, roster_path=str(file)).scan_account())["parts"] == ["servants", "ces", "resources", "mystic_codes"] and not asked
     t = box(FakeWorld(mode="menu"), roster_path=str(file))
     assert "missing" in error(t.scan_account(parts=["resources", "ces"]))
     assert asked == [(file, "GuardedDevice", ("ces", "resources"))]
