@@ -127,6 +127,15 @@ class UnclearCardsTest {
         assertEquals(now.servants + usual(9), account.withOpened(cards, byNp, isWhole = false).servants)
     }
 
+    /** Nobody opens them, so the user is the only one who knows. */
+    @Test
+    fun `what the user said about a servant at level 1 stays`() {
+        val raised = OwnedServant(5, 1, 80, 3, listOf(6, 4, 1), listOf(3), details = ServantDetails(1000))
+        val now = Account(listOf(raised)).withOpened(listOf(listOf(card(5, 1, 80))), listOf(listOf(card(5, 3, 5))))
+
+        assertEquals(listOf(raised), now.servants)
+    }
+
     @Test
     fun `another list tells who it is`() {
         // The text over the portrait hides much of it in the list of skills

@@ -64,7 +64,7 @@ class DetailReader(private val menus: MenuFinder, label: Pixels, digits: Map<Str
                 val glyph = glyphAt(picture, middle, y) ?: break
                 if (glyph == SLASH) {
                     return seen.takeIf { it.isNotEmpty() && (it.size == 4) == hasComma }
-                        ?.joinToString("")?.toInt()?.takeIf { it <= MOST_FOUS }
+                        ?.joinToString("")?.toInt()?.takeIf { it <= ServantDetails.MOST_FOUS }
                 }
                 seen += glyph
                 middle += DIGIT_PITCH + if (hasComma && seen.size == 1) COMMA else 0.0
@@ -228,7 +228,6 @@ class DetailReader(private val menus: MenuFinder, label: Pixels, digits: Map<Str
         const val DIGIT_PITCH = 21.15
         const val COMMA = 6.6
         const val SLASH = 10
-        const val MOST_FOUS = 2000
         const val SLACK = 3
 
         // Right ones scored 0.93 or more, others at least 0.15 less

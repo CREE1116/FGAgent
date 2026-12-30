@@ -108,6 +108,19 @@ class AndroidAccountFiles @Inject constructor(
         return true
     }
 
+    /**
+     * What the user says about something that was read.
+     *
+     * @return `false` if something needs the account as it is right now
+     */
+    @Synchronized
+    fun correct(change: (Account) -> Account): Boolean {
+        if (isRunning || isReading) return false
+        keep(change(account()))
+
+        return true
+    }
+
     private fun keep(account: Account) {
         val new = looks.save(account)
         write(if (new.isStrongerThan(account())) new.copy(isPartyOutdated = true) else new)

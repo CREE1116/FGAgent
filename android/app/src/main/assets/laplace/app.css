@@ -252,6 +252,7 @@ button.card:active { transform: scale(.96); }
 .doubts .art { flex: none; width: 60px; } .doubts .art .class-icon { width: 26px; height: 26px; } .doubts .art .stars { --star: 7px; }
 .who .look { width: 92px; }
 .level { flex: none; display: flex; align-items: center; }
+.fou .stepper input { width: 3em; }
 .level select, .levels select { height: 44px; padding: 0 4px; border: 0; border-bottom: 1px solid #9fb4c6; background: none; font: 700 17px/1 var(--roman); color: var(--ink); }
 .levels { display: flex; gap: 8px; min-width: 0; }
 .levels select { appearance: none; flex: 1 1 0; width: 0; max-width: 72px; border: 1px solid #9fb4c6; text-align: center; text-align-last: center; font-size: 16px; }

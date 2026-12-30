@@ -96,7 +96,7 @@ class AccountPage(private val catalog: Catalog, private val values: Set<AccountV
                 }
             }
         }
-        putNames("left_out", AccountValue.inLists - values)
+        putNames("left_out", AccountValue.inLists + AccountValue.inDetails - AccountValue.CommandCodes - values)
         put("updatable", account.isComplete(values))
         put("updated", account.readAt.values.maxOrNull())
     }
@@ -125,13 +125,15 @@ class AccountPage(private val catalog: Catalog, private val values: Set<AccountV
         }
     }
 
-    /** Those of the lists, as they are called above */
+    /** As they are called above. The page only shows the command codes. */
     private fun JsonObjectBuilder.putNames(name: String, values: Set<AccountValue>) {
         if (values.isEmpty()) return
         putJsonArray(name) {
             if (AccountValue.NpLevels in values) add(JsonPrimitive("np_level"))
             if (AccountValue.Skills in values) add(JsonPrimitive("skill_levels"))
             if (AccountValue.AppendSkills in values) add(JsonPrimitive("append_skills"))
+            if (AccountValue.Fous in values) add(JsonPrimitive("fous"))
+            if (AccountValue.RankUps in values) add(JsonPrimitive("upgrades"))
         }
     }
 

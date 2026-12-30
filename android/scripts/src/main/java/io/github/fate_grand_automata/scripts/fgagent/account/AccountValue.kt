@@ -84,7 +84,7 @@ fun OwnedServant.keeping(before: OwnedServant?, values: Set<AccountValue>): Owne
 }
 
 /** The same for the details */
-internal fun ServantDetails.keeping(before: ServantDetails?, values: Set<AccountValue>): ServantDetails {
+fun ServantDetails.keeping(before: ServantDetails?, values: Set<AccountValue>): ServantDetails {
     val old = before ?: ServantDetails()
     val hasFous = AccountValue.Fous in values
     val hasRankUps = AccountValue.RankUps in values

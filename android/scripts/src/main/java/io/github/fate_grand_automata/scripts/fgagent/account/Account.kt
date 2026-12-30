@@ -56,7 +56,12 @@ data class ServantDetails(
     val npUpgrades: Int = 0,
     val codes: List<Int> = emptyList(),
     val unread: Set<AccountValue> = emptySet(),
-)
+) {
+    companion object {
+        /** Of [fouHp] and of [fouAtk] */
+        const val MOST_FOUS = 2000
+    }
+}
 
 /**
  * All copies of a Craft Essence.

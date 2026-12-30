@@ -143,6 +143,9 @@ class LaplaceApi @Inject constructor(
 
             "card" -> answerCard(body ?: throw LaplaceException("카드를 다시 골라 주세요"))
 
+            // The user says that a servant is different from what was read
+            "servant" -> correct(body ?: throw LaplaceException("서번트를 다시 골라 주세요"))
+
             // The button over the game reads it, because it needs the screen
             "scan" -> {
                 val scan =
@@ -216,6 +219,12 @@ class LaplaceApi @Inject constructor(
         val answer = CardAnswer(accounts.catalog, body, accounts.values)
         if (!accounts.answer(part(body), body.text("guess").toIntOrNull() ?: 0, answer::about)) {
             throw LaplaceException("이미 정리된 카드입니다")
+        }
+    }
+
+    private fun correct(body: JsonObject) {
+        if (!accounts.correct(CardAnswer(accounts.catalog, body, accounts.values)::correct)) {
+            throw LaplaceException("라플라스가 게임에서 하는 일이 끝난 뒤에 해 주세요")
         }
     }
 

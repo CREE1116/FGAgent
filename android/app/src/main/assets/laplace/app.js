@@ -166,6 +166,8 @@ function openSheet(title, ...content) {
   title.id = "sheet-title";
   // Older browsers complain if one sheet follows another
   if (!sheet.open) sheet.showModal();
+  // It goes to the first button, which can be far below on a wide screen
+  sheet.firstChild.scrollTop = 0;
 }
 sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); });
 
@@ -397,7 +399,8 @@ const SKILL = (levels, locked = []) => levels?.map((n, i) => (locked.includes(i 
 /** Those of the account that the mock battle can't use. On a phone it takes a while until that is known. */
 const unusable = once("mock/unknown"), battles = once("mock/battles");
 
-function servantSheet(s) {
+/** `correct`: opens the sheet to change what was read */
+function servantSheet(s, correct) {
   const title = h("h2", {}, s.name), known = (name, text) => (s.unread?.includes(name) ? "안 읽음" : text);
   const about = facts([
       ["레벨", s.level && (s.max_level ? `${s.level} / ${s.max_level}` : s.level)],
@@ -410,7 +413,8 @@ function servantSheet(s) {
       ["보유 수", s.cards > 1 && `${s.cards}기`],
       ["다른 장", s.others?.length > 0 && s.others.map((o) => `Lv.${o.level} 보구 ${o.np_level} 스킬 ${o.skill_levels.join("/")}`).join(", ")],
     ]);
-  openSheet(title, h("div", { class: "who" }, servantArt(s), h("div", {}, title, h("p", {}, className(s.class)), stars(s.rarity))), about);
+  openSheet(title, h("div", { class: "who" }, servantArt(s), h("div", {}, title, h("p", {}, className(s.class)), stars(s.rarity))), about,
+    correct && h("div", { class: "pair" }, h("button", { type: "button", class: "small quiet", onclick: correct }, "고치기")));
   unusable.get().then(({ servants }) => {
     if (servants.includes(s.collection_no)) about.append(h("dt", {}, "모의전"), h("dd", {}, "아직 쓸 수 없습니다"));
   }, () => {});
@@ -472,6 +476,57 @@ function unclearCards(account, reload) {
     h("p", { class: "hint" }, "확실하지 않아 빼고 저장한 카드입니다. 왼쪽이 게임에 나온 모습입니다"), h("ul", { class: "doubts" }, cards.map(row)));
 }
 
+const valueRow = (part, name, lost, input) => h("div", { class: "row stack" },
+  what(VALUES[part][name], lost.includes(name) && h("span", { class: "wrong" }, "못 읽었습니다. 게임에서 보고 골라 주세요")), input);
+
+/** One of the numbers from 0 to `most`, which is written into the list `values[name]`. `none`: what 0 means */
+const picks = (values, name, labels, most, none) => h("div", { class: "levels" }, values[name].map((now, i) => h("select", { "aria-label": labels[i],
+  onchange: (e) => { values[name] = values[name].with(i, Number(e.target.value)); } },
+Array.from({ length: most + 1 }, (_, n) => h("option", { value: n, selected: n === now }, n || none)))));
+
+/** What the lists of the game say about a servant. A change goes into `values`. `lost`: what could not be read */
+function servantRows(rarity, values, account, lost = []) {
+  const most = h("select", { "aria-label": "최대 레벨", onchange: () => { values.max_level = Number(most.value); showLevel(); } },
+    [...new Set([...highestLevels(rarity), values.max_level])].sort((a, b) => a - b).map((n) => h("option", { value: n, selected: n === values.max_level }, `/ ${n}`)));
+  const level = h("span", { class: "level" });
+  const showLevel = () => {
+    values.level = Math.min(values.level, values.max_level);
+    level.replaceChildren(stepper({ value: values.level, min: 1, max: values.max_level, label: "레벨", onchange: (n) => { values.level = n; } }), most);
+  };
+  showLevel();
+  const isRead = (name) => !account.left_out?.includes(name);
+  return [h("div", { class: "row" }, what("레벨", lost.includes("level") && h("span", { class: "wrong" }, "못 읽었습니다")), level),
+    isRead("np_level") && valueRow("servants", "np_level", lost, chips({ label: "보구", picked: values.np_level, options: [1, 2, 3, 4, 5].map((n) => ({ value: n, label: `${n}` })), onpick: (n) => { values.np_level = n; } })),
+    ...["skill_levels", "append_skills"].filter(isRead).map((name) => valueRow("servants", name, lost,
+      picks(values, name, values[name].map((_, i) => `${VALUES.servants[name]} ${i + 1}`), 10, "잠김")))].filter(Boolean);
+}
+
+/** To correct a servant of the account. What only the game knows, like the command codes, stays as it is. */
+function correctSheet(s, account, reload) {
+  const title = h("h2", {}, s.name), isRead = (name) => !account.left_out?.includes(name);
+  const values = { level: s.level, max_level: s.max_level, np_level: s.np_level, append_skills: s.append_skills,
+    skill_levels: s.skill_levels.map((n, i) => (s.locked_skills.includes(i + 1) ? 0 : n)),
+    fou_hp: s.fou_hp ?? 0, fou_atk: s.fou_atk ?? 0, upgrades: [...(s.skill_upgrades ?? [0, 0, 0]), s.np_upgrades ?? 0] };
+  // A golden Fou adds 20
+  const fou = (name, label) => h("div", { class: "row fou" }, what(label), stepper({ value: values[name], max: 2000, step: 20, label, onchange: (n) => { values[name] = n; } }));
+  const save = async () => {
+    const { upgrades, ...said } = values;
+    await api("servant", { ...said, number: s.collection_no, skill_upgrades: upgrades.slice(0, 3), np_upgrades: upgrades[3] });
+    say("저장했습니다");
+    const at = scrollY;
+    await reload();
+    scrollTo(0, at);
+  };
+  openSheet(title, h("div", { class: "who" }, servantArt(s), h("div", {}, title, h("p", {}, className(s.class)), stars(s.rarity))),
+    h("p", { class: "hint" }, "앱에 저장한 정보만 바뀝니다. 다음에 계정을 읽을 때는 게임에서 읽은 값이 우선합니다"),
+    ...servantRows(s.rarity, values, account),
+    ...(isRead("fous") ? [fou("fou_hp", "포우 HP"), fou("fou_atk", "포우 ATK")] : []),
+    isRead("upgrades") && h("div", { class: "row stack" }, what("강화 퀘스트", "깬 횟수입니다. 차례로 스킬 1, 스킬 2, 스킬 3, 보구"),
+      picks(values, "upgrades", ["스킬 1 강화 횟수", "스킬 2 강화 횟수", "스킬 3 강화 횟수", "보구 강화 횟수"], 4, "0")),
+    h("div", { class: "pair" }, h("button", { type: "button", class: "small", onclick: attempt(save) }, "저장"),
+      h("button", { type: "button", class: "small quiet", onclick: () => servantSheet(s, () => correctSheet(s, account, reload)) }, "그만두기")));
+}
+
 /** To say which card it is and what it has. What was read is filled in already. */
 async function cardSheet(card, account, reload) {
   const isCe = card.part === "ces", title = h("h2", {}), body = h("div"), lost = missing(card);
@@ -485,11 +540,6 @@ async function cardSheet(card, account, reload) {
     const usual = isCe ? { limit_breaks: 0, level: 1 } : { level: 1, max_level: highestLevels(chosen.rarity)[0], np_level: 1, skill_levels: [1, 0, 0], append_skills: [0, 0, 0, 0, 0] };
     values = Object.fromEntries(Object.keys(VALUES[card.part]).map((k) => [k, card[k] ?? other?.[k] ?? shown?.[k] ?? usual[k]]));
   }
-
-  const row = (name, input) => h("div", { class: "row stack" }, what(VALUES[card.part][name], lost.includes(name) && h("span", { class: "wrong" }, "못 읽었습니다. 게임에서 보고 골라 주세요")), input);
-  const levels = (name, first) => h("div", { class: "levels" }, values[name].map((now, i) => h("select", { "aria-label": `${VALUES.servants[name]} ${i + 1}`,
-    onchange: (e) => { values[name] = values[name].with(i, Number(e.target.value)); } },
-  Array.from({ length: 11 - first }, (_, n) => n + first).map((n) => h("option", { value: n, selected: n === now }, n || "잠김")))));
 
   const leaveOut = () => h("button", { type: "button", class: "small quiet", onclick: attempt(() => answerCard(card, { number: null }, reload)) }, "이 카드 빼기");
 
@@ -506,20 +556,10 @@ async function cardSheet(card, account, reload) {
         level.replaceChildren(stepper({ value: values.level, min: 1, max: most(), label: "레벨", onchange: (n) => { values.level = n; } }));
       };
       showLevel();
-      parts.push(row("limit_breaks", chips({ label: "한계돌파", picked: values.limit_breaks, options: [0, 1, 2, 3, 4].map((n) => ({ value: n, label: n === 4 ? "풀돌" : `${n}돌` })),
+      parts.push(valueRow("ces", "limit_breaks", lost, chips({ label: "한계돌파", picked: values.limit_breaks, options: [0, 1, 2, 3, 4].map((n) => ({ value: n, label: n === 4 ? "풀돌" : `${n}돌` })),
         onpick: (n) => { values.limit_breaks = n; showLevel(); } })), h("div", { class: "row" }, what("레벨"), level));
     } else {
-      const most = h("select", { "aria-label": "최대 레벨", onchange: () => { values.max_level = Number(most.value); showLevel(); } },
-        [...new Set([...highestLevels(chosen.rarity), values.max_level])].sort((a, b) => a - b).map((n) => h("option", { value: n, selected: n === values.max_level }, `/ ${n}`)));
-      const level = h("span", { class: "level" });
-      const showLevel = () => {
-        values.level = Math.min(values.level, values.max_level);
-        level.replaceChildren(stepper({ value: values.level, min: 1, max: values.max_level, label: "레벨", onchange: (n) => { values.level = n; } }), most);
-      };
-      showLevel();
-      parts.push(h("div", { class: "row" }, what("레벨", lost.includes("level") && h("span", { class: "wrong" }, "못 읽었습니다")), level),
-        !account.left_out?.includes("np_level") && row("np_level", chips({ label: "보구", picked: values.np_level, options: [1, 2, 3, 4, 5].map((n) => ({ value: n, label: `${n}` })), onpick: (n) => { values.np_level = n; } })),
-        ...["skill_levels", "append_skills"].filter((name) => !account.left_out?.includes(name)).map((name) => row(name, levels(name, 0))));
+      parts.push(...servantRows(chosen.rarity, values, account, lost));
     }
     parts.push(h("div", { class: "pair" }, h("button", { type: "button", class: "small", onclick: attempt(() => answerCard(card, { ...values, number: chosen.collection_no }, reload)) }, "저장"),
       leaveOut()));
@@ -662,7 +702,7 @@ async function accountScreen(view) {
       .map(([, i]) => i);
     const kind = { all: "", extra: "엑스트라 " }[seen.cls] ?? `${CLASSES[seen.cls]} `;
     found.textContent = plain ? `${number(items.length)}종` : isCe() ? `${number(items.length)}종 ${number(items.reduce((n, c) => n + c.copies, 0))}장` : `${kind}${number(items.length)}기`;
-    fillSlowly(list, items, (i) => h("li", {}, plain ? itemCard(i) : h("button", { type: "button", class: "card", title: i.name, onclick: () => (isCe() ? ceSheet(i) : servantSheet(i)),
+    fillSlowly(list, items, (i) => h("li", {}, plain ? itemCard(i) : h("button", { type: "button", class: "card", title: i.name, onclick: () => (isCe() ? ceSheet(i) : servantSheet(i, phone && (() => correctSheet(i, account, open)))),
       "aria-label": isCe() ? null : `${i.name}, 레벨 ${i.level ?? "모름"}` },
     isCe() ? [art(i, i.limit_breaks === 4 ? "풀돌" : `${i.limit_breaks}돌`), h("span", { class: "name" }, i.name)] : servantArt(i))));
     if (!items.length) list.replaceChildren(h("li", { class: "empty", style: "grid-column: 1 / -1" }, account[seen.kind].length ? "고른 조건에 맞는 것이 없습니다" : "아직 읽어 오지 않았습니다. 계정 스캔을 하면 채워집니다"));
