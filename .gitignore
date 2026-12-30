@@ -50,4 +50,4 @@ harness/assets/samples/*.png
 harness/assets/samples/*.jpg
 
 # Quests for the training with Chaldeas (python -m laplace.stages)
-data/chaldeas_pool*/
+data/chaldeas_*/

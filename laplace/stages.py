@@ -38,7 +38,7 @@ from . import accounts
 
 GAME = Path(ce.__file__).resolve().parent / "data"
 FOLDER = Path(__file__).resolve().parents[1] / "data" / "chaldeas_pool"
-VERSION = 1  # goes up when the pool has to be made again
+VERSION = 2  # goes up when the pool has to be made again
 KINDS = {"story": 0.6, "scaled": 0.2, "made": 0.2}  # how often each comes up
 VARIANTS = 400  # of scaled and of made ones
 FIRST_VARIANT = 990_000_000  # quest ids above those of the game
@@ -199,6 +199,10 @@ def build(folder: Path = FOLDER, seed: int = 0) -> None:
     number = _link_game_data(new)
     (new / f"questPhases.{number}.json").write_text(json.dumps([q for q, _ in quests], ensure_ascii=False), encoding="utf-8")
     np.savez_compressed(new / "waves.npz", waves=waves)
+    book = ce.SkillBook(GAME, GAME / "atlas")
+    book.add([q for q, _ in quests])  # some enemies have skills of their own
+    tables = {kind: book.table(kind) for kind in ("skill", "np")}
+    np.savez_compressed(new / "book.npz", **{f"{kind}_{k}": getattr(t, k) for kind, t in tables.items() for k in ("ids", "effects")})
     (new / "stages.json").write_text(json.dumps({"version": VERSION, "unit": ce.UNIT, "stages": [asdict(d) for _, d in quests]}), encoding="utf-8")
     shutil.rmtree(folder, ignore_errors=True)  # only links and what this has made
     new.rename(folder)

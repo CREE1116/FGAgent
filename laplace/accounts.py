@@ -128,6 +128,11 @@ def make_servant(id: int, level: int, limit: int, skill_levels: Sequence[int], n
             "commandCodeIds": list(codes)}
 
 
+def servants() -> dict[int, dict[str, Any]]:
+    """Of the Korean server, by id"""
+    return _data()["servants"]
+
+
 def command_codes() -> dict[int, dict[str, Any]]:
     """The command codes of the Korean server by id"""
     return _data()["codes"]

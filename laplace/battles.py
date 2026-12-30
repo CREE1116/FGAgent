@@ -25,16 +25,35 @@ from typing import Any
 import numpy as np
 
 import chaldeas as ce
-from sheba.deck_builder import battle_score
 
 from . import accounts
 from .stages import PLACES, WAVES, Pool, Stage
 
 MAX_TURNS = 30
-FULL_SCORE = 140.0  # of battle_score
+FULL_SCORE = 200.0
+SPELL_PENALTY = 40.0  # per command spell used on a won battle (still > loss max 4)
+MIN_WIN_SCORE = 40.0
 FRIENDS = 3  # to choose from
+
+
+def chaldeas_score(win: bool, turns: int, n_waves: int, prog: float, spells_used: int = 0) -> float:
+    """Normalized [0, 1] battle score:
+    - Loss: ~0 (tiny 0..0.02 HP-progress tie-breaker only so 4-loss boss groups still give GRPO signal)
+    - Win: 100 base + 80 * (waves/turns) speed bonus + 20 perfect N-wave N-turn bonus (max 200 -> 1.00)
+      e.g. 3-wave: 3T=1.00, 4T=0.80, 6T=0.70, 8T=0.65, 15T=0.58
+    - No survivor penalty (Arash / Chen Gong / Habetrot self-sacrifice is 0 penalty)
+    - Heavy command-spell penalty (-40 per spell, floored at 40 -> 0.20)
+    """
+    if not win:
+        return (4.0 * prog) / FULL_SCORE
+    raw = 100.0 + 80.0 * min(n_waves / max(turns, 1), 1.0) + 20.0 * (turns <= n_waves)
+    if spells_used > 0:
+        raw = max(MIN_WIN_SCORE, raw - SPELL_PENALTY * spells_used)
+    return raw / FULL_SCORE
 TARGETS = slice(450, 456)  # the actions that only point at another enemy
 PARTIES = {"rule": 0.5, "random": 0.5}
+SPELLS = slice(444, 450)
+SPELL_ODDS = 0.2  # in how many battles command spells may be used. A day brings only one, so nobody has them every time
 
 
 @dataclass(frozen=True)
@@ -90,6 +109,12 @@ def hand_codes(obs: np.ndarray, codes: np.ndarray) -> np.ndarray:
     return np.where(known[..., None], codes[rows, place.clip(0, codes.shape[1] - 1), hand["card"].clip(0, 4)], 0)
 
 
+def hide_spells(obs: np.ndarray, mask: np.ndarray, may: np.ndarray) -> None:
+    """Battles that may not use command spells look as if none were left."""
+    mask[~may, SPELLS] = 0
+    ce.view(obs)["spells"][~may] = 0
+
+
 def progress(state: dict[str, Any], stage: Stage) -> float:
     """The share of the HP of all enemies, with all their bars, that is gone in a battle that was not won."""
     wave = state["wave"] - 1
@@ -112,6 +137,7 @@ class Battles:
         self.codes = np.zeros((n, accounts.PARTY, accounts.CARDS, 2), np.int32)
         self.later = np.zeros((n, WAVES, PLACES, ce.UNIT), np.int32)
         self._wave = np.zeros(n, np.int32)
+        self.spells = np.zeros(n, bool)
         self._begin(np.arange(n))
 
     def __len__(self) -> int:
@@ -121,6 +147,7 @@ class Battles:
         """Puts new battles at these places."""
         for i in which:
             start = self.starts[i] = self.sampler(self._rng)
+            self.spells[i] = self._rng.random() < SPELL_ODDS
             self.codes[i] = 0
             for place, servant in enumerate(start.team):
                 for card, code in enumerate((servant or {}).get("commandCodeIds", ())):
@@ -139,6 +166,7 @@ class Battles:
         obs, mask = np.empty((len(which), ce.OBS), np.int32), np.empty((len(which), ce.ACTIONS), np.uint8)
         ce._lib.ce_step(pointers.ctypes.data, len(which), actions.ctypes.data, None, results.ctypes.data, obs.ctypes.data,
                         mask.ctypes.data, self.threads)
+        hide_spells(obs, mask, self.spells[which])
         self.obs[which], self.mask[which] = obs, mask
         for n in np.flatnonzero(results < 0)[:1]:
             self.battles[which[n]].clone().play(int(actions[n]))  # raises with the reason
@@ -173,5 +201,7 @@ class Battles:
         turns = min(state["total"], self.max_turns)
         survivors = sum(bool(s) and s["hp"] > 0 for s in (*state["allies"], *state["backupAllies"]))
         done = 1.0 if won else progress(state, start.stage)
-        score = battle_score(won, turns, survivors, len(start.stage.hp), done) / FULL_SCORE
+        spells_left = int(ce.view(self.obs[i:i + 1])["spells"][0])
+        spells_used = max(0, 3 - spells_left) if self.spells[i] else 0
+        score = chaldeas_score(won, turns, len(start.stage.hp), done, spells_used)
         return End(i, start, won, turns, survivors, done, score)
