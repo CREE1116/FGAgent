@@ -1,6 +1,8 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
+import io.github.fate_grand_automata.scripts.ai.Buff
 import io.github.fate_grand_automata.scripts.ai.BuffKind
+import io.github.fate_grand_automata.scripts.ai.EnemyCast
 import io.github.fate_grand_automata.scripts.ai.ServantTables
 import io.github.fate_grand_automata.scripts.fgagent.FakeBattle.Companion.hand
 import io.github.fate_grand_automata.scripts.hud.BattleHud
@@ -122,6 +124,25 @@ class BattleMemoryTest {
             memory.enemies(null, 8_000, 500).first,
         )
         assertEquals(1 to 2, memory.slotOfEnemy(0) to memory.slotOfEnemy(1))
+    }
+
+    @Test
+    fun whatEnemiesCanLeaveOnWhom() {
+        fun cast(to: EnemyCast.To, kind: BuffKind) = EnemyCast(to, Buff(kind, 0.2, turns = 3.0))
+        val boss = BattleSetup.Enemy(
+            className = "ruler",
+            maxHp = 9_000,
+            casts = listOf(cast(EnemyCast.To.SELF, BuffKind.ATK_UP), cast(EnemyCast.To.FOES, BuffKind.DEF_DOWN)),
+        )
+        val guard = boss.copy(maxHp = 500, casts = listOf(cast(EnemyCast.To.ALLIES, BuffKind.DEF_UP)))
+        val battle = StoryBattle("1/1", "Boss", emptySet(), listOf(StoryBattle.Wave(mapOf(0 to boss, 1 to guard))))
+        val memory = memory(listed, story = StoryFinder(listOf(battle)))
+        memory.enemies(9_000, 500, null)
+
+        fun kinds(isEnemy: Boolean, position: Int) = memory.castsOn(isEnemy, position).map { it.kind }
+        assertEquals(listOf(BuffKind.ATK_UP, BuffKind.DEF_UP), kinds(isEnemy = true, 0))
+        assertEquals(listOf(BuffKind.DEF_UP), kinds(isEnemy = true, 1))
+        assertEquals(listOf(BuffKind.DEF_DOWN), kinds(isEnemy = false, 0))
     }
 
     @Test

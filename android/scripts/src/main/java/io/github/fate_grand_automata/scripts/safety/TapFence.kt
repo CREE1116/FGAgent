@@ -136,11 +136,13 @@ class TapFence @Inject constructor(
 class FencedClicker @Inject constructor(
     private val real: RealClicker,
     private val fence: TapFence,
+    private val rehearsal: RehearsalFence,
     private val exitManager: ExitManager,
 ) : Clicker {
     override fun invoke(location: Location, times: Int) {
         // The player may have done something during a pause
         exitManager.checkExitRequested()
+        rehearsal.checkTap(location)
         fence.check(location)
         real(location, times)
     }
@@ -149,6 +151,7 @@ class FencedClicker @Inject constructor(
 class FencedSwiper @Inject constructor(
     private val real: RealSwiper,
     private val fence: TapFence,
+    private val rehearsal: RehearsalFence,
     private val exitManager: ExitManager,
 ) : Swiper {
     override fun invoke(start: Location, end: Location) {
@@ -163,12 +166,14 @@ class FencedSwiper @Inject constructor(
 
     override fun hold(location: Location) {
         exitManager.checkExitRequested()
+        rehearsal.checkHold(location)
         fence.check(location)
         real.hold(location)
     }
 
     private fun check(start: Location, stop: Location) {
         exitManager.checkExitRequested()
+        rehearsal.checkSwipe(start)
         // The game takes it for a tap
         if (abs(stop.x - start.x) + abs(stop.y - start.y) < SHORT) {
             fence.check(start, stop)

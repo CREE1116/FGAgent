@@ -86,6 +86,26 @@ class BuffIconReaderTest {
         }
     }
 
+    /** As it was in a battle: rays around the icon of another buff, less bright than in the picture, so that one fits better. */
+    @Test
+    fun `an icon with something around it is not the one without`() {
+        val (rays, without) = listOf("OVERCHARGE_UP-336", "NP_DMG_UP-310")
+        for (isWide in listOf(false, true)) {
+            val area = BuffSamples.layout(isWide).allyBuff(1, 1)
+            for (name in listOf(rays, without)) {
+                val screen = BuffSamples.Canvas(isWide, 60..70).run {
+                    fun draw(name: String, brightness: Double) =
+                        icon(BuffSamples.icons.getValue(name), area.x / 2, area.y / 2, area.width / 2, brightness)
+                    draw(name, 0.85)
+                    draw(without, 1.0)
+                    screen
+                }
+
+                assertEquals(BuffSamples.buff(name), reader.at(screen, area.x / 2, area.y / 2, area.width / 2))
+            }
+        }
+    }
+
     /** What is behind the row may be as yellow as the icon of a golden cup. */
     @Test
     fun `a plain color is no icon`() {

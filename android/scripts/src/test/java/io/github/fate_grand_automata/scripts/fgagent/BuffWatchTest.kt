@@ -9,6 +9,7 @@ import io.github.fate_grand_automata.scripts.ai.BuffKind.ATK_UP
 import io.github.fate_grand_automata.scripts.ai.BuffKind.DEF_DOWN
 import io.github.fate_grand_automata.scripts.ai.BuffKind.EVADE
 import io.github.fate_grand_automata.scripts.ai.BuffKind.OTHER
+import io.github.fate_grand_automata.scripts.ai.BuffKind.SPECIAL_INVULN
 import io.github.fate_grand_automata.scripts.ai.EnemyState
 import io.github.fate_grand_automata.scripts.ai.ServantTables
 import io.github.fate_grand_automata.scripts.ai.SimpleBuffTracker
@@ -23,7 +24,11 @@ class BuffWatchTest {
     private val battle = FakeBattle().apply { showsBuffs = true }
     private val tracker = SimpleBuffTracker()
     private val log = mutableListOf<String>()
-    private val watch = BuffWatch(battle, tracker, { isGimmick }) { log += it }
+    private val watch = BuffWatch(battle, tracker, { isGimmick }, { isEnemy, _ -> casts[isEnemy].orEmpty() }) {
+        log +=
+            it
+    }
+    private var casts = emptyMap<Boolean, List<Buff>>()
     private var isGimmick = true
     private val enemy = BuffOwner(isEnemy = true, 1)
     private val ally = BuffOwner(isEnemy = false, 0)
@@ -210,6 +215,52 @@ class BuffWatchTest {
         turn(enemy, state = listed)
 
         assertEquals(listed.enemies[1]!!.buffs, tracker.addTo(listed).enemies[1]!!.buffs)
+    }
+
+    /** The window says how long, and the story database how strong. */
+    @Test
+    fun `what enemies can do tells the value`() {
+        casts = mapOf(true to listOf(Buff(ATK_UP, 0.3, turns = 3.0)), false to listOf(Buff(DEF_DOWN, 0.2, turns = 3.0)))
+        show(enemy, SeenBuff(icon(ATK_UP), 2, null))
+        show(ally, SeenBuff(icon(DEF_DOWN), 3, null))
+        turn(ally, enemy)
+
+        assertEquals(listOf(Buff(ATK_UP, 0.3, turns = 2.0)), tracker.addTo(state).enemies[1]!!.buffs)
+        assertEquals(listOf(Buff(DEF_DOWN, 0.2, turns = 3.0)), tracker.ofAlly(0))
+    }
+
+    /** It takes seconds to open a window, and the tables know better. */
+    @Test
+    fun `what our own noble phantasms leave needs no look`() {
+        val ready = state.copy(front = state.front.map { it!!.copy(np = 100.0) })
+        val attackUp = icon(ATK_UP)
+        turn(state = ready)
+        tracker.onUsed(AiAction.NoblePhantasm(0), ready)
+        tracker.onTurnEnd()
+
+        for (slot in 0..2) battle.icons[BuffOwner(false, slot)] = listOf(attackUp, icon(SPECIAL_INVULN))
+        turn()
+        assertEquals(0.3, attackUp(), 1e-6)
+        tracker.onTurnEnd()
+
+        // One more than that is from somebody else
+        show(ally, SeenBuff(attackUp, 1, null), SeenBuff(attackUp, 3, null), SeenBuff(icon(SPECIAL_INVULN), 1, 1))
+        turn(ally)
+        assertEquals(listOf(0.3, 0.0), tracker.ofAlly(0).filter { it.kind == ATK_UP }.map { it.value })
+    }
+
+    /** An enemy can resist, or the battle can be over before the NP. */
+    @Test
+    fun `a noble phantasm that has left nothing`() {
+        isGimmick = false
+        val ready = state.copy(front = state.front.map { it!!.copy(np = 100.0) })
+        turn(state = ready)
+        tracker.onUsed(AiAction.NoblePhantasm(0), ready)
+        tracker.onTurnEnd()
+        assertEquals(0.3, attackUp(), 1e-6)
+
+        turn()
+        assertEquals(0.0, attackUp())
     }
 
     private companion object {

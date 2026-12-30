@@ -220,7 +220,7 @@ class LiveBattleGame @Inject constructor(
 
     /** At the normal speed everything in a battle takes longer, and nobody is there to press the button. */
     private fun speedUp() {
-        if (isSpeedSet) return
+        if (isSpeedSet || prefs.isRehearsal) return
         val region = locations.attack.speedRegion
         if (images[Images.BattleSpeedDouble] !in region) {
             val button = region.find(images[Images.BattleSpeedNormal]) ?: return

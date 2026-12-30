@@ -1,12 +1,13 @@
 """Export what the Android app needs to build the policy's input without Python, and battles to test it with.
 
-Three files, all for the FGA source tree by default:
+Four files, all for the FGA source tree by default:
 - fgo_android_tables.json: servants, Mystic Codes, Craft Essences and class affinity, with every skill and NP already
-  turned into the numbers that the observation has for it, and the buffs that every skill leaves on somebody. Run this
-  again after a change to the simulator, the servant data or the observation.
+  turned into the numbers that the observation has for it, and the buffs that every skill and NP leaves on somebody. Run
+  this again after a change to the simulator, the servant data or the observation.
 - obs_parity_cases.json: battles from FGOSimEnv with their 338 inputs and 56 legal actions. ObsParityTest.kt has to get
   the same from the state and the tables.
 - skill_buff_cases.json: what BattleEngine puts on whom for every skill. SkillBuffParityTest.kt has to get the same.
+- np_buff_cases.json: what is left of every NP when its turn is over. NpBuffParityTest.kt has to get the same.
 
 Lists "by level" hold one entry per skill or NP level, or a single one if it is the same at every level.
 
@@ -50,8 +51,9 @@ FGA_DIR = ROOT / "android"
 TABLES_PATH = FGA_DIR / "app/src/main/assets/ai/fgo_android_tables.json"
 CASES_PATH = FGA_DIR / "scripts/src/test/resources/ai/obs_parity_cases.json"
 SKILL_CASES_PATH = CASES_PATH.with_name("skill_buff_cases.json")
+NP_CASES_PATH = CASES_PATH.with_name("np_buff_cases.json")
 
-SKILL_LEVELS, NP_LEVELS = range(1, 11), range(1, 6)
+SKILL_LEVELS, NP_LEVELS, OVERCHARGE_LEVELS = range(1, 11), range(1, 6), range(1, 6)
 GLOBAL_DIM = 10  # the first block of the observation
 FRONT_SIZE = 3
 FIRST_CARD, FIRST_NP = 48, 53  # actions
@@ -141,13 +143,19 @@ def skill_entry(versions: Sequence[Skill], lasting: _SkillBuffs, owner: Servant 
     entry["rich_code"] = rich_codes
     if buffs := lasting.entries(versions, owner):
         entry["appliedBuffs"] = buffs
+    shown, is_partial = lasting.shown(versions, owner)
+    if shown:
+        entry["shownAtOnce"] = shown
+    if is_partial:
+        entry["showsMore"] = True
     return entry
 
 
 class _NpProbe:
     """Reads the NP block of the observation from the environment itself, so that its rules are not repeated here."""
 
-    def __init__(self, anyone: Servant) -> None:
+    def __init__(self, anyone: Servant, lasting: _SkillBuffs) -> None:
+        self.lasting = lasting
         self.env = FGOSimEnv(custom_party=[anyone], custom_waves=[[Enemy(name="", class_name="saber", max_hp=1, atk=1)]])
         self.env.reset(seed=0)
 
@@ -173,6 +181,11 @@ class _NpProbe:
             out["damage_mult"] = mults
         if versions[0].ignore_def:
             out["ignore_def"] = True
+        before, after = self.lasting.np_entries(versions, owner)
+        if before:
+            out["buffsBefore"] = before
+        if after:
+            out["buffsAfter"] = after
         return out
 
 
@@ -217,8 +230,7 @@ class _StartingBuffs:
     def __init__(self, records: Sequence[dict[str, Any]]) -> None:
         self.everyone = {d["id"]: parse_servant(d) for d in records}
         self.asked = marks_asked_for(e for s in self.everyone.values() for e in all_effects(s)).union(
-            *((*e.needs, *e.forbids) for s in self.everyone.values() for sk in s.skills for e in sk.effects
-              if e.effect_type in BUFFS))
+            *((*e.needs, *e.forbids) for s in self.everyone.values() for e in all_effects(s) if e.effect_type in BUFFS))
 
     def entries(self, effects: Sequence[Effect], owner: Servant) -> list[dict[str, Any]]:
         entries = []
@@ -251,10 +263,15 @@ def same_places(effects: Sequence[Effect], full: Sequence[Effect]) -> list[Effec
 
 
 class _SkillBuffs:
-    """What skills leave on somebody. Instant effects are not in here: the screen shows HP, NP, stars and charge."""
+    """What skills leave on somebody, and apart from that how they change NP and stars. A battle shows those on the screen,
+    but a rehearsal does not. HP, charge and cooldowns are not in here."""
+
+    SHOWN = (E.NP_CHARGE, E.NP_LOSS, E.STAR_GAIN, E.STAR_LOSS)
+    UNCLEAR = (E.NP_ABSORB, E.NP_MULTIPLY)  # depend on the NP of somebody
 
     ENEMIES = (T.ONE_ENEMY, T.ALL_ENEMIES)
     BY_LEVEL = ("value", "probability", "hp_scale", "use_rate", "sub_effects")  # may differ from level to level
+    BY_OVERCHARGE = {"value": "overchargedValues", "probability": "overchargedChance", "times": "overchargedTimes"}
 
     def __init__(self, starting: _StartingBuffs) -> None:
         self.everyone, self.asked = starting.everyone, starting.asked
@@ -264,6 +281,51 @@ class _SkillBuffs:
         full = max((sk.effects for sk in reversed(versions)), key=len)
         by_place = zip(*(self._surer(same_places(sk.effects, full), owner) for sk in versions))
         return [self._entry(e, levels, full, owner) for e, levels in zip(full, by_place) if e.effect_type not in INSTANT]
+
+    def shown(self, versions: Sequence[Skill], owner: Servant | None) -> tuple[list[dict[str, Any]], bool]:
+        """Changes of NP and stars, and whether there are some that the app can't work out."""
+        full = max((sk.effects for sk in reversed(versions)), key=len)
+        found, is_partial = [], any(e.effect_type in self.UNCLEAR for e in full)
+        for e, levels in zip(full, zip(*(same_places(sk.effects, full) for sk in versions))):
+            if e.effect_type not in self.SHOWN:
+                continue
+            if e.per_state or e.max_stars is not None:  # as many times as there are such buffs, or up to so many stars
+                is_partial = True
+            else:
+                found.append(self._entry(e, levels, full, owner))
+        return found, is_partial
+
+    def np_entries(self, versions: Sequence[NoblePhantasm], owner: Servant) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """What an NP leaves before and after its damage. `versions`: the NP at all its levels.
+
+        Not in here: what is over before anybody looks at the battle again, and what needs an instant death, because that
+        is less likely than not."""
+        split = len(versions[0].pre_effects)
+        grid = [[(*o.pre_effects, *o.effects) for level in OVERCHARGE_LEVELS for o in [n.at_overcharge(level)]] for n in versions]
+        surer = [self._surer(row[0], owner) for row in grid]
+        parts: tuple[list, list] = [], []
+        for i, e in enumerate(grid[0][0]):
+            full = grid[0][0][split:] if i >= split else grid[0][0][:split]
+            if e.effect_type in INSTANT or 0 < e.turns <= 1 or (
+                    (e.after_func or 0) > 0 and full[e.after_func - 1].effect_type is E.INSTANT_DEATH):
+                continue
+            entry = self._entry(e, [row[i] for row in surer], full, owner)
+            parts[i >= split].append(entry | self._overcharged([[effects[i] for effects in row] for row in grid]))
+        return parts
+
+    def _overcharged(self, grid: Sequence[Sequence[Effect]]) -> dict[str, Any]:
+        """What changes with Overcharge. `grid`: one effect by NP level and Overcharge. Nothing may change with both."""
+        found = {}
+        for key, name in self.BY_OVERCHARGE.items():
+            rows = [[getattr(e, key) for e in row] for row in grid]
+            if any(len(set(row)) > 1 for row in rows):
+                if any(row != rows[0] for row in rows):
+                    raise ValueError(f"{key} changes with the NP level and with Overcharge: {grid[0][0]}")
+                found[name] = [x if key == "times" else number(x) for x in rows[0]]
+        same = {key: getattr(grid[0][0], key) for key in (*self.BY_LEVEL, *self.BY_OVERCHARGE)}
+        if any(replace(e, **same) != grid[0][0] or e.hp_scale != row[0].hp_scale for row in grid for e in row):
+            raise ValueError(f"the app does not know how this changes with Overcharge: {grid[0][0]}")
+        return found
 
     @staticmethod
     def _surer(effects: Sequence[Effect | None], owner: Servant | None) -> list[Effect | None]:
@@ -284,7 +346,7 @@ class _SkillBuffs:
         known = [x or e for x in levels]
         if any(replace(x, **{key: getattr(e, key) for key in self.BY_LEVEL}) != e for x in known):
             raise ValueError(f"more than numbers changes with the level: {known}")
-        if e.while_field or e.max_stars is not None or e.pick not in ("", "random"):
+        if e.while_field or e.max_stars is not None or e.pick not in ("", "random", "first"):
             raise ValueError(f"the app does not know this condition of a skill: {e}")
 
         entry: dict[str, Any] = {"target": e.target.value.lower(), "type": e.effect_type.value, "value": number(e.value)}
@@ -300,7 +362,9 @@ class _SkillBuffs:
             entry["versusAll"] = True
         if e.sub_effects:
             entry["hasSubEffects"] = True
-        share = 1 / FRONT_SIZE if e.pick else 1
+        if e.pick == "first":
+            entry["onlyFirst"] = True
+        share = 1 / FRONT_SIZE if e.pick == "random" else 1
         if (chance := by_level([number(x.probability * share) if x else 0.0 for x in levels])) != [1.0]:
             entry["chance"] = chance
         if any(x.hp_scale for x in known):
@@ -384,9 +448,9 @@ def alias_entries(records: Sequence[dict[str, Any]]) -> dict[str, int]:
 def build_tables() -> dict[str, Any]:
     records = table_records()
     anyone = parse_servant(records[0])
-    probe = _NpProbe(anyone)
     starting = _StartingBuffs(records)
     lasting = _SkillBuffs(starting)
+    probe = _NpProbe(anyone, lasting)
     return {
         # The app refuses tables that were made for another model input
         "obs_dim": OBS_DIM, "num_actions": NUM_ACTIONS, "max_turns": MAX_TURNS, "max_waves": MAX_WAVES,
@@ -656,33 +720,42 @@ class _LikelyDice:
         return 0.5
 
 
-def skill_case(eng: BattleEngine, skill: Skill, user: int | None, asked: set[str], rng: np.random.Generator,
-               ) -> dict[str, Any]:
-    """`skill` used in the battle that `eng` has just started, with everything else left to chance."""
-    fields = sorted({t for e in skill.effects for t in e.needs_field})
+NP_BEFORE = 100.0  # so that some can be lost, and gained without reaching the end of the gauge
+
+
+def buff_case(eng: BattleEngine, parts: Sequence[Sequence[Effect]], user: int | None, asked: set[str], rng: np.random.Generator,
+              passed: int = 0) -> dict[str, Any]:
+    """These effects in the battle that `eng` has just started, with everything else left to chance. `parts`: a skill, or
+    what an NP does before and after its damage. `passed`: turns that have passed when somebody looks."""
+    fields = sorted({t for effects in parts for e in effects for t in e.needs_field})
     field = [t for t in fields if rng.random() < 0.5]
-    options = 1 + max((e.choice for e in skill.effects if e.choice is not None), default=0)
+    options = 1 + max((e.choice for effects in parts for e in effects if e.choice is not None), default=0)
     ally, target, choice, stars = (int(rng.integers(n)) for n in (FRONT_SIZE, FRONT_SIZE, options, 51))
     eng.field_traits, eng.rng = set(field), _LikelyDice()
     eng.hand = [CommandCard(0, CardType.BUSTER, stars)]
     front = list(eng.party)  # a copy, so that nothing is done to the cards
-    eng._apply_effects(skill.effects, None if user is None else front[user], front, eng.enemies, front[ally],
-                       eng.enemies[target], [], choice=choice if options > 1 else None)
+    for s in front:
+        s.np = NP_BEFORE
+    gained = 0
+    for effects in parts:
+        gained += eng._apply_effects(effects, None if user is None else front[user], front, eng.enemies, front[ally],
+                                     eng.enemies[target], [], choice=choice if options > 1 else None)
 
     def buffs(unit: Combatant) -> list[dict[str, Any]]:
         entries = []
         for b in unit.buffs:
-            if entry := buff_entry(b, asked):
+            if (entry := buff_entry(b, asked)) and not 0 < math.ceil(b.turns) <= passed:
                 if "value" in entry:
                     entry["value"] = number(b.value)
                 if "hp_scale" in entry:
                     entry["hp_scale"] = [number(v) for v in b.hp_scale]
                 if b.turns > 0:
-                    entry["turns"] = math.ceil(b.turns)
+                    entry["turns"] = math.ceil(b.turns) - passed
                 entries.append(entry)
         return entries
 
     return {"ally": ally, "target": target, "choice": choice, "stars": stars, "field": field,
+            "np_gained": [number(s.np - NP_BEFORE) for s in front], "stars_gained": gained,
             "front_buffs": [buffs(s) for s in front], "enemy_buffs": [buffs(e) for e in eng.enemies]}
 
 
@@ -696,7 +769,8 @@ def build_skill_cases(seed: int = 0) -> dict[str, Any]:
     cases = []
 
     def battle(ids: Sequence[int], level: int, code: str | None = None) -> None:
-        party = [replace(parse_servant(records[i], skill_levels=(level,) * 3), passives=()) for i in ids]
+        party = [replace(parse_servant(records[i], np_level=NP_LEVELS[-1], skill_levels=(level,) * 3), passives=())
+                 for i in ids]
         eng.reset(party, waves, seed=0, mystic_code=MYSTIC_CODES.get(code))
 
     for i, record in enumerate(records):
@@ -706,7 +780,7 @@ def build_skill_cases(seed: int = 0) -> dict[str, Any]:
         for k in range(len(parse_servant(record).skills)):
             battle(ids, level)
             cases.append({"name": f"{record['name']}, skill {k + 1}", "front": [records[j]["id"] for j in ids], "user": user,
-                          "skill": k, "level": level} | skill_case(eng, eng.party[user].skills[k], user, asked, rng))
+                          "skill": k, "level": level} | buff_case(eng, [eng.party[user].skills[k].effects], user, asked, rng))
     for key, code in MYSTIC_CODES.items():
         for k, skill in enumerate(code.skills):
             if any(e.effect_type is E.ORDER_CHANGE for e in skill.effects):
@@ -714,7 +788,31 @@ def build_skill_cases(seed: int = 0) -> dict[str, Any]:
             ids = [int(j) for j in rng.choice(len(records), size=FRONT_SIZE, replace=False)]
             battle(ids, SKILL_LEVELS[-1], key)
             cases.append({"name": f"{code.name}, skill {k + 1}", "front": [records[j]["id"] for j in ids], "mystic_code": key,
-                          "skill": k} | skill_case(eng, skill, None, asked, rng))
+                          "skill": k} | buff_case(eng, [skill.effects], None, asked, rng))
+    return {"cases": cases}
+
+
+def build_np_cases(seed: int = 0) -> dict[str, Any]:
+    """Every NP once at some level and Overcharge, as the skills above, and seen when the turn is over."""
+    rng = np.random.default_rng(seed)
+    records = table_records()
+    asked = _StartingBuffs(records).asked
+    waves = [[Enemy(name="", class_name="saber", max_hp=10**6, atk=1) for _ in range(FRONT_SIZE)]]
+    eng = BattleEngine(enable_logging=False)
+    cases = []
+    for i, record in enumerate(records):
+        others = [int(k) for k in rng.choice(len(records), size=FRONT_SIZE - 1, replace=False)]
+        user, level = i % FRONT_SIZE, NP_LEVELS[i % len(NP_LEVELS)]
+        ids = [*others[:user], i, *others[user:]]
+        party = [replace(parse_servant(records[j], np_level=level), passives=()) for j in ids]
+        for k, np_ in enumerate((party[user].noble_phantasm, *party[user].np_variants)):
+            eng.reset(party, waves, seed=0)
+            overcharge = int(rng.choice(OVERCHARGE_LEVELS))
+            np_ = np_.at_overcharge(overcharge)
+            case = buff_case(eng, [np_.pre_effects, np_.effects], user, asked, rng, passed=1)
+            del case["np_gained"], case["stars_gained"]  # the screen shows those before anybody asks again
+            cases.append({"name": f"{record['name']}, NP {k + 1}", "front": [records[j]["id"] for j in ids], "user": user,
+                          "np": k, "level": level, "overcharge": overcharge} | case)
     return {"cases": cases}
 
 
@@ -736,6 +834,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--tables", type=Path, default=TABLES_PATH)
     parser.add_argument("--cases", type=Path, default=CASES_PATH)
     parser.add_argument("--skill-cases", type=Path, default=SKILL_CASES_PATH)
+    parser.add_argument("--np-cases", type=Path, default=NP_CASES_PATH)
     parser.add_argument("--random-cases", type=int, default=0, help="this many more battles for the parity check")
     args = parser.parse_args(argv)
 
@@ -748,6 +847,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     cases = build_skill_cases()
     size = write_json(args.skill_cases, cases)
     print(f"{args.skill_cases}: {len(cases['cases'])} skills, {size:,} bytes")
+    cases = build_np_cases()
+    size = write_json(args.np_cases, cases)
+    print(f"{args.np_cases}: {len(cases['cases'])} NPs, {size:,} bytes")
 
 
 if __name__ == "__main__":

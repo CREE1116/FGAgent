@@ -27,7 +27,8 @@ class TurnPlayer(
 ) {
     private val memory = BattleMemory(plan, StoryFinder(story))
     private val buffs = SimpleBuffTracker()
-    private val watch = BuffWatch(game, buffs, { isGimmick || storyBattle?.isGimmick == true }, log)
+    private val watch =
+        BuffWatch(game, buffs, { isGimmick || storyBattle?.isGimmick == true }, memory::castsOn, log)
 
     /** What is known about the hand of this turn */
     private var hand: SeenHand? = null
@@ -90,6 +91,7 @@ class TurnPlayer(
                 is AiAction.SetTarget -> use(action, answer.note).also { isTargetPicked = true }
             }
             if (isDone) {
+                game.expect(buffs.shownAtOnce(action, state, choiceFor(action)))
                 buffs.onUsed(action, state, choiceFor(action))
             } else {
                 refusals++

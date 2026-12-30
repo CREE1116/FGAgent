@@ -140,6 +140,13 @@ class NoblePhantasmInfo(
     @SerialName("damage_mult") private val damageMult: List<Double> = listOf(0.0),
     @SerialName("ignore_def") val ignoreDef: Boolean = false,
     @SerialName("rich_code") private val richCode: Map<Int, List<Float>> = emptyMap(),
+    /**
+     * What it leaves on somebody before its damage, with "by level" being the level of the NP. As with [SkillInfo.appliedBuffs],
+     * without what happens at once. What is over with the turn isn't in here either: nobody could look at it.
+     */
+    val buffsBefore: List<SkillBuffEffect> = emptyList(),
+    /** The same for what comes after the damage */
+    val buffsAfter: List<SkillBuffEffect> = emptyList(),
 ) {
     /** AoE damage, single target damage, support, strength, card */
     fun features(level: Int) = features.toVector(FEATURES, level)
@@ -153,6 +160,7 @@ class NoblePhantasmInfo(
     companion object {
         const val FEATURES = 5
         const val RICH_CODE_DIM = 43
+        const val MAX_OVERCHARGE = 5
         private const val SUPPORT = 2
     }
 }
@@ -178,6 +186,10 @@ class SkillInfo(
      * buffs.
      */
     val appliedBuffs: List<SkillBuffEffect> = emptyList(),
+    /** How it changes NP and stars at once. Only needed if the screen can't show it. */
+    val shownAtOnce: List<SkillBuffEffect> = emptyList(),
+    /** There is more of that than [shownAtOnce] can tell. */
+    val showsMore: Boolean = false,
 ) {
     fun cooldown(level: Int) = cooldown.atLevel(level)
 
@@ -209,7 +221,7 @@ class SkillInfo(
 }
 
 /**
- * A buff or debuff that a skill leaves on somebody.
+ * A buff or debuff that a skill or a Noble Phantasm leaves on somebody.
  *
  * For a [type] that isn't a [BuffKind], this doesn't tell everything: what a trigger does when it goes off is missing.
  */
@@ -263,6 +275,12 @@ class SkillBuffEffect(
     private val hpScale: List<List<Double>> = emptyList(),
     val perState: List<String> = emptyList(),
     val marks: List<String> = emptyList(),
+    /** Of all who could get it, only the first one does */
+    val onlyFirst: Boolean = false,
+    /** Only for NPs, by Overcharge. If there are some, they count instead of those by level. */
+    private val overchargedValues: List<Double> = emptyList(),
+    private val overchargedChance: List<Double> = emptyList(),
+    private val overchargedTimes: List<Int> = emptyList(),
 ) {
     @Serializable
     enum class Target {
@@ -295,10 +313,18 @@ class SkillBuffEffect(
 
     val kind get() = BuffKind.entries.firstOrNull { it.name == type } ?: BuffKind.OTHER
 
-    fun value(skillLevel: Int = SkillInfo.MAX_LEVEL) = if (values.isEmpty()) value else values.atLevel(skillLevel)
+    /** @param level of the skill or NP */
+    fun value(level: Int = SkillInfo.MAX_LEVEL, overcharge: Int = 1) = when {
+        overchargedValues.isNotEmpty() -> overchargedValues.atLevel(overcharge)
+        values.isNotEmpty() -> values.atLevel(level)
+        else -> value
+    }
 
     /** 0 if the effect only comes with a higher level of the skill */
-    fun chance(skillLevel: Int = SkillInfo.MAX_LEVEL) = chance.atLevel(skillLevel)
+    fun chance(level: Int = SkillInfo.MAX_LEVEL, overcharge: Int = 1) =
+        if (overchargedChance.isEmpty()) chance.atLevel(level) else overchargedChance.atLevel(overcharge)
+
+    fun times(overcharge: Int = 1) = if (overchargedTimes.isEmpty()) times else overchargedTimes.atLevel(overcharge)
 
     /** Whether the effect doesn't pass over [unit]. Traits of enemies aren't known, so they count as having none. */
     fun reaches(unit: BattleUnit): Boolean {
@@ -308,19 +334,19 @@ class SkillBuffEffect(
     }
 
     /** What the one who is reached carries afterwards, as far as the model or another buff looks at it */
-    fun toBuff(skillLevel: Int = SkillInfo.MAX_LEVEL): Buff {
+    fun toBuff(level: Int = SkillInfo.MAX_LEVEL, overcharge: Int = 1): Buff {
         val turns = turns?.toDouble() ?: -1.0
         if (kind == BuffKind.OTHER) return Buff(kind, turns = turns, hasSubEffects = hasSubEffects, marks = marks)
 
         return Buff(
             kind = kind,
-            value = value(skillLevel),
+            value = value(level, overcharge),
             turns = turns,
-            times = times,
+            times = times(overcharge),
             hasSubEffects = hasSubEffects,
             whileHas = whileHas,
             whileHp = whileHp,
-            hpScale = if (hpScale.isEmpty()) emptyList() else hpScale.atLevel(skillLevel),
+            hpScale = if (hpScale.isEmpty()) emptyList() else hpScale.atLevel(level),
             perState = perState,
             versus = versus,
             versusAll = versusAll,

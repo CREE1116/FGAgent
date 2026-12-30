@@ -77,17 +77,32 @@ class BuffIconReader(icons: Map<String, Pixels>) {
         at(screen, area.x * SCRIPT_TO_IMAGE, area.y * SCRIPT_TO_IMAGE, area.width * SCRIPT_TO_IMAGE)
 
     /** `null` if there is no icon, or none that is known. All sizes are in pixels of [screen], less than one off. */
-    fun at(screen: Pixels, left: Double, top: Double, size: Double): BuffIcon? = icons
-        .filter { firstLook(screen, left, top, size, it) >= MAYBE }
-        .mapNotNull { icon ->
-            val scores = SHIFTS.flatMap { dy ->
-                SHIFTS.map { dx -> correlation(screen, left + dx, top + dy, size, icon) }
+    fun at(screen: Pixels, left: Double, top: Double, size: Double): BuffIcon? {
+        val found = icons
+            .filter { firstLook(screen, left, top, size, it) >= MAYBE }
+            .mapNotNull { icon ->
+                SHIFTS.flatMap { dy -> SHIFTS.map { dx -> Placed(icon, left + dx, top + dy, size) } }
+                    .map { it to correlation(screen, it) }
+                    .filter { (_, likeness) -> likeness.shape >= MIN_SHAPE && likeness.all >= MIN_SCORE }
+                    .maxByOrNull { (_, likeness) -> likeness.all }?.first
             }
 
-            scores.filter { it.shape >= MIN_SHAPE }.maxOfOrNull { it.all }?.let { icon to it }
-        }
-        .maxByOrNull { (_, score) -> score }
-        ?.takeIf { (_, score) -> score >= MIN_SCORE }?.first?.buff
+        return (found.singleOrNull() ?: found.minByOrNull { unexplained(screen, it, found) })?.icon?.buff
+    }
+
+    private class Placed(val icon: Icon, val left: Double, val top: Double, size: Double) {
+        private val scale = icon.picture.width / size
+        val columns = ceil(left).toInt()..floor(left + size - 1).toInt()
+        val rows = ceil(top).toInt()..floor(top + size - 1).toInt()
+
+        /** Where the middle of a pixel of the screen is in the picture */
+        fun u(x: Int) = (x + 0.5 - left) * scale - 0.5
+        fun v(y: Int) = (y + 0.5 - top) * scale - 0.5
+        fun covers(x: Int, y: Int) = icon.covers(u(x), v(y))
+
+        /** Also next to the icon, where a pixel shows some of its edge and some of what is behind it */
+        fun touches(x: Int, y: Int) = (-1..1).any { dy -> (-1..1).any { dx -> covers(x + dx, y + dy) } }
+    }
 
     /**
      * How alike two pictures are, no matter how bright. 1 = the same.
@@ -114,29 +129,55 @@ class BuffIconReader(icons: Map<String, Pixels>) {
         return ratio(sums.together, sums.first, sums.second)
     }
 
-    /** Only what belongs to the [icon] counts. */
-    private fun correlation(screen: Pixels, left: Double, top: Double, size: Double, icon: Icon): Likeness {
-        val picture = icon.picture
-        val scale = picture.width / size
-        val sums = List(picture.channels) { Sums() }
-        for (y in ceil(top).toInt()..floor(top + size - 1).toInt()) {
-            if (y !in 0 until screen.height) return NOTHING
-            val v = (y + 0.5 - top) * scale - 0.5
-            for (x in ceil(left).toInt()..floor(left + size - 1).toInt()) {
-                if (x !in 0 until screen.width) return NOTHING
-                val u = (x + 0.5 - left) * scale - 0.5
-                if (!icon.covers(u, v)) continue
-                for (channel in 0 until picture.channels) {
-                    sums[channel].add(screen[x, y, channel].toDouble(), picture.between(u, v, channel))
-                }
-            }
-        }
+    /** Only what belongs to the icon counts. */
+    private fun correlation(screen: Pixels, placed: Placed): Likeness {
+        if (placed.columns.first < 0 || placed.columns.last >= screen.width) return NOTHING
+        if (placed.rows.first < 0 || placed.rows.last >= screen.height) return NOTHING
+        val sums = compare(screen, placed)
         val all = Sums().apply { sums.forEach(::add) }
 
         return Likeness(
             ratio(all.together, all.first, all.second),
             ratio(sums.sumOf { it.together }, sums.sumOf { it.first }, sums.sumOf { it.second }),
         )
+    }
+
+    /** By channel: the screen and the icon where that is */
+    private fun compare(screen: Pixels, placed: Placed): List<Sums> {
+        val picture = placed.icon.picture
+        val sums = List(picture.channels) { Sums() }
+        for (y in placed.rows) {
+            for (x in placed.columns) {
+                if (!placed.covers(x, y)) continue
+                for (channel in 0 until picture.channels) {
+                    sums[channel].add(
+                        screen[x, y, channel].toDouble(),
+                        picture.between(placed.u(x), placed.v(y), channel),
+                    )
+                }
+            }
+        }
+
+        return sums
+    }
+
+    /**
+     * How much of what varies on the screen is left over if the icon is there. Some icons are another one with something around
+     * it, and each of the two looks right where it is itself. But the smaller one says nothing about what is around it.
+     *
+     * @param all that could be there. Where only others of them are, a plain color is expected.
+     */
+    private fun unexplained(screen: Pixels, placed: Placed, all: List<Placed>): Double {
+        val icon = Sums().apply { compare(screen, placed).forEach(::add) }
+        val around = List(screen.channels) { Sums() }
+        for (y in all.minOf { it.rows.first }..all.maxOf { it.rows.last }) {
+            for (x in all.minOf { it.columns.first }..all.maxOf { it.columns.last }) {
+                if (placed.touches(x, y) || all.none { it.covers(x, y) }) continue
+                around.forEachIndexed { channel, sums -> sums.add(screen[x, y, channel].toDouble(), 0.0) }
+            }
+        }
+
+        return icon.first - icon.together * icon.together / icon.second + around.sumOf { it.first }
     }
 
     private fun ratio(together: Double, first: Double, second: Double) =

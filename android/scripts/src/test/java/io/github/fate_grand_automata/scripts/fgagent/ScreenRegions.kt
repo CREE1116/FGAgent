@@ -4,6 +4,8 @@ import io.github.fate_grand_automata.scripts.FgoGameAreaManager
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.hud.GrayImage
 import io.github.fate_grand_automata.scripts.hud.findFast
+import io.github.fate_grand_automata.scripts.locations.AttackScreenLocations
+import io.github.fate_grand_automata.scripts.locations.BattleScreenLocations
 import io.github.fate_grand_automata.scripts.locations.IScriptAreaTransforms
 import io.github.fate_grand_automata.scripts.locations.Locations
 import io.github.fate_grand_automata.scripts.locations.ScriptAreaTransforms
@@ -28,8 +30,9 @@ private fun transforms(size: Size): IScriptAreaTransforms {
     return ScriptAreaTransforms(prefs, RealScale(area), area, platform)
 }
 
-/** Where the scripts look on a Korean screen of this size, without those of a battle and of the support list */
-internal fun locations(size: Size): Locations {
+/** Where the scripts look on a Korean screen of this size, without those of the support list. Those of a battle, but not its
+ * master skills, are only there if [withBattle] */
+internal fun locations(size: Size, withBattle: Boolean = false): Locations {
     val transforms = transforms(size)
 
     return Locations(
@@ -37,8 +40,8 @@ internal fun locations(size: Size): Locations {
         mockk(),
         mockk(),
         mockk(),
-        mockk(),
-        mockk(),
+        if (withBattle) AttackScreenLocations(transforms) else mockk(),
+        if (withBattle) BattleScreenLocations(transforms, mockk()) else mockk(),
         ServantLevelLocations(transforms),
         SkillLocations(transforms),
     )

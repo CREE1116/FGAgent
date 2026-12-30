@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.scripts.fgagent
 import io.github.fate_grand_automata.scripts.ai.AppendSkills
 import io.github.fate_grand_automata.scripts.ai.Buff
 import io.github.fate_grand_automata.scripts.ai.CraftEssenceInfo
+import io.github.fate_grand_automata.scripts.ai.EnemyCast
 import io.github.fate_grand_automata.scripts.ai.MysticCodeInfo
 import io.github.fate_grand_automata.scripts.ai.ServantInfo
 import io.github.fate_grand_automata.scripts.ai.ServantTables
@@ -80,6 +81,8 @@ data class BattleSetup(
         @SerialName("skill_count") val skillCount: Int = 0,
         /** From its passive skills */
         val buffs: List<Buff> = emptyList(),
+        /** What its skills and its Noble Phantasm can leave on somebody */
+        val casts: List<EnemyCast> = emptyList(),
     ) {
         /** Of all bars */
         internal val totalHp get() = maxHp + breakBars.sum()

@@ -2,8 +2,14 @@ package io.github.fate_grand_automata.scripts.safety
 
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
+import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.fgagent.locations
+import io.github.fate_grand_automata.scripts.models.CommandCard
+import io.github.fate_grand_automata.scripts.models.EnemyTarget
+import io.github.fate_grand_automata.scripts.models.FieldSlot
+import io.github.fate_grand_automata.scripts.models.skills
 import io.github.fate_grand_automata.scripts.modules.Withdraw
+import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.GestureService
 import io.github.lib_automata.Location
@@ -29,7 +35,7 @@ import kotlin.time.Duration
 
 class TapFenceTest {
     private class Phone(size: Size = Size(1920, 1080)) {
-        val places = locations(size)
+        val places = locations(size, withBattle = true)
         val shown = mutableMapOf<Images, Seen>()
         var looks = 0
         var onWait: () -> Unit = {}
@@ -46,6 +52,11 @@ class TapFenceTest {
             }
         }
         val fence = TapFence({ places }, eyes, exitManager)
+        val prefs = mockk<IPreferences> {
+            every { isRehearsal } returns false
+            every { scriptMode } returns ScriptModeEnum.AiBattle
+        }
+        val rehearsal = RehearsalFence(prefs) { places }
 
         val button = with(places) { Region(-150, 640, 300, 60).xFromCenter() }
         val quartz = with(places) { Region(-590, 300, 100, 100).xFromCenter() }
@@ -158,7 +169,7 @@ class TapFenceTest {
                     if (firstArg<Location>() == phone.button.center) phone.dialog()
                 }
             }
-            val click = FencedClicker(real, phone.fence, phone.exitManager)
+            val click = FencedClicker(real, phone.fence, phone.rehearsal, phone.exitManager)
             val taps = listOf(phone.button.center, phone.places.withdrawAcceptClick, phone.places.withdrawCloseClick)
 
             // `Withdraw` begins anew if it takes long
@@ -172,7 +183,7 @@ class TapFenceTest {
     fun `nothing is tapped if it is refused`() {
         val phone = Phone().apply { defeat() }
         val real = mockk<RealClicker>()
-        val click = FencedClicker(real, phone.fence, phone.exitManager)
+        val click = FencedClicker(real, phone.fence, phone.rehearsal, phone.exitManager)
 
         assertFailsWith<ForbiddenTapException> { click(phone.places.withdrawAcceptClick, 3) }
 
@@ -184,7 +195,7 @@ class TapFenceTest {
         val phone = Phone()
         val real = mockk<RealClicker> { every { this@mockk(any(), any()) } just Runs }
 
-        FencedClicker(real, phone.fence, phone.exitManager)(Location(5, 5), 15)
+        FencedClicker(real, phone.fence, phone.rehearsal, phone.exitManager)(Location(5, 5), 15)
 
         assertEquals(1, phone.looks)
         verifyOrder {
@@ -206,7 +217,7 @@ class TapFenceTest {
         val gestures = mockk<GestureService> { every { click(any(), any()) } just Runs }
         val real = RealClicker(gestures, mockk { every { toScreen(any<Location>()) } answers { firstArg() } })
 
-        FencedClicker(real, phone.fence, phone.exitManager)(Location(5, 5), 1)
+        FencedClicker(real, phone.fence, phone.rehearsal, phone.exitManager)(Location(5, 5), 1)
 
         verify { gestures.click(Location(5, 5), 1) }
     }
@@ -289,7 +300,7 @@ class TapFenceTest {
                 start + (end - start) * share
             }
         }
-        val swipe = FencedSwiper(real, phone.fence, phone.exitManager)
+        val swipe = FencedSwiper(real, phone.fence, phone.rehearsal, phone.exitManager)
 
         swipe(from, from + Location(0, 400))
         assertEquals(0, phone.looks)
@@ -304,10 +315,41 @@ class TapFenceTest {
     fun `a long touch is looked at like a tap`() {
         val phone = Phone().apply { defeat() }
         val real = mockk<RealSwiper> { every { hold(any()) } just Runs }
-        val swipe = FencedSwiper(real, phone.fence, phone.exitManager)
+        val swipe = FencedSwiper(real, phone.fence, phone.rehearsal, phone.exitManager)
 
         assertFailsWith<ForbiddenTapException> { swipe.hold(phone.places.withdrawAcceptClick) }
         verify(exactly = 0) { real.hold(any()) }
+    }
+
+    @Test
+    fun `a rehearsal looks things up, but does nothing`() = phones.forEach { phone ->
+        every { phone.prefs.isRehearsal } returns true
+        val tapped = mutableListOf<Location>()
+        val real = mockk<RealClicker> { every { this@mockk(any(), any()) } answers { tapped += firstArg<Location>() } }
+        val swiper = mockk<RealSwiper>(relaxed = true) { every { endOf(any(), any()) } answers { secondArg() } }
+        val click = FencedClicker(real, phone.fence, phone.rehearsal, phone.exitManager)
+        val swipe = FencedSwiper(swiper, phone.fence, phone.rehearsal, phone.exitManager)
+
+        with(phone.places) {
+            val looks =
+                FieldSlot.list.map { battle.servantOpenDetailsClick(it) } + battle.attackClick + attack.backClick
+            looks.forEach { click(it) }
+            assertEquals(looks, tapped)
+            EnemyTarget.list.forEach { swipe.hold(battle.locate(it)) }
+
+            val acts = FieldSlot.list.flatMap { it.skills() }.map { battle.locate(it) } +
+                EnemyTarget.list.map { battle.locate(it) } +
+                (CommandCard.Face.list + CommandCard.NP.list).map { attack.clickLocation(it) } +
+                menuStorySkipClick
+            for (act in acts) assertFailsWith<RehearsalException>("$act") { click(act) }
+            assertFailsWith<RehearsalException> { swipe(middleOfScreenClick, Location(0, 0)) }
+            assertFailsWith<RehearsalException> { swipe.slide(middleOfScreenClick, Location(0, 0)) }
+            assertEquals(looks, tapped)
+        }
+
+        // The setting is only for this kind of run
+        every { phone.prefs.scriptMode } returns ScriptModeEnum.AiStory
+        click(phone.places.middleOfScreenClick)
     }
 
     @Test

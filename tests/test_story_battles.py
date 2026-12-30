@@ -47,6 +47,17 @@ def test_files_are_those_of_the_database(war, tmp_path, monkeypatch):
     assert path.read_bytes() == (FOLDER / path.name).read_bytes(), "run python -m harness.story_battles"
 
 
+def test_what_enemies_can_leave_on_somebody():
+    """Each buff once, with the value that the icon on the screen does not show."""
+    enemies = [e for path in FOLDER.glob("war_*.json") for b in json.loads(path.read_text("utf8"))["battles"]
+               for w in b["waves"] for e in (*w["front"].values(), *w.get("reserve", ()))]
+    casts = [e["casts"] for e in enemies if "casts" in e]
+    assert {c["to"] for of in casts for c in of} == {"self", "allies", "foes"}
+    assert any(c["buff"].get("value") for of in casts for c in of)
+    for of in casts:
+        assert len(of) == len({json.dumps(c, sort_keys=True) for c in of})
+
+
 def test_places_are_those_of_the_screen():
     """In the game, the first enemy of the data stands on the right. Seen in this battle on the Korean server."""
     [wave] = BATTLES["1000008/1"].waves
@@ -230,7 +241,9 @@ def test_files_have_what_the_app_reads():
                for w in b["waves"] for e in (*w["front"].values(), *w.get("reserve", ()))]
     assert {k for e in enemies for k in e} == {
         "name", "class_name", "max_hp", "charge_max", "break_bars", "np_aoe",
-        "atk", "attribute", "np_mult", "max_actions", "crit_rate", "skill_count", "buffs"}
+        "atk", "attribute", "np_mult", "max_actions", "crit_rate", "skill_count", "buffs", "casts"}
+    assert {k for e in enemies for cast in e.get("casts", ()) for k in cast} == {"to", "buff"}
+    assert {cast["to"] for e in enemies for cast in e.get("casts", ())} <= {"self", "allies", "foes"}
     assert all("atk" in e for e in enemies)
     data = json.loads((FOLDER / "war_100.json").read_text(encoding="utf-8"))
     assert set(data) == {"war", "name", "battles"} and data["name"] == "후유키"

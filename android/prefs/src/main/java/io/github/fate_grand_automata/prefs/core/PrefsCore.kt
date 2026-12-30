@@ -108,6 +108,7 @@ class PrefsCore @Inject constructor(
     /** How often the quest that the player has opened is played. 0 = until the AP has run out */
     val battleTimes = maker.int("battle_times", 1)
     val isGimmickBattle = maker.bool("is_gimmick_battle")
+    val isRehearsal = maker.bool("is_rehearsal")
     val fillsWeeklyMissions = maker.bool("fills_weekly_missions", true)
     val receivesMissionRewards = maker.bool("receives_mission_rewards", true)
 

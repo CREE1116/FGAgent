@@ -119,6 +119,50 @@ class SimpleBuffTrackerTest {
         assertFalse(hasBuster())
     }
 
+    /** Reines: less defence for all enemies, and Overcharge for everybody's next NP. Andersen: more attack by Overcharge */
+    private val nps = battle.copy(
+        front = listOf(ally("241").copy(np = 100.0), ally("33").copy(np = 100.0, npLevel = 5), cu),
+    )
+    private fun np(slot: Int, state: AiBattleState = nps) = tracker.onUsed(AiAction.NoblePhantasm(slot), state)
+
+    @Test
+    fun noblePhantasmsLeaveBuffsOnceTheyArePlayed() {
+        fun defence() = tracker.addTo(nps).let { state -> state.enemies.map { state.total(it!!, BuffKind.DEF_DOWN) } }
+        np(0)
+        assertEquals(List(3) { 0.0 }, defence(), "nothing has been played yet")
+        tracker.onTurnEnd()
+
+        // One of three turns is over
+        repeat(2) {
+            for (down in defence()) assertEquals(0.3, down, 1e-6)
+            tracker.onTurnEnd()
+        }
+        assertEquals(List(3) { 0.0 }, defence())
+    }
+
+    @Test
+    fun overchargeOfNoblePhantasms() {
+        np(1)
+        tracker.onTurnEnd()
+        assertAttack(0.2, 0.2, 0.2, state = nps)
+        repeat(3) { tracker.onTurnEnd() }
+
+        // A second gauge
+        np(1, nps.copy(front = nps.front.map { it!!.copy(np = 200.0) }))
+        tracker.onTurnEnd()
+        assertAttack(0.25, 0.25, 0.25, state = nps)
+        repeat(3) { tracker.onTurnEnd() }
+
+        // One more for the NP before it, and one more for what that NP does
+        np(0)
+        np(1)
+        tracker.onTurnEnd()
+        assertAttack(0.3, 0.3, 0.3, state = nps)
+        // Both have used it up or got it after their own NP
+        val left = nps.front.indices.map { slot -> tracker.ofAlly(slot).count { it.kind == BuffKind.OVERCHARGE_UP } }
+        assertEquals(listOf(1, 0, 1), left)
+    }
+
     @Test
     fun stunOnlyHitsTheTargetAndEndsWithTheTurn() {
         tracker.onUsed(AiAction.MasterSkill(skillIdx = 1, allyTargetIdx = 0), battle)

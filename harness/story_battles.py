@@ -168,7 +168,33 @@ def _enemy(enemy) -> dict[str, Any]:
     asked = marks_asked_for(lasting)
     if buffs := [entry for buff in lasting if (entry := buff_entry(buff, asked))]:
         out["buffs"] = buffs
+    if casts := _casts(enemy):
+        out["casts"] = casts
     return out
+
+
+def _casts(enemy) -> list[dict[str, Any]]:
+    """What its skills and its NP can leave on somebody, each once. The app sees that there is such a buff, but not how
+    strong it is. Nobody knows what a skill does that comes with a broken bar: Atlas does not have those."""
+    from scripts.export_android_tables import buff_entry
+    from simulator import TargetType as T
+    from simulator.engine import _buff
+    from simulator.models import INSTANT
+
+    sides = {T.SELF: "self", T.ONE_ENEMY: "foes", T.ALL_ENEMIES: "foes"}
+    found: list[dict[str, Any]] = []
+    for effect in (*(e for skill in enemy.skills for e in skill.effects), *enemy.np_effects):
+        if effect.effect_type in INSTANT:
+            continue
+        buff = buff_entry(replace(_buff(effect, effect.turns), sub_effects=()), set())
+        if not buff:
+            continue
+        if effect.turns > 0:
+            buff["turns"] = effect.turns
+        cast = {"to": sides.get(effect.target, "allies"), "buff": buff}
+        if cast not in found:
+            found.append(cast)
+    return found
 
 
 def _waves(battle: dict[str, Any]) -> list[dict[str, Any]]:

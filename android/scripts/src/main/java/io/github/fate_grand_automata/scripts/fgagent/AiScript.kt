@@ -10,6 +10,7 @@ import io.github.fate_grand_automata.scripts.fgagent.account.MissionRewards
 import io.github.fate_grand_automata.scripts.fgagent.account.ScanException
 import io.github.fate_grand_automata.scripts.fgagent.account.WeeklyMission
 import io.github.fate_grand_automata.scripts.modules.ConnectionRetry
+import io.github.fate_grand_automata.scripts.safety.RehearsalException
 import io.github.lib_automata.EntryPoint
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.Location
@@ -98,6 +99,12 @@ abstract class AiScript(
          * @param weekly the weekly missions that are still open, as there is no quest for them here. `null` if they were left out
          */
         class DailyDone(val givenUp: Set<DailyQuest.Kind>?, val weekly: List<WeeklyMission>?) : ExitReason()
+
+        /** Nothing was done. @param steps what it would have done in this turn, up to an Order Change */
+        class Rehearsed(val steps: List<RehearsedStep>) : ExitReason()
+
+        /** There was no turn to be seen for a rehearsal. */
+        data object NotRehearsable : ExitReason()
         data object Abort : ExitReason()
 
         /** The party or the model can't be used */
@@ -265,6 +272,8 @@ abstract class AiScript(
             }
         } catch (_: ScriptAbortException) {
             ExitReason.Abort
+        } catch (_: RehearsalException) {
+            ExitReason.NotRehearsable
         } catch (e: ScreenLostException) {
             ExitReason.ScreenLost(e)
         } catch (e: PartyTooSmallException) {
@@ -358,7 +367,7 @@ abstract class AiScript(
     }
 
     private fun deal(screen: Screen, story: List<StoryBattle>): ExitReason? = when (screen) {
-        Screen.Battle -> playTurn(story)
+        Screen.Battle -> if (isRehearsal) rehearse(story) else playTurn(story)
 
         Screen.Defeated -> {
             endBattle(isWon = false)
@@ -455,16 +464,37 @@ abstract class AiScript(
         return null
     }
 
+    /** Whether it only says what it would do in the next turn. `RehearsalFence` holds back everything else. */
+    protected open val isRehearsal get() = false
+
+    private fun rehearse(story: List<StoryBattle>): ExitReason {
+        var rehearsal: Rehearsal? = null
+        val player = newPlayer(story, "Rehearsal: ") { plan -> Rehearsal(parts.game, plan).also { rehearsal = it } }
+        try {
+            player.playTurn()
+        } catch (_: RehearsalOverException) {
+            // The steps until then are known
+        }
+        storyBattle = player.storyBattle
+
+        return ExitReason.Rehearsed(rehearsal?.steps.orEmpty())
+    }
+
     /** Whether the player has said that the battle has a gimmick, so that it is worth the time to look at everything */
     protected open val isGimmick get() = false
 
-    private fun newPlayer(story: List<StoryBattle>): TurnPlayer {
+    /** @param mark before all that it logs */
+    private fun newPlayer(
+        story: List<StoryBattle>,
+        mark: String = "",
+        game: (BattlePlan) -> BattleGame = { parts.game },
+    ): TurnPlayer {
         val setup = setup ?: parts.party.inBattle(
             isNewSupport,
             picked = if (isNewSupport) parts.questStart.support?.servant else null,
         )
         val plan = BattlePlan(setup, parts.files.tables)
-        val player = TurnPlayer(plan, parts.models, parts.game, story, isGimmick, ::log)
+        val player = TurnPlayer(plan, parts.models, game(plan), story, isGimmick) { log(mark + it) }
         parts.game.start(setup.party)
         this.player = player
         battles++

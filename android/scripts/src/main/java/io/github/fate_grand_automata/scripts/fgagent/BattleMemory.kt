@@ -4,6 +4,7 @@ import io.github.fate_grand_automata.scripts.ai.AiBattleState
 import io.github.fate_grand_automata.scripts.ai.AllyState
 import io.github.fate_grand_automata.scripts.ai.Buff
 import io.github.fate_grand_automata.scripts.ai.BuffKind
+import io.github.fate_grand_automata.scripts.ai.EnemyCast
 import io.github.fate_grand_automata.scripts.ai.EnemyState
 import io.github.fate_grand_automata.scripts.hud.BattleHud
 import io.github.fate_grand_automata.scripts.hud.EnemyGauge
@@ -154,6 +155,21 @@ class BattleMemory(private val plan: BattlePlan, private val story: StoryFinder?
 
     /** Where the enemy with this position in [AiBattleState.enemies] is on the screen */
     fun slotOfEnemy(enemy: Int) = foes.list[enemy].slot
+
+    /**
+     * What the enemies of this wave can have left on somebody. Empty if nobody knows these enemies.
+     *
+     * @param position in [AiBattleState.enemies] or in [AiBattleState.front]
+     */
+    fun castsOn(isEnemy: Boolean, position: Int): List<Buff> = foes.list.flatMapIndexed { i, foe ->
+        foe.spec.casts.filter {
+            when (it.to) {
+                EnemyCast.To.SELF -> isEnemy && i == position
+                EnemyCast.To.ALLIES -> isEnemy
+                EnemyCast.To.FOES -> !isEnemy
+            }
+        }.map { it.buff }
+    }
 
     fun state(hand: SeenHand): AiBattleState {
         val later = laterWaves()

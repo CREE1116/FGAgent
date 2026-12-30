@@ -24,12 +24,7 @@ class SkillBuffParityTest {
     fun sameBuffsAsPython() {
         val wrong = cases.mapNotNull { case ->
             val state = case.state()
-            val action = if (case.user == null) {
-                AiAction.MasterSkill(case.skill, case.ally)
-            } else {
-                AiAction.ServantSkill(case.user, case.skill, case.ally)
-            }
-            val after = SimpleBuffTracker().apply { onUsed(action, state, case.choice) }.addTo(state)
+            val after = SimpleBuffTracker().apply { onUsed(case.action, state, case.choice) }.addTo(state)
             val buffs = after.front.map { it!!.buffs } to after.enemies.map { it!!.buffs }
 
             val expected = case.frontBuffs to case.enemyBuffs
@@ -38,6 +33,23 @@ class SkillBuffParityTest {
 
         assertEquals(emptyList(), wrong, "${wrong.size} of ${cases.size} skills:\n${wrong.joinToString("\n")}\n")
         println("${cases.size} skills leave the same buffs, ${cases.count { it.leavesSomething }} of them at least one")
+    }
+
+    /** In a rehearsal the screen does not show it. */
+    @Test
+    fun sameNpAndStarsAsPython() {
+        val wrong = cases.mapNotNull { case ->
+            val state = case.state()
+            val change = SimpleBuffTracker().shownAtOnce(case.action, state, case.choice)
+            val skill = case.user?.let { state.front[it]!!.servant.skills[case.skill] }
+                ?: state.mysticCode!!.skills[case.skill]
+
+            val expected = ScreenChange(case.npGained, case.starsGained)
+            if (change == expected || skill.showsMore) null else "${case.name}: expected $expected, but got $change"
+        }
+
+        assertEquals(emptyList(), wrong, "${wrong.size} of ${cases.size} skills:\n${wrong.joinToString("\n")}\n")
+        assertTrue(cases.any { it.starsGained > 0 } && cases.any { case -> case.npGained.any { it > 0 } })
     }
 
     @Test
@@ -91,9 +103,13 @@ class SkillBuffParityTest {
         val choice: Int,
         val stars: Int,
         val field: Set<String>,
+        @SerialName("np_gained") val npGained: List<Double>,
+        @SerialName("stars_gained") val starsGained: Int,
         @SerialName("front_buffs") val frontBuffs: List<List<Buff>>,
         @SerialName("enemy_buffs") val enemyBuffs: List<List<Buff>>,
     ) {
+        val action
+            get() = if (user == null) AiAction.MasterSkill(skill, ally) else AiAction.ServantSkill(user, skill, ally)
         val leavesSomething get() = (frontBuffs + enemyBuffs).any { it.isNotEmpty() }
     }
 }

@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.scripts.fgagent
 
 import io.github.fate_grand_automata.scripts.ai.BuffKind
+import io.github.fate_grand_automata.scripts.ai.ScreenChange
 import io.github.fate_grand_automata.scripts.hud.BuffIcon
 import io.github.fate_grand_automata.scripts.hud.SeenBuff
 import io.github.fate_grand_automata.scripts.models.CommandCard
@@ -68,4 +69,7 @@ interface BattleGame {
     fun changeOrder(slot: Int, back: Int): Boolean
 
     fun pickTarget(slot: Int)
+
+    /** What the skill that was just used has done to the numbers on the screen. Only for a game that can't show it. */
+    fun expect(change: ScreenChange) = Unit
 }

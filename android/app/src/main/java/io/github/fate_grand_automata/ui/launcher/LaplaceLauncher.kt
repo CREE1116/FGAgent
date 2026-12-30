@@ -100,6 +100,8 @@ fun LaplaceLauncher(
     }
     val names = remember(account) { mock.names }
     val problem = remember { aiFiles.problem() }
+    // Off every time, so that no other run is held back by it
+    var isRehearsal by remember { mutableStateOf(false.also { prefs.isRehearsal = it }) }
     // Only the farming decides by itself when it can start
     var canFarm by remember { mutableStateOf(false) }
 
@@ -209,8 +211,15 @@ fun LaplaceLauncher(
                     run == LaplaceRun.Battle -> {
                         if (problem == null) {
                             Note(stringResource(R.string.ai_battle_sees_party))
-                            BattleTimes(prefs)
+                            if (!isRehearsal) BattleTimes(prefs)
                             GimmickBattle(prefs)
+                            if (scriptMode == ScriptModeEnum.AiBattle) {
+                                Toggle(stringResource(R.string.laplace_rehearsal), isRehearsal) {
+                                    isRehearsal = it
+                                    prefs.isRehearsal = it
+                                }
+                                Note(stringResource(R.string.laplace_rehearsal_note))
+                            }
                             PartyChoice(prefs, accountFiles, ScriptModeEnum.AiBattle)
                             Versions(aiFiles)
                         } else {

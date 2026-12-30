@@ -26,12 +26,14 @@ import io.github.fate_grand_automata.scripts.entrypoints.AutoLottery
 import io.github.fate_grand_automata.scripts.entrypoints.AutoServantLevel
 import io.github.fate_grand_automata.scripts.entrypoints.AutoSkillUpgrade
 import io.github.fate_grand_automata.scripts.entrypoints.SupportImageMaker
+import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
 import io.github.fate_grand_automata.scripts.fgagent.AiScript
 import io.github.fate_grand_automata.scripts.fgagent.LostScreen
+import io.github.fate_grand_automata.scripts.fgagent.RehearsedStep
 import io.github.fate_grand_automata.scripts.fgagent.ScreenLostException
 import io.github.fate_grand_automata.scripts.fgagent.account.AccountPart
 import io.github.fate_grand_automata.scripts.fgagent.account.AiAccount
@@ -520,6 +522,10 @@ class ScriptManager @Inject constructor(
 
             is AiScript.ExitReason.DailyDone -> dailyMessage(reason)
 
+            is AiScript.ExitReason.Rehearsed -> rehearsalMessage(reason)
+
+            AiScript.ExitReason.NotRehearsable -> context.getString(R.string.rehearsal_no_battle)
+
             is AiScript.ExitReason.NotReady -> context.getString(R.string.ai_battle_not_ready, reason.cause?.message)
 
             is AiScript.ExitReason.ScreenLost ->
@@ -531,7 +537,7 @@ class ScriptManager @Inject constructor(
         }
         // Only the message for one battle has its turns in it already
         val total = context.getString(R.string.ai_battle_total, e.wins, e.turns)
-            .takeIf { e.turns > 0 && e.reason != AiScript.ExitReason.Won }
+            .takeIf { e.turns > 0 && e.reason != AiScript.ExitReason.Won && e.reason !is AiScript.ExitReason.Rehearsed }
         val apples = e.apples.takeIf { it > 0 }?.let { context.getString(R.string.free_quests_apples, it) }
         val rewards = e.rewards?.let {
             when {
@@ -556,6 +562,48 @@ class ScriptManager @Inject constructor(
         }
 
         return listOfNotNull(story, result, total, apples, comebacks, rewards, fallback).joinToString("\n")
+    }
+
+    private fun rehearsalMessage(reason: AiScript.ExitReason.Rehearsed): String {
+        fun name(who: RehearsedStep.Who) = accountFiles.catalog.servants[who.number]?.name ?: who.name
+        fun on(target: RehearsedStep.Who?) = target?.let { " → ${name(it)}" }.orEmpty()
+
+        fun text(card: RehearsedStep.Card): String {
+            val kind = when {
+                card.isNp -> R.string.rehearsal_np
+                card.type == CardTypeEnum.Buster -> R.string.rehearsal_buster
+                card.type == CardTypeEnum.Arts -> R.string.rehearsal_arts
+                card.type == CardTypeEnum.Quick -> R.string.rehearsal_quick
+                else -> R.string.rehearsal_card
+            }.let(context::getString)
+
+            return card.who?.let { "$kind(${name(it)})" } ?: kind
+        }
+
+        val steps = reason.steps.mapIndexed { i, step ->
+            "${i + 1}. " + when (step) {
+                is RehearsedStep.Skill ->
+                    context.getString(R.string.rehearsal_skill, name(step.who), step.skill + 1) + on(step.target)
+
+                is RehearsedStep.MasterSkill ->
+                    context.getString(R.string.rehearsal_master_skill, step.skill + 1) + on(step.target)
+
+                is RehearsedStep.OrderChange ->
+                    context.getString(R.string.rehearsal_order, name(step.leaves), name(step.enters))
+
+                is RehearsedStep.Target -> context.getString(R.string.rehearsal_target, step.slot + 1)
+
+                is RehearsedStep.Attack -> step.cards.joinToString(", ", transform = ::text)
+            }
+        }
+        val isUnsure = reason.steps.any { it is RehearsedStep.Skill || it is RehearsedStep.MasterSkill }
+        val note = when {
+            reason.steps.lastOrNull() is RehearsedStep.OrderChange -> context.getString(R.string.rehearsal_until_order)
+            isUnsure -> context.getString(R.string.rehearsal_unsure)
+            else -> null
+        }
+
+        return (listOf(context.getString(R.string.rehearsal_done)) + steps + listOfNotNull(note)).joinToString("\n")
     }
 
     private fun dailyMessage(reason: AiScript.ExitReason.DailyDone): String {
@@ -686,20 +734,39 @@ class ScriptManager @Inject constructor(
 
     private fun getEntryPoint(entryPoint: ScriptEntryPoint): EntryPoint = when (preferences.scriptMode) {
         ScriptModeEnum.Battle -> entryPoint.battle()
-        ScriptModeEnum.AiBattle -> if (preferences.battleTimes == 1) entryPoint.aiBattle() else entryPoint.aiFarm()
+
+        ScriptModeEnum.AiBattle -> if (preferences.battleTimes == 1 || preferences.isRehearsal) {
+            entryPoint.aiBattle()
+        } else {
+            entryPoint.aiFarm()
+        }
+
         ScriptModeEnum.AiStory -> entryPoint.aiStory()
+
         ScriptModeEnum.AiFreeQuests -> entryPoint.aiFreeQuests()
+
         ScriptModeEnum.AiRaise -> entryPoint.aiRaise()
+
         ScriptModeEnum.AiInterludes -> entryPoint.aiInterludes()
+
         ScriptModeEnum.AiDaily -> entryPoint.aiDaily()
+
         ScriptModeEnum.AiAccount -> entryPoint.aiAccount()
+
         ScriptModeEnum.AiParty -> entryPoint.aiParty()
+
         ScriptModeEnum.FP -> entryPoint.fp()
+
         ScriptModeEnum.Lottery -> entryPoint.lottery()
+
         ScriptModeEnum.PresentBox -> entryPoint.giftBox()
+
         ScriptModeEnum.SupportImageMaker -> entryPoint.supportImageMaker()
+
         ScriptModeEnum.ServantLevel -> entryPoint.servantLevel()
+
         ScriptModeEnum.Skill -> entryPoint.skill()
+
         ScriptModeEnum.CraftEssence -> entryPoint.craftEssence()
     }
 

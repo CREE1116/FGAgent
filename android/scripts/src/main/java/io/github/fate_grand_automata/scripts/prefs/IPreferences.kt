@@ -74,6 +74,9 @@ interface IPreferences {
     /** Whether that quest has a gimmick, so that the windows with all buffs are worth the time */
     var isGimmickBattle: Boolean
 
+    /** Whether the model only says what it would do in the next turn of that battle. Nothing else is stopped by this. */
+    var isRehearsal: Boolean
+
     /** Whether the rewards of the master missions are taken after such quests, and before Saint Quartz is used for a summon */
     var receivesMissionRewards: Boolean
 

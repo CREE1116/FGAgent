@@ -135,6 +135,8 @@ class PreferencesImpl @Inject constructor(val prefs: PrefsCore, private val comp
 
     override var isGimmickBattle by prefs.isGimmickBattle
 
+    override var isRehearsal by prefs.isRehearsal
+
     override var receivesMissionRewards by prefs.receivesMissionRewards
 
     override val waitBeforeTurn by prefs.waitBeforeTurn.map { it.milliseconds }
