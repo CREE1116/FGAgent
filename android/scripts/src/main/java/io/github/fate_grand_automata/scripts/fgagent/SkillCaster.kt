@@ -178,10 +178,14 @@ class SkillCaster @Inject constructor(
         return false
     }
 
-    private fun close(dialog: Dialog) = when (dialog) {
-        Dialog.Portraits -> CLOSE_PORTRAITS
-        Dialog.Buttons -> CLOSE_BUTTONS
-    }.xFromCenter().click()
+    private fun close(dialog: Dialog) {
+        val found = CLOSE_BUTTON_REGION.xFromCenter().find(images[Images.DialogClose])?.region?.center
+        val target = found ?: when (dialog) {
+            Dialog.Portraits -> CLOSE_PORTRAITS
+            Dialog.Buttons -> CLOSE_BUTTONS
+        }.xFromCenter()
+        target.click()
+    }
 
     /** @return where the option is, or `null` if the skill has nothing to choose here. Some need an upgrade first. */
     private fun choose(choice: SkillChoice): Location? {

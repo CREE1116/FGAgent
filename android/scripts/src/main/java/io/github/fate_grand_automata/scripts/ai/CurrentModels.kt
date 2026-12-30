@@ -77,6 +77,7 @@ class CurrentModels @Inject constructor(
     }
 
     override fun act(state: AiBattleState, legal: List<AiAction>): BattleAnswer {
+        policy?.act(state, legal)?.let { return it }
         val excluded = BooleanArray(ActionMask56.SIZE) { true }
         legal.forEach { excluded[it.index] = false }
         val decision = battle.decide(state, excluded)

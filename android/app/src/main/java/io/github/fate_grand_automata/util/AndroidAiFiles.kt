@@ -7,7 +7,9 @@ import io.github.fate_grand_automata.data.GameData
 import io.github.fate_grand_automata.data.GameParts
 import io.github.fate_grand_automata.prefs.core.AccountBook
 import io.github.fate_grand_automata.scripts.ai.ModelFiles
+import io.github.fate_grand_automata.scripts.ai.laplace.ChaldeasV2Policy
 import io.github.fate_grand_automata.scripts.ai.laplace.OnnxBattlePolicy
+import io.github.fate_grand_automata.scripts.ai.laplace.PolicyInference
 import io.github.fate_grand_automata.scripts.ai.sheba.DeckNet
 import io.github.fate_grand_automata.scripts.fgagent.AiFiles
 import io.github.fate_grand_automata.scripts.fgagent.BattleSetup
@@ -180,5 +182,9 @@ class AndroidAiFiles @Inject constructor(
             }
         }
 
-    override fun openPolicy() = OnnxBattlePolicy.load(userModel?.path, data::open)
+    override fun openPolicy(): PolicyInference = if (userModel?.path.isNullOrBlank()) {
+        ChaldeasV2Policy.load(data::open)
+    } else {
+        OnnxBattlePolicy.load(userModel?.path, data::open)
+    }
 }

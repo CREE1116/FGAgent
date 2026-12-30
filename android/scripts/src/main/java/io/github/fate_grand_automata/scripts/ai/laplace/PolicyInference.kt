@@ -1,5 +1,9 @@
 package io.github.fate_grand_automata.scripts.ai.laplace
 
+import io.github.fate_grand_automata.scripts.ai.AiAction
+import io.github.fate_grand_automata.scripts.ai.AiBattleState
+import io.github.fate_grand_automata.scripts.contract.BattleAnswer
+
 /** Something that picks the next action, normally the trained model. */
 interface PolicyInference : AutoCloseable {
     /** Expected observation vector length (338 for v9 MLP, 1611 for token_v1 Attention). */
@@ -10,6 +14,9 @@ interface PolicyInference : AutoCloseable {
      * @param mask56 from [ActionMask56]. Only an action that is `true` here is ever picked.
      */
     fun selectAction(obs338: FloatArray, mask56: BooleanArray): PolicyResult
+
+    /** Direct v2 contract hook (e.g. ChaldeasNet v2 GDN). Returns null to fall back to legacy 56-action loop. */
+    fun act(state: AiBattleState, legal: List<AiAction>): BattleAnswer? = null
 
     override fun close() {}
 }

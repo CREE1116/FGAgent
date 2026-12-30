@@ -350,9 +350,9 @@ class Net(nn.Module):
     def _relations(self, x: dict[str, Tensor], owner: Tensor) -> Tensor:
         n, device = len(owner), owner.device
         front = torch.arange(3, device=device)
-        servant = torch.full((n, TOKENS), -1, device=device)
+        servant = torch.full((n, TOKENS), -1, dtype=torch.long, device=device)
         servant[:, UNIT:UNIT + 3], servant[:, CARD:SKILL], servant[:, SKILL:MASTER] = front, owner, front.repeat_interleave(4)
-        color = torch.full((n, TOKENS), -1, device=device)
+        color = torch.full((n, TOKENS), -1, dtype=torch.long, device=device)
         color[:, CARD:SKILL] = x["color"].long()
         color[:, [SKILL + 3, SKILL + 7, SKILL + 11]] = x["np_color"].long()
         enemy = torch.zeros(TOKENS, dtype=torch.bool, device=device)
