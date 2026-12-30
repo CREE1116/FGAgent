@@ -172,10 +172,13 @@ class SkillCaster @Inject constructor(
 
     private fun cancel(open: Dialog): Boolean {
         messages.log(ScriptLog.FgAgent("Cancelling a skill that asks for something unknown"))
-        close(open)
-        if (waitForCast() != null) throw ScreenLostException("A dialog of a skill could not be closed")
-
-        return false
+        var current: Dialog? = open
+        repeat(3) {
+            close(current ?: return false)
+            current = waitForCast()
+            if (current == null) return false
+        }
+        throw ScreenLostException("A dialog of a skill could not be closed")
     }
 
     private fun close(dialog: Dialog) {
